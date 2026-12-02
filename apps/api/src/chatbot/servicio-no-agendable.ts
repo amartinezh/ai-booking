@@ -23,8 +23,21 @@ const normalizar = (texto: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** En orden: «ecografía obstétrica» es una ecografía, no ginecología. */
+/**
+ * En orden: «ecografía obstétrica» es una ecografía, no ginecología, y «lectura
+ * de exámenes de sangre» es una lectura, no laboratorio.
+ */
 const SERVICIOS: ReadonlyArray<{ etiqueta: string; patron: RegExp }> = [
+  // 2026-12-02: de 10 a 17 personas por semana pedían «lectura de exámenes»
+  // («Lectura de ecsamenes», «para el resultado de unos exámenes», «revisión de
+  // examen») y recibían «no logré entender bien su respuesta». «Resultados» solo
+  // cuenta como el motivo de la cita («para los resultados de…»): «¿debo llevar
+  // los resultados de los exámenes?» no pide otro servicio.
+  {
+    etiqueta: 'lectura de exámenes',
+    patron:
+      /\b(lectura|leer|lean|revisar|revision|entrega|entregar)\b(?: \w+){0,3}? (examen\w*|ecsamen\w*|exsamen\w*|resultado\w*|laboratorio\w*|paraclinico\w*)\b|\bpara (el |los |unos |mis |un )?resultados? de (los |unos |mis )?(examen\w*|ecsamen\w*|exsamen\w*|laboratorio\w*|paraclinico\w*)\b/,
+  },
   {
     etiqueta: 'odontología',
     patron:
@@ -53,7 +66,12 @@ const SERVICIOS: ReadonlyArray<{ etiqueta: string; patron: RegExp }> = [
   { etiqueta: 'medicina interna', patron: /\b(internista|medicina interna)\b/ },
   { etiqueta: 'optometría', patron: /\b(optometr\w*|oftalmolog\w*)\b/ },
   { etiqueta: 'planificación familiar', patron: /\bplanificacion\b/ },
-  { etiqueta: 'control prenatal', patron: /\b(prenatal|gestante)\b/ },
+  // «De gestantea» (2026-12-02): la palabra con algo pegado también.
+  { etiqueta: 'control prenatal', patron: /\b(prenatal\w*|gestante\w*)\b/ },
+  {
+    etiqueta: 'crecimiento y desarrollo',
+    patron: /\b(cr?e[cs]+imiento y desarr?ollo|nino sano)\b/,
+  },
   { etiqueta: 'especialistas', patron: /\bespecialista\w*/ },
 ];
 

@@ -56,6 +56,7 @@ import { esPreguntaEnVezDeRespuesta } from './pregunta-al-confirmar';
 import { servicioQueNoSeAgenda } from './servicio-no-agendable';
 import { dudaSobreLaCita } from './duda-cita-agendada';
 import { pideListaDeEspera } from './pide-lista-de-espera';
+import { aceptaElUnicoCupo } from './acepta-unico-cupo';
 import { pideSalirDeLaLista } from './salir-de-la-lista';
 import {
   esCancelarASecas,
@@ -10634,6 +10635,26 @@ export class ChatbotService implements OnModuleInit {
         return;
       }
 
+      // ✅ «Sí», «Ok», «listo» con UN solo horario en el menú (2026-12-02): es
+      // ese. Antes recibía «no fue posible ubicar esa opción» (5 veces en una
+      // semana) y tenía que escribir la «A». Con varios, sigue pidiendo la letra.
+      if (aceptaElUnicoCupo(text)) {
+        const ofrecidos = await this.loadOfferedSlots(organizationId, senderId);
+        if (ofrecidos.length === 1) {
+          await this.advanceAfterSlotSelected({
+            organizationId,
+            senderId,
+            slotId: ofrecidos[0].slotId,
+            slotFechaStr: ofrecidos[0].fecha.toISOString(),
+            MSGS,
+            userMessage: text,
+            selectedLetter: ofrecidos[0].letra,
+            via: 'single_slot_yes',
+          });
+          return;
+        }
+      }
+
       // Sin letra válida: el paciente (típicamente por voz) puede referirse al
       // cupo por su día/hora ("la de mañana a las 3") en vez de la letra.
       // Intentamos casar UN único cupo de los ofrecidos; si resulta ambiguo o no
@@ -11682,7 +11703,7 @@ export class ChatbotService implements OnModuleInit {
     MSGS: ReturnType<typeof buildMessages>;
     userMessage: string | undefined;
     selectedLetter?: string;
-    via: 'letter' | 'voice_datetime' | 'datetime_doctor';
+    via: 'letter' | 'voice_datetime' | 'datetime_doctor' | 'single_slot_yes';
   }): Promise<void> {
     const {
       organizationId,
@@ -14290,12 +14311,19 @@ export class ChatbotService implements OnModuleInit {
           : null;
       const delMedico =
         casan && casan.length > 1 ? cuposDelMedicoNombrado(text, casan) : [];
+      // ✅ «Sí», «Ok» con UN solo horario a la vista: es ese (2026-12-02, igual
+      // que al agendar).
+      const unicoAceptado = aceptaElUnicoCupo(text)
+        ? await this.cuposOfrecidosParaCambiar(organizationId, senderId)
+        : null;
       const unico =
-        casan?.length === 1
-          ? casan[0]
-          : delMedico.length === 1
-            ? delMedico[0]
-            : null;
+        unicoAceptado?.length === 1
+          ? unicoAceptado[0]
+          : casan?.length === 1
+            ? casan[0]
+            : delMedico.length === 1
+              ? delMedico[0]
+              : null;
 
       if (unico) {
         newSlotId = unico.slotId;

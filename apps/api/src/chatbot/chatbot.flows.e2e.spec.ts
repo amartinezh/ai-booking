@@ -1444,6 +1444,84 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       );
     });
 
+    // 2026-12-02: con un solo horario en el menú, «Si» u «Ok» recibían «no fue
+    // posible ubicar esa opción» (5 veces en una semana).
+    it('1B.10s con UN solo horario, «Sí» es ese horario: pide el documento, sin intento fallido', async () => {
+      db.slots = [slotRow('m-0800', enDia(1, 8), 'Ana Pérez', SVC_MEDICINA)];
+      await hastaLosCupos();
+      expect(letra('A')).toBe('m-0800');
+      expect(letra('B')).toBeUndefined();
+
+      await say('Sí');
+
+      expect(elegido()).toBe('m-0800');
+      expect(await state()).toBe(ChatState.AWAITING_CEDULA);
+      expect(interactionLog.logFailure).not.toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'SLOT_NOT_UNDERSTOOD' }),
+      );
+    });
+
+    it.each(['Ok gracias', 'Sí señora, me sirve', '👍'])(
+      '1B.10t con UN solo horario, «%s» también',
+      async (texto) => {
+        db.slots = [slotRow('m-0800', enDia(1, 8), 'Ana Pérez', SVC_MEDICINA)];
+        await hastaLosCupos();
+        await say(texto);
+        expect(elegido()).toBe('m-0800');
+        expect(await state()).toBe(ChatState.AWAITING_CEDULA);
+      },
+    );
+
+    it('1B.10u con varios horarios, «Sí» no adivina: sigue pidiendo la letra', async () => {
+      await hastaLosCupos();
+      await say('Sí');
+      expect(elegido()).toBeUndefined();
+      expect(await state()).toBe(ChatState.AWAITING_DATE);
+      expect(letra('A')).toBe('m-0800');
+    });
+
+    it('1B.10v con UN solo horario, «Sí, pero en la tarde» no lo toma', async () => {
+      db.slots = [
+        slotRow('m-0800', enDia(1, 8), 'Ana Pérez', SVC_MEDICINA),
+        slotRow('p-1500', enDia(2, 15), 'Luis Gómez', SVC_MEDICINA),
+      ];
+      // El menú muestra solo el primero y «B) Otro día»; el de la tarde aparece
+      // al pedirlo.
+      appointments.getAvailableSlots.mockImplementationOnce(async () => [
+        {
+          slotId: 'm-0800',
+          fecha: enDia(1, 8),
+          doctor: 'Ana Pérez',
+          servicio: SVC_MEDICINA.name,
+        },
+      ]);
+      await hastaLosCupos();
+      expect(lastSent()).toMatch(/\*B\)\* Otro día/);
+      await say('Sí, pero en la tarde');
+      expect(elegido()).toBeUndefined();
+      expect(letra('A')).toBe('p-1500');
+    });
+
+    it('1B.10w un horario y «B) Otro día»: «Sí» es el horario, no el otro día', async () => {
+      db.slots = [
+        slotRow('m-0800', enDia(1, 8), 'Ana Pérez', SVC_MEDICINA),
+        slotRow('p-1500', enDia(2, 15), 'Luis Gómez', SVC_MEDICINA),
+      ];
+      appointments.getAvailableSlots.mockImplementationOnce(async () => [
+        {
+          slotId: 'm-0800',
+          fecha: enDia(1, 8),
+          doctor: 'Ana Pérez',
+          servicio: SVC_MEDICINA.name,
+        },
+      ]);
+      await hastaLosCupos();
+      expect(lastSent()).toMatch(/\*B\)\* Otro día/);
+      await say('Si');
+      expect(elegido()).toBe('m-0800');
+      expect(await state()).toBe(ChatState.AWAITING_CEDULA);
+    });
+
     it('1B.11 sin nada distinto que ofrecer: lo dice y sus letras siguen valiendo', async () => {
       db.slots = db.slots.filter((c) => c.id.startsWith('m-'));
       await hastaLosCupos();
@@ -3292,6 +3370,26 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
         await hastaElMenu();
         await say('Perdón es la A');
         expect(await state()).toBe(ChatState.AWAITING_MODIFY_CONFIRM);
+      });
+
+      // 2026-12-02: igual que al agendar.
+      it('3.M4s con UN solo horario, «Sí» es ese horario', async () => {
+        await hastaElMenu();
+        expect(letraCambio('B')).toBeUndefined();
+        await say('Sí');
+        expect(await state()).toBe(ChatState.AWAITING_MODIFY_CONFIRM);
+        expect(
+          redis.store.get(`temp_selected_modify_newslot:${ORG_ID}:${SENDER}`),
+        ).toBe('slot-new');
+      });
+
+      it('3.M4t con varios horarios, «Sí» no adivina', async () => {
+        db.slots.push(slotRow('slot-c', FECHA_C, 'Otra Dra', SVC_MEDICINA));
+        await hastaElMenu();
+        expect(letraCambio('B')).toBe('slot-c');
+        await say('Sí');
+        expect(await state()).toBe(ChatState.AWAITING_MODIFY_NEW_SLOT);
+        expect(db.appointments[0].scheduleSlotId).toBe('slot-old');
       });
 
       it('3.M5 «Muchas gracias»: se despide y la cita no se toca', async () => {
@@ -6884,6 +6982,36 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       expect(lastSent()).toContain('Medicina General');
 
       // Y si necesita medicina general, sigue como siempre.
+      await say('A');
+      expect(await state()).toBe(ChatState.AWAITING_EPS);
+    });
+
+    // 2026-12-02: de 10 a 17 personas por semana pedían «lectura de exámenes» y
+    // recibían «no logré entender bien su respuesta».
+    it('12.5b 🧾 «Lectura de exámenes»: no se agenda por aquí, con quién comunicarse y el menú, sin gastar intentos', async () => {
+      await say('Hola');
+      expect(await state()).toBe(ChatState.AWAITING_SPECIALTY);
+
+      for (let i = 0; i < 4; i++) {
+        await say('Lectura de exámenes');
+        expect(await state()).toBe(ChatState.AWAITING_SPECIALTY);
+      }
+      expect(lastSent()).toContain(
+        'no se agendan citas de *lectura de exámenes*',
+      );
+      expect(lastSent()).toContain('6068538838');
+      expect(interactionLog.logFailure).not.toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'OUT_OF_CONTEXT' }),
+      );
+      expect(interactionLog.logSuccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({
+            step: 'SERVICIO_NO_AGENDABLE',
+            pedido: 'lectura de exámenes',
+          }),
+        }),
+      );
+
       await say('A');
       expect(await state()).toBe(ChatState.AWAITING_EPS);
     });
