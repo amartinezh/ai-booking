@@ -162,6 +162,41 @@ describe('textos', () => {
     expect(recordatorioAutorizacionDatos('FORMAL', null)).not.toContain('📄');
   });
 
+  // 2026-12-02: al recordatorio respondían su nombre, su documento o «necesito
+  // una cita»: creían que tenían que dar sus datos.
+  it('el recordatorio empieza por lo que falta: solo SÍ o NO, sin más datos por ahora', () => {
+    const formal = recordatorioAutorizacionDatos('FORMAL', base.urlPolitica);
+    expect(formal).toMatch(
+      /^Para seguir con su cita solo me falta su respuesta \(por ahora no necesito más datos\):/,
+    );
+    expect(formal).toContain('Responda solo *SÍ* o *NO*.');
+    expect(formal).not.toContain('Ya anoté');
+    const informal = recordatorioAutorizacionDatos('INFORMAL', base.urlPolitica);
+    expect(informal).toMatch(/^Para seguir con tu cita solo me falta tu respuesta/);
+    expect(informal).toContain('Responde solo *SÍ* o *NO*.');
+  });
+
+  it('si ya escribió lo que quería, el recordatorio le dice que quedó anotado', () => {
+    expect(recordatorioAutorizacionDatos('FORMAL', null, { anotado: true })).toMatch(
+      /^Ya anoté lo que me escribió y por ahora no necesito más datos\./,
+    );
+    expect(recordatorioAutorizacionDatos('INFORMAL', null, { anotado: true })).toMatch(
+      /^Ya anoté lo que me escribiste/,
+    );
+    expect(recordatorioAutorizacionDatos('FORMAL', null, { anotado: false })).not.toContain(
+      'Ya anoté',
+    );
+  });
+
+  it('el recordatorio hace la misma pregunta del aviso', () => {
+    expect(recordatorioAutorizacionDatos('FORMAL', null)).toContain(
+      '*¿Autoriza el tratamiento de sus datos personales, incluidos los de salud, para gestionar sus citas?*',
+    );
+    expect(recordatorioAutorizacionDatos('INFORMAL', null)).toContain(
+      '*¿Autorizas el tratamiento de tus datos personales, incluidos los de salud, para gestionar tus citas?*',
+    );
+  });
+
   it('aceptada, rechazada, sin respuesta y retirada, en los dos tonos', () => {
     const contacto = 'el hospital al *606 853 8860*';
     expect(autorizacionAceptada('FORMAL')).toContain('su autorización');

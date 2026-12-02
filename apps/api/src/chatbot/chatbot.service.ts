@@ -4829,10 +4829,15 @@ export class ChatbotService implements OnModuleInit {
       urlPolitica: cfg.urlPolitica,
     };
     const aviso = avisoAutorizacionDatos(datos);
+    // Lo que ya pidió («cita de medicina general», su documento) se retoma tras
+    // el SÍ: el recordatorio le dice que quedó anotado (2026-12-02).
+    const retomar = p.retomar ?? previa?.retomar ?? null;
     const reply =
       veces === 1
         ? aviso
-        : recordatorioAutorizacionDatos(estilo, cfg.urlPolitica);
+        : recordatorioAutorizacionDatos(estilo, cfg.urlPolitica, {
+            anotado: !!retomar,
+          });
     let filaId = previa?.filaId ?? null;
     try {
       filaId = await this.autorizacionDatos.registrarPregunta(
@@ -4851,7 +4856,7 @@ export class ChatbotService implements OnModuleInit {
       JSON.stringify({
         filaId,
         veces,
-        retomar: p.retomar ?? previa?.retomar ?? null,
+        retomar,
       }),
       'EX',
       SESSION_TTL,

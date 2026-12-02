@@ -7215,7 +7215,8 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
 
     const delRemitente = () => filas.filter((f) => f.senderKey === SENDER);
     const aviso = /Antes de empezar necesito su autorización/;
-    const recordatorio = /Para continuar necesito su respuesta/;
+    const recordatorio =
+      /solo me falta su respuesta[\s\S]*Responda solo \*SÍ\* o \*NO\*/;
 
     beforeEach(() => {
       ajustes = {
@@ -7514,6 +7515,37 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       expect(lastSent()).toContain('6068538838');
       expect(delRemitente()[0].status).toBe('PENDING');
       expect(appointments.getAvailableSlots).not.toHaveBeenCalled();
+    });
+
+    // 2026-12-02: al recordatorio respondían «Medicina general», su nombre o su
+    // documento; ahora se les dice que eso quedó anotado y que solo falta SÍ/NO.
+    it('13.7b «Hola» y luego lo que quiere: «Ya anoté…», y tras el SÍ sigue desde ahí', async () => {
+      provider.extractSchedulingIntent.mockImplementation(({ text }: any) =>
+        /medicina/i.test(String(text))
+          ? extraction({
+              intent: 'agendar_cita',
+              especialidad: 'Medicina General',
+            })
+          : extraction(),
+      );
+      await say('Hola');
+      expect(lastSent()).toMatch(aviso);
+
+      await say('Medicina general');
+      expect(await state()).toBe(ChatState.AWAITING_DATA_CONSENT);
+      expect(lastSent()).toMatch(recordatorio);
+      expect(lastSent()).toMatch(/^Ya anoté lo que me escribió/);
+
+      await say('Sí');
+      expect(await state()).toBe(ChatState.AWAITING_EPS);
+      expect(delRemitente()[0].status).toBe('ACCEPTED');
+    });
+
+    it('13.7c sin nada que retomar, el recordatorio no dice «Ya anoté»', async () => {
+      await say('Hola');
+      await say('Hola');
+      expect(lastSent()).toMatch(recordatorio);
+      expect(lastSent()).not.toContain('Ya anoté');
     });
 
     it('13.8 «no entiendo» no es un NO: se le vuelve a preguntar', async () => {

@@ -166,17 +166,42 @@ export function avisoAutorizacionDatosHablado(d: DatosDelAviso): string {
     : `Le saluda ${d.asistente}, de ${d.clinica}. Antes de empezar necesito su autorización para usar sus datos personales, incluidos los de salud, solo para gestionar sus citas. Le dejé por escrito los detalles y la política. ¿Autoriza el tratamiento de sus datos? Respóndame sí o no.`;
 }
 
-/** Cuando escribe otra cosa y sigue queriendo agendar: la pregunta, corta. */
+/**
+ * Cuando escribe otra cosa y sigue queriendo agendar: la pregunta, corta.
+ *
+ * 2026-12-02: de 149 personas a las que se les preguntó en la primera semana,
+ * 13 nunca contestaron, y al recordatorio respondían «Hola», su nombre, su
+ * documento, «Medicina general» o «necesito una cita»: creían que tenían que
+ * dar sus datos. Ahora empieza por lo que falta —solo SÍ o NO—, dice que por
+ * ahora no necesita más datos y, si ya escribió lo que quería (`anotado`: se
+ * retoma tras el SÍ), que eso quedó anotado. La pregunta es la misma del aviso.
+ */
 export function recordatorioAutorizacionDatos(
   estilo: EstiloAviso,
   urlPolitica: string | null,
+  opts: { anotado?: boolean } = {},
 ): string {
   const politica = lineaPolitica(estilo, urlPolitica);
-  return estilo === 'INFORMAL'
-    ? `Para seguir necesito tu respuesta: *¿autorizas el tratamiento de tus datos personales, incluidos los de salud, para gestionar tus citas?* Responde *SÍ* o *NO*.${politica}\n\n` +
-        `_Si lo que necesitas es cancelar, cambiar o consultar una cita que ya tienes, escríbelo y te ayudo._`
-    : `Para continuar necesito su respuesta: *¿autoriza el tratamiento de sus datos personales, incluidos los de salud, para gestionar sus citas?* Responda *SÍ* o *NO*.${politica}\n\n` +
-        `_Si lo que necesita es cancelar, cambiar o consultar una cita que ya tiene, escríbalo y le ayudo._`;
+  if (estilo === 'INFORMAL') {
+    const inicio = opts.anotado
+      ? 'Ya anoté lo que me escribiste y por ahora no necesito más datos. Para seguir con tu cita solo me falta tu respuesta:'
+      : 'Para seguir con tu cita solo me falta tu respuesta (por ahora no necesito más datos):';
+    return (
+      `${inicio}\n\n` +
+      `*¿Autorizas el tratamiento de tus datos personales, incluidos los de salud, para gestionar tus citas?*\n\n` +
+      `Responde solo *SÍ* o *NO*.${politica}\n\n` +
+      `_Si lo que necesitas es cancelar, cambiar o consultar una cita que ya tienes, escríbelo y te ayudo._`
+    );
+  }
+  const inicio = opts.anotado
+    ? 'Ya anoté lo que me escribió y por ahora no necesito más datos. Para seguir con su cita solo me falta su respuesta:'
+    : 'Para seguir con su cita solo me falta su respuesta (por ahora no necesito más datos):';
+  return (
+    `${inicio}\n\n` +
+    `*¿Autoriza el tratamiento de sus datos personales, incluidos los de salud, para gestionar sus citas?*\n\n` +
+    `Responda solo *SÍ* o *NO*.${politica}\n\n` +
+    `_Si lo que necesita es cancelar, cambiar o consultar una cita que ya tiene, escríbalo y le ayudo._`
+  );
 }
 
 /** Va pegado al comienzo de lo que sigue (el menú de servicios), o solo. */
