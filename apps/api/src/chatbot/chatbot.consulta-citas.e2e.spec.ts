@@ -3194,6 +3194,38 @@ describe('ChatbotService — consulta de citas (E2E conversacional)', () => {
       expect(avisos.registrar.mock.calls[0][1].appointmentId).toBe('apt-od');
     });
 
+    it.each([
+      ['S', 1],
+      ['N', 0],
+    ])(
+      '📋 con una sola cita de otro día, «%s» sola contesta el SÍ o el NO',
+      async (texto, avisosDejados) => {
+        seedPaciente();
+        seedCita('apt-od', MANANA, SVC_ODONTO);
+        fueraDelBot('apt-od');
+        await say('cancelar cita del 20 de octubre');
+        await say(texto);
+        expect(avisos.registrar).toHaveBeenCalledTimes(avisosDejados);
+        expect([null, ChatState.IDLE]).toContain(state());
+      },
+    );
+
+    it('📋 con varias, «N» sola es ninguna', async () => {
+      seedPaciente();
+      seedCita('apt-od1', MANANA, SVC_ODONTO);
+      seedCita(
+        'apt-od2',
+        new Date(MANANA.getTime() + 24 * 3_600_000),
+        SVC_ODONTO,
+      );
+      fueraDelBot('apt-od1');
+      fueraDelBot('apt-od2');
+      await say('cancelar cita');
+      await say('N');
+      expect(avisos.registrar).not.toHaveBeenCalled();
+      expect(lastSent()).toContain('no dejé ningún aviso');
+    });
+
     it('con una cita del bot Y otra de odontología, «no puedo asistir» sigue el camino del bot (sin aviso de la otra)', async () => {
       seedPaciente();
       seedCita('apt-mg', MANANA);

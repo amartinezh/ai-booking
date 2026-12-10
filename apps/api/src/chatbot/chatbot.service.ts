@@ -6139,7 +6139,14 @@ export class ChatbotService implements OnModuleInit {
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '');
     const varias = opciones.length > 1;
-    const letra = this.extractOptionLetter(texto);
+    // Una letra que no está entre las opciones (ni es «Todas») no es una elección:
+    // con una sola cita, «S» o «N» contestan el SÍ o el NO (2026-12-09).
+    const letraDicha = this.extractOptionLetter(texto);
+    const letra =
+      letraDicha &&
+      letraDicha.charCodeAt(0) - 65 < opciones.length + (varias ? 1 : 0)
+        ? letraDicha
+        : '';
     const siNo = this.decisionSiNoSinPreguntas(texto);
     let elegidas: typeof opciones | null = null;
     if (/\b(ninguna|ninguno|ningunas)\b/.test(t) || (siNo === 'NO' && !letra)) {
@@ -10199,7 +10206,7 @@ export class ChatbotService implements OnModuleInit {
           );
         }
         const respuestaOferta = ofertaPendiente
-          ? this.interpretYesNo(text)
+          ? this.interpretYesNo(text, { letraSola: false })
           : null;
 
         // 💳 ¿Contesta a «la cita particular la paga usted, ¿continúa?»? SÍ (o
@@ -10217,7 +10224,7 @@ export class ChatbotService implements OnModuleInit {
           );
         }
         const respuestaParticular = particularPorConfirmar
-          ? this.interpretYesNo(text)
+          ? this.interpretYesNo(text, { letraSola: false })
           : null;
         if (respuestaOferta === 'NO') {
           const reply = MSGS.epsNoDisponibleDespedida();
@@ -15775,7 +15782,16 @@ export class ChatbotService implements OnModuleInit {
       : decision;
   }
 
-  private interpretYesNo(text: string | undefined | null): 'SI' | 'NO' | null {
+  /**
+   * SÍ/NO de cualquier paso que lo pregunta. «S» y «N» solas también cuentan
+   * (2026-12-09: en 30 días, «S» y «N» sueltas recibieron «Para este paso necesito
+   * un SÍ o un NO» en la lista de espera). `letraSola: false` donde una letra sola
+   * puede ser otra cosa: en el paso de EPS, «S» puede ser Salud Total o Sura.
+   */
+  private interpretYesNo(
+    text: string | undefined | null,
+    opts: { letraSola?: boolean } = {},
+  ): 'SI' | 'NO' | null {
     if (!text) return null;
     const t = text
       .toLowerCase()
@@ -15785,6 +15801,10 @@ export class ChatbotService implements OnModuleInit {
       .replace(/\s+/g, ' ')
       .trim();
     if (!t) return null;
+    if (opts.letraSola !== false) {
+      if (t === 's') return 'SI';
+      if (t === 'n') return 'NO';
+    }
 
     const noRegex =
       /\b(no|nop|nel|negativo|nunca|cancelar|cancela|para nada|no gracias)\b/;

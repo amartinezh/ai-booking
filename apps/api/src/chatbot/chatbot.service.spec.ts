@@ -2711,6 +2711,18 @@ describe('ChatbotService — Intake del Primer Turno (INTENT ROUTER + ACK)', () 
       // Sin señal clara → null.
       expect(yn('quizás mañana')).toBeNull();
       expect(yn('')).toBeNull();
+      // «S» y «N» solas (2026-12-09), salvo donde una letra sola es otra cosa.
+      expect(yn('S')).toBe('SI');
+      expect(yn('s.')).toBe('SI');
+      expect(yn('N')).toBe('NO');
+      expect(yn(' n ')).toBe('NO');
+      expect(yn('A')).toBeNull();
+      expect(yn('Su')).toBeNull();
+      const ynSinLetra = (t: string) =>
+        (service as any).interpretYesNo(t, { letraSola: false });
+      expect(ynSinLetra('S')).toBeNull();
+      expect(ynSinLetra('N')).toBeNull();
+      expect(ynSinLetra('Sí')).toBe('SI');
     });
 
     it('AWAITING_WAITLIST_OPTIN acepta "No" por VOZ (no rechaza el audio)', async () => {

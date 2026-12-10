@@ -924,6 +924,26 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       expect(await state()).toBe(ChatState.IDLE);
     });
 
+    it.each([
+      ['S', 1],
+      ['N', 0],
+    ])(
+      '1.3b «%s» sola en la confirmación es SÍ o NO',
+      async (texto, reservas) => {
+        await say('Hola');
+        await say('A');
+        await elegirParticular();
+        await say('A');
+        await say('1088123456');
+        await decirNombre(say);
+        await responderAlta(say);
+        expect(await state()).toBe(ChatState.AWAITING_CONFIRMATION);
+
+        await say(texto);
+        expect(appointments.bookAppointment).toHaveBeenCalledTimes(reservas);
+      },
+    );
+
     it('1.4 cupo tomado por otro paciente (carrera): informa y devuelve al menú de horarios', async () => {
       appointments.bookAppointment.mockResolvedValueOnce({
         success: false,
@@ -4050,6 +4070,26 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       },
     );
 
+    // 2026-12-09: «S» y «N» sueltas recibían «Para este paso necesito un SÍ o un NO».
+    it.each([
+      ['S', ChatState.AWAITING_CEDULA],
+      ['N', ChatState.IDLE],
+    ])(
+      '4.1g «%s» sola al «¿le anoto en la lista?» es SÍ o NO',
+      async (texto, siguiente) => {
+        appointments.getAvailableSlots.mockResolvedValue([]);
+        await say('Hola');
+        await say('A');
+        await elegirParticular();
+        expect(await state()).toBe(ChatState.AWAITING_WAITLIST_OPTIN);
+        await say(texto);
+        expect(await state()).toBe(siguiente);
+        expect(interactionLog.logFailure).not.toHaveBeenCalledWith(
+          expect.objectContaining({ reason: 'SESSION_EXPIRED' }),
+        );
+      },
+    );
+
     it('4.1d «Sisi» al «¿le anoto en la lista?» es SÍ', async () => {
       appointments.getAvailableSlots.mockResolvedValue([]);
       await say('Hola');
@@ -4342,6 +4382,20 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       expect(lastSent()).toContain('Luis Díaz');
       expect(lastSent()).toMatch(/Responda \*SÍ\*/);
       expect(await state()).toBe(ChatState.AWAITING_WAITLIST_CONFIRM);
+    });
+
+    it.each([
+      ['S', true],
+      ['N', false],
+    ])('4.3l «%s» sola a la oferta es SÍ o NO', async (texto, confirmed) => {
+      redis.store.set(
+        `chat_state:${ORG_ID}:${SENDER}`,
+        ChatState.AWAITING_WAITLIST_CONFIRM,
+      );
+      await say(texto);
+      expect(waitlist.confirmFromWaitlist).toHaveBeenCalledWith(
+        expect.objectContaining({ confirmed }),
+      );
     });
 
     it('4.3h en reposo, «Excelente» no cuenta como SÍ tardío a una oferta vencida', async () => {
@@ -6523,6 +6577,18 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       expect(appointments.bookAppointment).toHaveBeenCalledTimes(1);
       // Particular viaja como «sin EPS»: ni padrón ni convenio.
       expect(appointments.bookAppointment.mock.calls[0][2]).toBeNull();
+    });
+
+    // 2026-12-09: en el paso de EPS una «S» sola puede ser Salud Total o Sura: no
+    // es un SÍ a la cita particular (que es pago directo).
+    it('9.2b «S» sola a la oferta de particular no la acepta', async () => {
+      await hastaElMenuDeEps();
+      await say('Coomeva');
+      await say('S');
+      expect(await state()).toBe(ChatState.AWAITING_EPS);
+      expect(redis.store.get(`temp_eps_query:${ORG_ID}:${SENDER}`)).not.toBe(
+        'Particular',
+      );
     });
 
     it('9.3 NO → se despide y cierra la conversación, sin agendar', async () => {
