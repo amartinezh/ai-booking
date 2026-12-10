@@ -36,6 +36,10 @@ export enum ChatState {
   // 🚪 Pidió salir de la lista y en este número esperan varias personas: ¿a quién?
   // (por letra, sin LLM).
   AWAITING_WAITLIST_SALIDA = 'AWAITING_WAITLIST_SALIDA',
+  // 🩺 Pidió cancelar o cambiar y sus citas son de las que AgenIA no gestiona: ¿de
+  // cuál le deja el aviso al personal? (2026-12-09: se dejaba aviso de TODAS sin
+  // preguntar). Por letra, «Todas», SÍ con una sola o NO; sin LLM.
+  AWAITING_AVISO_FUERA_CUAL = 'AWAITING_AVISO_FUERA_CUAL',
   AWAITING_POST_CANCEL_CHOICE = 'AWAITING_POST_CANCEL_CHOICE',
   // Estado de transición: el paciente pidió cancelar mientras agendaba.
   // Guardamos el estado previo y esperamos un SÍ/NO antes de abortar.
@@ -291,6 +295,19 @@ export const unaOVariasCitas = (n: number): string =>
 // Permite que el bot no repita exactamente la misma frase cada vez.
 // ─────────────────────────────────────────────────────────────
 const pick = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+
+/** ¿De cuál cita (fuera del alcance del bot) se deja el aviso? (2026-12-09) */
+export interface AvisoFueraCual {
+  /** Las citas, una por línea, con su letra («*A)* …», y «Todas» si son varias). */
+  lineas: string;
+  pide: 'CANCELAR' | 'MODIFICAR';
+  /** Más de una cita: se elige por letra; con una sola, SÍ o NO. */
+  varias: boolean;
+  /** Nombró un día en que no tiene ninguna de estas citas («jueves, 11 de diciembre»). */
+  diaSinCita?: string;
+  /** La respuesta anterior no era una opción. */
+  invalida?: boolean;
+}
 
 // ═════════════════════════════════════════════════════════════
 // POOL FORMAL  — Voz: recepcionista clínica institucional, "usted",
@@ -1264,6 +1281,24 @@ const FORMAL = {
   salidaDeLaListaCual: (opciones: string, invalida = false) =>
     `${invalida ? 'No logré ubicar esa opción. ' : ''}¿A quién saco de la lista de espera? Responda con la letra:\n\n${opciones}`,
 
+  // 🪪 Escribió dos documentos en el mismo mensaje (2026-12-09: «24 398 316 y
+  // 1085723323» se pegaban en un número de 18 dígitos).
+  variosDocumentos: (documentos: string) =>
+    `Veo más de un número de documento en su mensaje (${documentos}). 🔍\n\n` +
+    `Para no equivocarme, escríbame *solo uno*: el del paciente (la persona de la cita). Si es para varias personas, le ayudo con una a la vez.`,
+
+  // 🚪 Pidió cancelar, no tiene citas y está en la lista (2026-12-09: «Cancelar
+  // cita» y «Salir de la cita» recibían «no tiene citas» y seguían en la lista).
+  cancelarSinCitasEnLista: (
+    cedula: string,
+    servicios: string,
+    invalida = false,
+  ) =>
+    (invalida
+      ? `Necesito un *SÍ* o un *NO*. `
+      : `La cédula *${cedula}* no tiene citas agendadas, pero está en la *lista de espera*${servicios ? ` de *${servicios}*` : ''}. 📋\n\n`) +
+    `¿Desea que le saque de la lista de espera? Responda *SÍ* para salir de la lista o *NO* para seguir esperando su cupo.`,
+
   waitlistExpirado: () =>
     pick([
       `El tiempo para confirmar ese cupo ya finalizó. ⏳\n\nSi todavía le interesa la cita, escríbame *"Hola"* y con gusto le anoto nuevamente.`,
@@ -1369,6 +1404,30 @@ const FORMAL = {
   avisoFueraDelAlcanceCambiarVarias: (lineas: string, contacto: string) =>
     `Dejé su aviso para el personal del hospital: desea cambiar la fecha de estas citas:\n\n${lineas}\n\n` +
     `Esas citas no se gestionan por este medio, así que *siguen igual por ahora*: para cambiarlas, comuníquese con ${contacto}.`,
+
+  // 🩺 Antes de dejar el aviso, ¿de cuál cita? (2026-12-09: «necesito cancelar una
+  // cita» dejó aviso de no asistir a una odontología y a un examen que el paciente
+  // no quería cancelar: hablaba de un cupo de la lista de espera).
+  avisoFueraDelAlcanceCual: (p: AvisoFueraCual) =>
+    (p.invalida ? 'No logré ubicar esa opción. ' : '') +
+    (p.diaSinCita
+      ? `No encuentro una cita suya para el *${p.diaSinCita}*. `
+      : '') +
+    (p.varias
+      ? `Estas son sus citas que se manejan directamente con el hospital:\n\n${p.lineas}\n\n`
+      : `Tengo esta cita suya, que se maneja directamente con el hospital:\n\n${p.lineas}\n\n`) +
+    (p.varias
+      ? p.pide === 'CANCELAR'
+        ? `¿De cuál le aviso al personal que *no podrá asistir*? Responda con la letra, o *NO* si no es ninguna de estas.`
+        : `¿Cuál desea *cambiar de fecha*? Le dejo el aviso al personal. Responda con la letra, o *NO* si no es ninguna de estas.`
+      : p.pide === 'CANCELAR'
+        ? `¿Le aviso al personal que *no podrá asistir* a esa cita? Responda *SÍ* o *NO*.`
+        : `¿Le aviso al personal que desea *cambiarle la fecha* a esa cita? Responda *SÍ* o *NO*.`),
+
+  // …contestó NO (no era ninguna de esas): no se deja aviso.
+  avisoFueraDelAlcanceNinguna: (contacto: string) =>
+    `Entendido, no dejé ningún aviso: sus citas siguen como están. ✅\n\n` +
+    `Si necesita algo sobre ellas, comuníquese con ${contacto}. Para otra cosa, escríbame *Hola*.`,
 
   // Tras cancelar una, si le quedan otras del recordatorio.
   cancelarOtraCita: () =>
@@ -2851,6 +2910,20 @@ const INFORMAL = {
   salidaDeLaListaCual: (opciones: string, invalida = false) =>
     `${invalida ? 'Perdona, no ubiqué esa opción. ' : ''}¿A quién saco de la lista de espera? Respóndeme con la letra:\n\n${opciones}`,
 
+  variosDocumentos: (documentos: string) =>
+    `Veo más de un número de documento en tu mensaje (${documentos}). 🔍\n\n` +
+    `Para no equivocarme, escríbeme *solo uno*: el del paciente (la persona de la cita). Si es para varias personas, te ayudo con una a la vez.`,
+
+  cancelarSinCitasEnLista: (
+    cedula: string,
+    servicios: string,
+    invalida = false,
+  ) =>
+    (invalida
+      ? `Necesito un *SÍ* o un *NO*. `
+      : `La cédula *${cedula}* no tiene citas agendadas, pero está en la *lista de espera*${servicios ? ` de *${servicios}*` : ''}. 📋\n\n`) +
+    `¿Quieres que te saque de la lista de espera? Respóndeme *SÍ* para salir de la lista o *NO* para seguir esperando tu cupo.`,
+
   waitlistExpirado: () =>
     pick([
       `Se nos pasó el tiempo para confirmar ese cupo. ⏰ Si aún quieres una cita, escríbeme *"Hola"* y te anoto de nuevo. 😊`,
@@ -2947,6 +3020,26 @@ const INFORMAL = {
   avisoFueraDelAlcanceCambiarVarias: (lineas: string, contacto: string) =>
     `Dejé tu aviso para el personal del hospital: quieres cambiar la fecha de estas citas:\n\n${lineas}\n\n` +
     `Esas citas no se gestionan por aquí, así que *siguen igual por ahora*: para cambiarlas, comunícate con ${contacto}.`,
+
+  avisoFueraDelAlcanceCual: (p: AvisoFueraCual) =>
+    (p.invalida ? 'Perdona, no ubiqué esa opción. ' : '') +
+    (p.diaSinCita
+      ? `No encuentro una cita tuya para el *${p.diaSinCita}*. `
+      : '') +
+    (p.varias
+      ? `Estas son tus citas que se manejan directamente con el hospital:\n\n${p.lineas}\n\n`
+      : `Tengo esta cita tuya, que se maneja directamente con el hospital:\n\n${p.lineas}\n\n`) +
+    (p.varias
+      ? p.pide === 'CANCELAR'
+        ? `¿De cuál le aviso al personal que *no podrás asistir*? Respóndeme con la letra, o *NO* si no es ninguna de estas.`
+        : `¿Cuál quieres *cambiar de fecha*? Le dejo el aviso al personal. Respóndeme con la letra, o *NO* si no es ninguna de estas.`
+      : p.pide === 'CANCELAR'
+        ? `¿Le aviso al personal que *no podrás asistir* a esa cita? Respóndeme *SÍ* o *NO*.`
+        : `¿Le aviso al personal que quieres *cambiarle la fecha* a esa cita? Respóndeme *SÍ* o *NO*.`),
+
+  avisoFueraDelAlcanceNinguna: (contacto: string) =>
+    `Listo, no dejé ningún aviso: tus citas siguen como están. ✅\n\n` +
+    `Si necesitas algo sobre ellas, comunícate con ${contacto}. Para otra cosa, escríbeme *Hola*.`,
 
   recordatorioConfirmado: (fecha: string, servicio: string) =>
     `¡Gracias por confirmar! 🙌 Te esperamos el *${fecha}* para tu cita de *${servicio}*.`,

@@ -20,6 +20,10 @@ describe('pideSalirDeLaLista', () => {
     'por favor no me envíen más ofertas',
     'dejen de mandar cupos',
     'no más ofertas gracias',
+    // 2026-12-09 y 18-nov: «solicitud» es su puesto en la lista.
+    'Cancelar solicitud cita',
+    'Buen día podrías cancelar la solicitud de espera para la cita. Gracias',
+    'cancelen mi solicitud',
   ])('«%s» pide salir de la lista', (texto) => {
     expect(pideSalirDeLaLista(texto)).toBe('LISTA');
   });
@@ -62,6 +66,8 @@ describe('pideSalirDeLaLista', () => {
     'Estaba en la lista de turno de asignación de cita para medicina general',
     'ya no necesito esa hora, ¿tiene otra?',
     'Señorita ya me dieron la cita para hoy las 4:50',
+    'Cancelar cita',
+    'Quiero cancelar la cita de mañana',
     '',
     null,
     undefined,

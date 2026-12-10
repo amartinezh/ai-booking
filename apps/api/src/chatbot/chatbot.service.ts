@@ -33,6 +33,13 @@ import {
 } from './chatbot.constants';
 import { textoParaCoincidencia } from './texto-para-coincidencia.util';
 import { pideOtroMomentoQueElCupo } from './oferta-otro-momento';
+import { pideSeguirEsperando } from './sigue-esperando';
+import { epsDeLaCorreccion } from './correccion-eps';
+import {
+  conCeroEnVezDeO,
+  documentosEnTexto,
+  variosDocumentos,
+} from './documento-en-texto';
 import {
   conReintentoAMeta,
   ESPERAS_REINTENTO_META_MS,
@@ -113,6 +120,7 @@ import {
   formatAppointmentCompact,
   formatAppointmentSpoken,
   formatTimeOnly,
+  formatDateOnly,
   parseFechaPreferida,
   parseHoraPreferida,
   matchesHora,
@@ -287,6 +295,31 @@ const ESTADOS_SOLO_CONSULTA: ChatState[] = [
   // puede con las operaciones apagadas.
   ChatState.AWAITING_WAITLIST_SIGUE,
   ChatState.AWAITING_WAITLIST_SALIDA,
+  // Elegir de cuál cita (de las que el bot no gestiona) se deja el aviso: no toca
+  // la cita ni el hospital (2026-12-09).
+  ChatState.AWAITING_AVISO_FUERA_CUAL,
+];
+
+/**
+ * 🩺 Pasos del agendamiento con la EPS ya elegida en los que el paciente puede
+ * corregirla nombrando otra (2026-12-09): los cupos en pantalla, el documento, la
+ * confirmación y «¿le anoto en la lista de espera?».
+ */
+const ESTADOS_PARA_CORREGIR_EPS: ChatState[] = [
+  ChatState.AWAITING_DATE,
+  ChatState.AWAITING_CEDULA,
+  ChatState.AWAITING_CONFIRMATION,
+  ChatState.AWAITING_WAITLIST_OPTIN,
+];
+
+/** Pasos que esperan un número de documento (2026-12-09: `documento-en-texto`). */
+const ESTADOS_DE_DOCUMENTO: ChatState[] = [
+  ChatState.AWAITING_CEDULA,
+  ChatState.AWAITING_CANCEL_CEDULA,
+  ChatState.AWAITING_CANCEL_RETRY_CEDULA,
+  ChatState.AWAITING_MODIFY_CEDULA,
+  ChatState.AWAITING_MODIFY_RETRY_CEDULA,
+  ChatState.AWAITING_LOOKUP_CEDULA,
 ];
 
 const ESTADOS_DE_CANCELAR: ChatState[] = [
@@ -466,6 +499,32 @@ const LOOKUP_ENTRY_STATES: ChatState[] = [
 /** ¿Ya llegó la hora de la cita? */
 function yaEmpezo(cita: { scheduleSlot: { startTime: Date } }): boolean {
   return cita.scheduleSlot.startTime.getTime() <= Date.now();
+}
+
+/** Las citas fuera del alcance del bot, como las trae `citasFueraDelAlcance`. */
+type CitasFueraDelAlcance = Awaited<
+  ReturnType<ChatbotService['citasFueraDelAlcance']>
+>;
+
+/** Lo que necesita el aviso de una cita fuera del alcance del bot. */
+interface AvisoFueraDelAlcanceParams {
+  organizationId: string;
+  senderId: string;
+  text: string;
+  MSGS: ReturnType<typeof buildMessages>;
+  org: Organization | null;
+  pide: 'CANCELAR' | 'MODIFICAR';
+}
+
+/** «¿De cuál cita le dejo el aviso?» guardado mientras contesta (2026-12-09). */
+interface AvisoFueraGuardado {
+  pide: 'CANCELAR' | 'MODIFICAR';
+  /** Lo que pidió (va en el aviso para el personal). */
+  mensaje: string;
+  /** Las citas que se le mostraron, en orden (A, B, …). */
+  ids: string[];
+  /** Respuestas que no eran una opción. */
+  intentos: number;
 }
 
 /**
@@ -1978,6 +2037,14 @@ export class ChatbotService implements OnModuleInit {
       (style === 'INFORMAL'
         ? `"Para agendar, cuéntame qué especialidad necesitas o escríbeme *Hola* para empezar."\n`
         : `"Para agendar, indíqueme la especialidad que necesita o escriba *Hola* para comenzar."\n`) +
+      // 2026-12-09: a «Para confirmar cita cc… para cuándo» contestó «no cuento con
+      // acceso al sistema de agendamiento», y no es cierto: el chat consulta sus citas.
+      `8b. NUNCA digas que no tienes acceso al sistema, a la agenda o a sus citas. Si ` +
+      `el paciente pregunta por una cita que YA tiene (para cuándo es, a qué hora, ` +
+      `con quién, confirmarla), indícale: ` +
+      (style === 'INFORMAL'
+        ? `"Para ver tus citas, escríbeme *mis citas* y te las muestro."\n`
+        : `"Para ver sus citas, escríbame *mis citas* y se las muestro."\n`) +
       `9. Termina SIEMPRE invitando sutilmente a agendar con ` +
       (style === 'INFORMAL'
         ? `"¿Te gustaría agendar una cita ahora? 😊"`
@@ -2939,6 +3006,7 @@ export class ChatbotService implements OnModuleInit {
       `temp_waitlist_pending:${organizationId}:${senderId}`,
       `temp_waitlist_regimen:${organizationId}:${senderId}`,
       this.salidaDeLaListaKey(organizationId, senderId),
+      this.avisoFueraKey(organizationId, senderId),
       this.datosParaElHospitalKey(organizationId, senderId),
       `temp_eps_oferta_particular:${organizationId}:${senderId}`,
       this.padronRechazoKey(organizationId, senderId),
@@ -5912,20 +5980,255 @@ export class ChatbotService implements OnModuleInit {
   }
 
   /**
-   * Deja en la Bandeja un aviso por cada cita (fuera del alcance del bot) y se lo
-   * dice al paciente, sin prometerle que la cita quedó cancelada o cambiada.
-   * Solo nombra las citas cuyo aviso quedó registrado.
+   * 🩺 Pidió cancelar o cambiar y estas citas no las gestiona el bot: el aviso queda
+   * en la Bandeja para el personal, pero solo de la cita de la que habla.
+   *
+   * Antes (hasta el 2026-12-09) se dejaba aviso de TODAS sin preguntar ni mirar la
+   * fecha: «Hola necesito cancelar una cita» y «no podrá asistir a la cita del 11 de
+   * diciembre» (un cupo de la lista que ya había perdido) dejaron avisos de no
+   * asistir a una odontología y a un examen del 17 que no quería cancelar. Ahora:
+   *
+   *   · nombra un día y tiene una sola de esas citas ese día → aviso de esa;
+   *   · no nombra día y tiene una sola, o el recordatorio de las últimas 48 h fue
+   *     de una sola → aviso de esa (como siempre);
+   *   · si no, se le pregunta cuál (por letra, «Todas», o NO si no es ninguna); si
+   *     nombró un día en que no tiene ninguna, se le dice y se le muestran las que
+   *     tiene (con una sola, SÍ o NO).
    */
   private async avisarCitasFueraDelAlcance(
-    p: {
-      organizationId: string;
-      senderId: string;
-      text: string;
-      MSGS: ReturnType<typeof buildMessages>;
-      org: Organization | null;
-      pide: 'CANCELAR' | 'MODIFICAR';
-    },
-    todas: Awaited<ReturnType<ChatbotService['citasFueraDelAlcance']>>,
+    p: AvisoFueraDelAlcanceParams,
+    todas: CitasFueraDelAlcance,
+  ): Promise<boolean> {
+    if (!this.avisosPaciente || todas.length === 0) return false;
+    const timeZone = p.org?.timezone || undefined;
+    const fecha = parseFechaPreferida(p.text, { timeZone, incluirHoy: true });
+    const delDia = fecha
+      ? todas.filter((c) => {
+          const t = c.scheduleSlot.startTime.getTime();
+          return t >= fecha.desde.getTime() && t <= fecha.hasta.getTime();
+        })
+      : todas;
+    if (fecha && delDia.length === 1) {
+      return this.registrarAvisosFueraDelAlcance(p, delDia);
+    }
+    if (!fecha) {
+      if (todas.length === 1) {
+        return this.registrarAvisosFueraDelAlcance(p, todas);
+      }
+      const hace48h = Date.now() - 48 * 3_600_000;
+      const recordadas = todas.filter(
+        (c) => !!c.reminderSentAt && c.reminderSentAt.getTime() >= hace48h,
+      );
+      if (recordadas.length === 1) {
+        return this.registrarAvisosFueraDelAlcance(p, recordadas);
+      }
+    }
+    const opciones = delDia.length > 0 ? delDia : todas;
+    const diaSinCita =
+      fecha && delDia.length === 0
+        ? fecha.precision === 'dia'
+          ? formatDateOnly(fecha.desde, { timeZone })
+          : fecha.label
+        : undefined;
+    await this.redis.set(
+      this.avisoFueraKey(p.organizationId, p.senderId),
+      JSON.stringify({
+        pide: p.pide,
+        mensaje: p.text.slice(0, 300),
+        ids: opciones.map((c) => c.id),
+        intentos: 0,
+      } satisfies AvisoFueraGuardado),
+      'EX',
+      SESSION_TTL,
+    );
+    const reply = p.MSGS.avisoFueraDelAlcanceCual({
+      lineas: this.lineasDeAvisoFuera(p.MSGS, opciones, timeZone),
+      pide: p.pide,
+      varias: opciones.length > 1,
+      ...(diaSinCita ? { diaSinCita } : {}),
+    });
+    await this.smartReply(p.organizationId, p.senderId, reply);
+    await this.setUserState(
+      p.organizationId,
+      p.senderId,
+      ChatState.AWAITING_AVISO_FUERA_CUAL,
+    );
+    await this.auditSuccess(p.senderId, p.organizationId, {
+      userMessage: p.text,
+      botReply: reply,
+      metadata: {
+        step: 'AVISO_FUERA_DEL_ALCANCE_CUAL',
+        pide: p.pide,
+        appointmentIds: opciones.map((c) => c.id),
+        ...(diaSinCita ? { diaSinCita } : {}),
+      },
+    });
+    return true;
+  }
+
+  private avisoFueraKey(organizationId: string, senderId: string) {
+    return `temp_aviso_fuera:${organizationId}:${senderId}`;
+  }
+
+  /** «*A)* *Odontología* — jueves, 17 de…», …, y si son varias, «Todas». */
+  private lineasDeAvisoFuera(
+    MSGS: ReturnType<typeof buildMessages>,
+    citas: CitasFueraDelAlcance,
+    timeZone: string | undefined,
+  ): string {
+    const lineas = this.lineasDeCitas(MSGS, citas, timeZone)
+      .split('\n')
+      .map((l, i) => l.replace(/^• /, `*${String.fromCharCode(65 + i)})* `));
+    if (citas.length > 1) {
+      lineas.push(`*${String.fromCharCode(65 + citas.length)})* Todas`);
+    }
+    return lineas.join('\n');
+  }
+
+  /**
+   * 🩺 Contesta de cuál cita se deja el aviso (`AWAITING_AVISO_FUERA_CUAL`): por
+   * letra, «Todas», el día de la cita, SÍ (si era una sola) o NO (ninguna). Una
+   * respuesta que no es una opción se repregunta una vez; a la segunda se cierra
+   * sin dejar aviso.
+   */
+  private async atenderAvisoFueraCual(p: {
+    organizationId: string;
+    senderId: string;
+    text: string | undefined;
+    MSGS: ReturnType<typeof buildMessages>;
+  }): Promise<void> {
+    const clave = this.avisoFueraKey(p.organizationId, p.senderId);
+    let guardado: AvisoFueraGuardado | null = null;
+    try {
+      const raw = await this.redis.get(clave);
+      guardado = raw ? (JSON.parse(raw) as AvisoFueraGuardado) : null;
+    } catch {
+      guardado = null;
+    }
+    const org = await this.organizacionDe(p.organizationId);
+    const timeZone = org?.timezone || undefined;
+    // Las que siguen vigentes, en el orden en que se le mostraron.
+    const vigentes = guardado?.ids?.length
+      ? await this.citasFueraDelAlcance(p.organizationId, {
+          id: { in: guardado.ids },
+        })
+      : [];
+    const opciones = (guardado?.ids ?? [])
+      .map((id) => vigentes.find((c) => c.id === id))
+      .filter((c): c is CitasFueraDelAlcance[number] => !!c);
+    if (!guardado || opciones.length === 0) {
+      const reply = p.MSGS.sesionExpirada();
+      await this.smartReply(p.organizationId, p.senderId, reply);
+      await this.cleanUpSession(p.organizationId, p.senderId);
+      await this.redis.del(clave);
+      return;
+    }
+    const texto = p.text ?? '';
+    const t = texto
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    const varias = opciones.length > 1;
+    const letra = this.extractOptionLetter(texto);
+    const siNo = this.decisionSiNoSinPreguntas(texto);
+    let elegidas: typeof opciones | null = null;
+    if (/\b(ninguna|ninguno|ningunas)\b/.test(t) || (siNo === 'NO' && !letra)) {
+      elegidas = [];
+    } else if (
+      varias &&
+      /\b(todas|todos|las dos|los dos|ambas|ambos|las tres)\b/.test(t)
+    ) {
+      elegidas = opciones;
+    } else if (letra) {
+      const i = letra.charCodeAt(0) - 65;
+      if (i >= 0 && i < opciones.length) elegidas = [opciones[i]];
+      else if (varias && i === opciones.length) elegidas = opciones;
+    } else if (!varias && siNo === 'SI') {
+      elegidas = opciones;
+    } else {
+      // «La del jueves», «la del 17»: el día que nombra, si es de una sola.
+      const fecha = parseFechaPreferida(texto, { timeZone, incluirHoy: true });
+      const delDia = fecha
+        ? opciones.filter((c) => {
+            const ms = c.scheduleSlot.startTime.getTime();
+            return ms >= fecha.desde.getTime() && ms <= fecha.hasta.getTime();
+          })
+        : [];
+      if (delDia.length === 1) elegidas = delDia;
+    }
+
+    const avisoDe = {
+      organizationId: p.organizationId,
+      senderId: p.senderId,
+      text: guardado.mensaje,
+      MSGS: p.MSGS,
+      org,
+      pide: guardado.pide,
+    };
+    if (elegidas && elegidas.length > 0) {
+      await this.redis.del(clave);
+      const avisado = await this.registrarAvisosFueraDelAlcance(
+        avisoDe,
+        elegidas,
+        texto,
+      );
+      if (!avisado) {
+        // No se pudo registrar: se le dice con quién comunicarse.
+        const reply = p.MSGS.citasFueraDelAlcance(this.contactoDe(p.MSGS, org));
+        await this.smartReply(p.organizationId, p.senderId, reply);
+        await this.cleanUpSession(p.organizationId, p.senderId);
+      }
+      return;
+    }
+    const contacto = this.contactoDe(p.MSGS, org);
+    if (elegidas || guardado.intentos >= 1) {
+      // NO (ninguna) o, por segunda vez, algo que no es una opción: sin aviso.
+      await this.redis.del(clave);
+      const reply = p.MSGS.avisoFueraDelAlcanceNinguna(contacto);
+      await this.smartReply(p.organizationId, p.senderId, reply);
+      await this.cleanUpSession(p.organizationId, p.senderId);
+      await this.auditSuccess(p.senderId, p.organizationId, {
+        userMessage: texto || '[audio]',
+        botReply: reply,
+        metadata: {
+          step: elegidas
+            ? 'AVISO_FUERA_DEL_ALCANCE_NINGUNA'
+            : 'AVISO_FUERA_DEL_ALCANCE_SIN_RESPUESTA',
+          pide: guardado.pide,
+        },
+      });
+      return;
+    }
+    await this.redis.set(
+      clave,
+      JSON.stringify({ ...guardado, intentos: guardado.intentos + 1 }),
+      'EX',
+      SESSION_TTL,
+    );
+    const reply = p.MSGS.avisoFueraDelAlcanceCual({
+      lineas: this.lineasDeAvisoFuera(p.MSGS, opciones, timeZone),
+      pide: guardado.pide,
+      varias,
+      invalida: true,
+    });
+    await this.smartReply(p.organizationId, p.senderId, reply);
+    await this.auditSuccess(p.senderId, p.organizationId, {
+      userMessage: texto || '[audio]',
+      botReply: reply,
+      metadata: { step: 'AVISO_FUERA_DEL_ALCANCE_CUAL_INVALIDA' },
+    });
+  }
+
+  /**
+   * Deja en la Bandeja un aviso por cada una de estas citas (fuera del alcance del
+   * bot) y se lo dice al paciente, sin prometerle que la cita quedó cancelada o
+   * cambiada. Solo nombra las citas cuyo aviso quedó registrado. `respuesta`: lo
+   * que contestó al «¿de cuál?», si se le preguntó.
+   */
+  private async registrarAvisosFueraDelAlcance(
+    p: AvisoFueraDelAlcanceParams,
+    todas: CitasFueraDelAlcance,
+    respuesta?: string,
   ): Promise<boolean> {
     if (!this.avisosPaciente || todas.length === 0) return false;
     const ahora = new Date();
@@ -5987,13 +6290,14 @@ export class ChatbotService implements OnModuleInit {
     await this.smartReply(p.organizationId, p.senderId, reply);
     await this.cleanUpSession(p.organizationId, p.senderId);
     await this.auditSuccess(p.senderId, p.organizationId, {
-      userMessage: p.text,
+      userMessage: respuesta || p.text,
       botReply: reply,
       metadata: {
         step: 'AVISO_FUERA_DEL_ALCANCE_REGISTRADO',
         pide: p.pide,
         appointmentId: cita.id,
         ...(citas.length > 1 ? { appointmentIds: citas.map((c) => c.id) } : {}),
+        ...(respuesta !== undefined ? { eligio: respuesta.slice(0, 100) } : {}),
       },
     });
     return true;
@@ -6460,7 +6764,10 @@ export class ChatbotService implements OnModuleInit {
     // vencida (respuesta tardía), solo un SÍ o un NO claros: un «Excelente» por
     // otra cosa no debe agendarle el cupo de ayer.
     const decisionOferta = this.decisionDeLaOferta(p.text);
-    const decision = this.decisionSiNoSinPreguntas(p.text);
+    // ⏳ «Bueno, yo espero en la lista» es NO también para una oferta vencida.
+    const decision = pideSeguirEsperando(p.text)
+      ? 'NO'
+      : this.decisionSiNoSinPreguntas(p.text);
     const saludo = esSoloSaludo(p.text);
     if (!decisionOferta && !saludo) return false;
     // 🙋 Un SÍ o un NO a «¿todavía necesita la cita?» que llega cuando la
@@ -6607,6 +6914,66 @@ export class ChatbotService implements OnModuleInit {
     return lineas.join('\n');
   }
 
+  /**
+   * 🚪 Pidió cancelar, la cédula no tiene citas y ese paciente está en la lista de
+   * espera de este número (2026-12-09: «Cancelar cita», «Salir de la cita» y
+   * «Cancelar solicitud cita» recibían «no tiene citas» y la persona seguía
+   * recibiendo ofertas). Se le pregunta si sale de la lista: SÍ la saca, NO sigue
+   * en su puesto. false si no está en la lista (sigue el «no tiene citas» de
+   * siempre) o si algo falla.
+   */
+  private async ofrecerSalirDeLaListaSinCitas(p: {
+    organizationId: string;
+    senderId: string;
+    MSGS: ReturnType<typeof buildMessages>;
+    cedula: string;
+    patientId: string;
+  }): Promise<boolean> {
+    try {
+      const entradas = (
+        await this.waitlistService.entradasActivas({
+          whatsappId: p.senderId,
+          organizationId: p.organizationId,
+        })
+      ).filter((e) => e.patientId === p.patientId);
+      if (entradas.length === 0) return false;
+      const servicios = unirConY([...new Set(entradas.map((e) => e.servicio))]);
+      await this.redis.set(
+        this.salidaDeLaListaKey(p.organizationId, p.senderId),
+        JSON.stringify({
+          opciones: [
+            { nombre: entradas[0].nombre, ids: entradas.map((e) => e.id) },
+          ],
+          confirmar: { cedula: p.cedula, servicios },
+        }),
+        'EX',
+        SESSION_TTL,
+      );
+      const reply = p.MSGS.cancelarSinCitasEnLista(p.cedula, servicios);
+      await this.smartReply(p.organizationId, p.senderId, reply);
+      await this.setUserState(
+        p.organizationId,
+        p.senderId,
+        ChatState.AWAITING_WAITLIST_SALIDA,
+      );
+      await this.auditSuccess(p.senderId, p.organizationId, {
+        userMessage: p.cedula,
+        botReply: reply,
+        metadata: {
+          step: 'CANCELAR_SIN_CITAS_EN_LISTA',
+          patientId: p.patientId,
+          entradas: entradas.map((e) => e.id),
+        },
+      });
+      return true;
+    } catch (error: unknown) {
+      this.logger.error(
+        `No se pudo revisar la lista de espera al cancelar sin citas (org ${p.organizationId}): ${getErrorMessage(error)}`,
+      );
+      return false;
+    }
+  }
+
   /** Saca esas entradas, se lo confirma, cierra la conversación y deja la constancia. */
   private async sacarDeLaLista(p: {
     organizationId: string;
@@ -6648,7 +7015,11 @@ export class ChatbotService implements OnModuleInit {
     const raw = await this.redis.get(
       this.salidaDeLaListaKey(p.organizationId, p.senderId),
     );
-    type Guardado = { opciones: { nombre: string; ids: string[] }[] };
+    type Guardado = {
+      opciones: { nombre: string; ids: string[] }[];
+      /** Pidió cancelar sin tener citas: ¿sale de la lista? SÍ o NO (2026-12-09). */
+      confirmar?: { cedula: string; servicios: string; intentos?: number };
+    };
     let guardado: Guardado | null = null;
     try {
       guardado = raw ? (JSON.parse(raw) as Guardado) : null;
@@ -6662,6 +7033,55 @@ export class ChatbotService implements OnModuleInit {
       return;
     }
     const { opciones } = guardado;
+    if (guardado.confirmar) {
+      const { confirmar } = guardado;
+      const decision = this.decisionSiNoSinPreguntas(p.text);
+      if (decision === 'SI') {
+        await this.sacarDeLaLista({
+          ...p,
+          ids: opciones.flatMap((o) => o.ids),
+          metadata: { pedido: 'CANCELAR_SIN_CITAS' },
+        });
+        return;
+      }
+      if (decision === 'NO' || (confirmar.intentos ?? 0) >= 1) {
+        // NO, o por segunda vez algo que no es SÍ ni NO: sigue en su puesto.
+        const reply = p.MSGS.waitlistSigueEnLista();
+        await this.smartReply(p.organizationId, p.senderId, reply);
+        await this.cleanUpSession(p.organizationId, p.senderId);
+        await this.auditSuccess(p.senderId, p.organizationId, {
+          userMessage: p.text || '[audio]',
+          botReply: reply,
+          metadata: {
+            step: 'WAITLIST_SIGUE',
+            desde: 'CANCELAR_SIN_CITAS',
+            ...(decision ? {} : { sinRespuesta: true }),
+          },
+        });
+        return;
+      }
+      await this.redis.set(
+        this.salidaDeLaListaKey(p.organizationId, p.senderId),
+        JSON.stringify({
+          ...guardado,
+          confirmar: { ...confirmar, intentos: (confirmar.intentos ?? 0) + 1 },
+        }),
+        'EX',
+        SESSION_TTL,
+      );
+      const reply = p.MSGS.cancelarSinCitasEnLista(
+        confirmar.cedula,
+        confirmar.servicios,
+        true,
+      );
+      await this.smartReply(p.organizationId, p.senderId, reply);
+      await this.auditSuccess(p.senderId, p.organizationId, {
+        userMessage: p.text || '[audio]',
+        botReply: reply,
+        metadata: { step: 'CANCELAR_SIN_CITAS_EN_LISTA_INVALIDA' },
+      });
+      return;
+    }
     const t = (p.text ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     const letra = this.extractOptionLetter(p.text);
     const indice = /\b(todas|todos|las dos|los dos|ambas|ambos)\b/.test(t)
@@ -8058,6 +8478,32 @@ export class ChatbotService implements OnModuleInit {
       }
     }
 
+    // 🩺 Corrige su EPS a mitad del agendamiento («Ha no que pena es B SURA» con
+    // los cupos de Salud Total en pantalla, 2026-12-09): se toma la EPS nueva y la
+    // cascada sigue desde los cupos de esa EPS, como si la hubiera elegido en el
+    // menú. Solo por el nombre de una EPS del catálogo (`epsDeLaCorreccion`).
+    if (
+      messageType === 'text' &&
+      text &&
+      ESTADOS_PARA_CORREGIR_EPS.includes(currentState) &&
+      (await this.corregirEpsSiLaNombra(organizationId, senderId, text))
+    ) {
+      currentState = ChatState.AWAITING_EPS;
+    }
+
+    // 📝 A «¿le anoto en la lista de espera? SÍ/NO» contesta con el documento
+    // (2026-12-09: 5 personas en una semana recibieron «responda SÍ o NO»): es un
+    // SÍ que ya trae el documento. Sigue como si hubiera dicho SÍ y luego escrito
+    // el documento (el mismo paso, con su revisión del padrón).
+    if (
+      messageType === 'text' &&
+      text &&
+      currentState === ChatState.AWAITING_WAITLIST_OPTIN &&
+      (await this.documentoComoSiALaLista(organizationId, senderId, text))
+    ) {
+      currentState = ChatState.AWAITING_CEDULA;
+    }
+
     const isStrictStep =
       currentState === ChatState.AWAITING_DATE ||
       currentState === ChatState.AWAITING_CONFIRMATION ||
@@ -8075,6 +8521,7 @@ export class ChatbotService implements OnModuleInit {
       currentState === ChatState.AWAITING_WAITLIST_OPTIN ||
       currentState === ChatState.AWAITING_WAITLIST_SIGUE ||
       currentState === ChatState.AWAITING_WAITLIST_SALIDA ||
+      currentState === ChatState.AWAITING_AVISO_FUERA_CUAL ||
       currentState === ChatState.AWAITING_POST_CANCEL_CHOICE ||
       // Pasos deterministas de reprogramación (letra / SÍ-NO; no llaman al LLM).
       currentState === ChatState.AWAITING_MODIFY_RETRY_CEDULA ||
@@ -8122,7 +8569,8 @@ export class ChatbotService implements OnModuleInit {
       currentState === ChatState.AWAITING_MODIFY_SELECTION ||
       currentState === ChatState.AWAITING_MODIFY_NEW_SLOT ||
       currentState === ChatState.AWAITING_LOOKUP_CHOICE ||
-      currentState === ChatState.AWAITING_WAITLIST_SALIDA;
+      currentState === ChatState.AWAITING_WAITLIST_SALIDA ||
+      currentState === ChatState.AWAITING_AVISO_FUERA_CUAL;
 
     // Pasos de SELECCIÓN DE MENÚ (servicio / EPS). El texto en estos pasos
     // NO llama al LLM (ver más abajo), así que su `intent` queda en 'otro' y
@@ -8353,6 +8801,29 @@ export class ChatbotService implements OnModuleInit {
         via: 'text_regex',
       });
       return;
+    }
+
+    // 🪪 En un paso de documento (2026-12-09): una O entre dígitos es un cero
+    // («1O54918061» quedaba 154918061) y, si escribe dos documentos, se le pide uno
+    // («24 398 316 y 1085723323» se pegaban en 18 dígitos que no son de nadie).
+    if (
+      messageType === 'text' &&
+      text &&
+      ESTADOS_DE_DOCUMENTO.includes(currentState)
+    ) {
+      text = conCeroEnVezDeO(text);
+      const varios = variosDocumentos(text);
+      if (varios) {
+        const reply = MSGS.variosDocumentos(unirConY(varios));
+        await this.smartReply(organizationId, senderId, reply);
+        await this.auditFailure(senderId, organizationId, {
+          reason: FailureReason.PATIENT_NOT_FOUND,
+          userMessage: text,
+          botReply: reply,
+          metadata: { stage: 'VARIOS_DOCUMENTOS', estado: currentState },
+        });
+        return;
+      }
     }
 
     // Determinación de `aiData` del turno: init + cadena de extracción
@@ -8774,6 +9245,20 @@ export class ChatbotService implements OnModuleInit {
       return;
     }
 
+    // 🔔 «Cancelar cita» con una oferta de la lista por contestar y sin ninguna cita
+    // agendada: no hay cita que cancelar, habla del cupo ofrecido → es un NO a la
+    // oferta (2026-12-09: «Cancelar cita» y «Quiero cancelar la cita» a dos ofertas
+    // abrieron el flujo de cancelar, recibieron «no tiene citas» y el cupo se quedó
+    // apartado hasta vencer).
+    if (
+      (aiData.isCancellation || isQuickCancel) &&
+      currentState === ChatState.AWAITING_WAITLIST_CONFIRM &&
+      !(await this.tieneCitaProxima(organizationId, identity))
+    ) {
+      await this.handleWaitlistConfirmStep(organizationId, senderId, text);
+      return;
+    }
+
     if (aiData.isCancellation || isQuickCancel) {
       await this.startCancellationFlow({
         organizationId,
@@ -9067,6 +9552,16 @@ export class ChatbotService implements OnModuleInit {
     }
     if (currentState === ChatState.AWAITING_WAITLIST_SALIDA) {
       await this.atenderEleccionDeSalida({
+        organizationId,
+        senderId,
+        text,
+        MSGS,
+      });
+      return;
+    }
+    // 🩺 ¿De cuál cita (de las que el bot no gestiona) se deja el aviso? (2026-12-09)
+    if (currentState === ChatState.AWAITING_AVISO_FUERA_CUAL) {
+      await this.atenderAvisoFueraCual({
         organizationId,
         senderId,
         text,
@@ -10826,6 +11321,108 @@ export class ChatbotService implements OnModuleInit {
   }
 
   /** Suelta el cupo si lo tiene apartado este paciente. */
+  /**
+   * 🩺 Si el texto corrige la EPS ya elegida (`epsDeLaCorreccion`), la cambia:
+   * suelta el cupo que tenía apartado, olvida los cupos, la lista de espera y el
+   * rechazo del padrón de la EPS anterior, y deja la conversación en el paso de la
+   * EPS con la nueva ya elegida (la cascada sigue con sus cupos). true si la cambió;
+   * si algo falla, false (el turno sigue como siempre).
+   */
+  private async corregirEpsSiLaNombra(
+    organizationId: string,
+    senderId: string,
+    text: string,
+  ): Promise<boolean> {
+    try {
+      const actual =
+        (await this.redis.get(`temp_eps_id:${organizationId}:${senderId}`)) ??
+        (await this.redis.get(
+          `temp_waitlist_eps_id:${organizationId}:${senderId}`,
+        ));
+      if (!actual) return false;
+      const catalogo = await this.prisma.eps.findMany({
+        where: { isActive: true, organizationId },
+        select: { id: true, name: true },
+      });
+      const nueva = epsDeLaCorreccion(text, catalogo, actual);
+      if (!nueva) return false;
+      await this.soltarCupoApartado(
+        organizationId,
+        senderId,
+        await this.redis.get(
+          `temp_selected_slot_id:${organizationId}:${senderId}`,
+        ),
+      );
+      for (const clave of [
+        `temp_selected_slot_id:${organizationId}:${senderId}`,
+        `temp_selected_date_view:${organizationId}:${senderId}`,
+        `temp_waitlist_eps_id:${organizationId}:${senderId}`,
+        `temp_waitlist_doctor_id:${organizationId}:${senderId}`,
+        `temp_waitlist_pending:${organizationId}:${senderId}`,
+        this.padronRechazoKey(organizationId, senderId),
+        this.particularPorConfirmarKey(organizationId, senderId),
+        this.ofertaParticularKey(organizationId, senderId),
+      ]) {
+        await this.redis.del(clave);
+      }
+      await this.redis.set(
+        `temp_eps_id:${organizationId}:${senderId}`,
+        nueva.id,
+        'EX',
+        SESSION_TTL,
+      );
+      await this.redis.set(
+        `temp_eps_query:${organizationId}:${senderId}`,
+        nueva.name,
+        'EX',
+        SESSION_TTL,
+      );
+      await this.setUserState(organizationId, senderId, ChatState.AWAITING_EPS);
+      this.logger.log(
+        `[Tenant: ${organizationId}] ${senderId} corrigió su EPS a ${nueva.name} a mitad del agendamiento`,
+      );
+      return true;
+    } catch (error: unknown) {
+      this.logger.error(
+        `No se pudo revisar si corrige la EPS (org ${organizationId}): ${getErrorMessage(error)}`,
+      );
+      return false;
+    }
+  }
+
+  /**
+   * 📝 ¿Contesta «¿le anoto en la lista?» con su documento? Si el texto trae UN
+   * documento (o varios: el paso del documento le pide uno) y no dice NO, deja la
+   * conversación en el paso del documento de la lista y true. false si no.
+   */
+  private async documentoComoSiALaLista(
+    organizationId: string,
+    senderId: string,
+    text: string,
+  ): Promise<boolean> {
+    if (documentosEnTexto(text).length === 0) return false;
+    if (this.interpretYesNo(text) === 'NO') return false;
+    if (
+      !(await this.redis.get(
+        `temp_waitlist_service_id:${organizationId}:${senderId}`,
+      ))
+    ) {
+      return false;
+    }
+    await this.redis.set(
+      `temp_waitlist_pending:${organizationId}:${senderId}`,
+      '1',
+      'EX',
+      SESSION_TTL,
+    );
+    await this.setUserState(
+      organizationId,
+      senderId,
+      ChatState.AWAITING_CEDULA,
+    );
+    return true;
+  }
+
   private async soltarCupoApartado(
     organizationId: string,
     senderId: string,
@@ -15081,7 +15678,7 @@ export class ChatbotService implements OnModuleInit {
     const noRegex =
       /\b(no|nop|nel|negativo|nunca|cancelar|cancela|para nada|no gracias)\b/;
     const siRegex =
-      /\b(si|sip|sii+|claro|dale|ok|okay|oka|listo|bueno|vale|por supuesto|afirmativo|correcto|exacto|de una|asi es|eso es|confirmo|confirmar|acepto|aceptar|quiero|deseo)\b/;
+      /\b(si|sip|sii+|(?:si){2,}i*|claro|dale|ok|okay|oka|listo|bueno|vale|por supuesto|afirmativo|correcto|exacto|de una|asi es|eso es|confirmo|confirmar|acepto|aceptar|quiero|deseo)\b/;
 
     // "no" gana cuando aparece explícito (p.ej. "no quiero", "no gracias") para
     // evitar falsos positivos con palabras afirmativas en la misma frase.
@@ -15837,10 +16434,15 @@ export class ChatbotService implements OnModuleInit {
    * entiende en cualquier paso SÍ/NO, «Perfecto», «Me sirve», «Lo tomo» o «Di» (la
    * tecla de al lado) cuentan como SÍ. Esa mañana, «Perfecto» recibió «necesito un
    * SÍ o un NO» y, mientras tanto, el cupo se fue.
+   *
+   * ⏳ «Yo espero en la lista», «sigo esperando» o «prefiero esperar otro» son NO
+   * aunque lleven un «bueno» o un «listo» (`pideSeguirEsperando`, 2026-12-09:
+   * «Bueno muchas gracias yo espero en la lista» agendó una cita que no quería).
    */
   private decisionDeLaOferta(
     text: string | undefined | null,
   ): 'SI' | 'NO' | null {
+    if (pideSeguirEsperando(text)) return 'NO';
     const decision = this.decisionSiNoSinPreguntas(text);
     if (decision || !text || esPreguntaEnVezDeRespuesta(text)) return decision;
     const t = text
@@ -15991,6 +16593,37 @@ export class ChatbotService implements OnModuleInit {
     }
 
     await this.cleanUpSession(organizationId, senderId);
+    // 🔔 Si en este número queda otra oferta por contestar (dos personas del mismo
+    // número en la lista: hasta el 2026-12-09 se les podía ofrecer a las dos a la
+    // vez), se le repite, para que su próxima respuesta sea para esa y no abra el
+    // menú («No esta hora no puedo» cayó al menú de agendar).
+    await this.repetirOtraOfertaPendiente(organizationId, senderId, text, MSGS);
+  }
+
+  /** Repite la oferta de la lista que le quede por contestar. Nunca lanza. */
+  private async repetirOtraOfertaPendiente(
+    organizationId: string,
+    senderId: string,
+    text: string | undefined,
+    MSGS: ReturnType<typeof buildMessages>,
+  ): Promise<void> {
+    try {
+      const org = await this.prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { timezone: true },
+      });
+      await this.recordarOfertaDeLista({
+        organizationId,
+        senderId,
+        text: text ?? '',
+        MSGS,
+        timeZone: org?.timezone || undefined,
+      });
+    } catch (error: unknown) {
+      this.logger.error(
+        `No se pudo revisar si quedaba otra oferta de la lista (org ${organizationId}): ${getErrorMessage(error)}`,
+      );
+    }
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -16019,7 +16652,20 @@ export class ChatbotService implements OnModuleInit {
     // Solo como mensaje completo: contenida, «quiero consultar con un
     // médico» abriría la consulta de citas.
     if (t === 'consultar') return true;
-    if (!t || !this.lookupRegex.test(t)) return false;
+    if (!t) return false;
+    // «Para confirmar cita cc4347249 para cuándo» (2026-12-09): pregunta para
+    // cuándo es una cita que ya tiene (confirmarla, para cuándo quedó). No si
+    // pregunta para cuándo HAY citas o pide una.
+    const paraCuandoEsSuCita =
+      /(?:^| )para cuando(?= |$)/.test(t) &&
+      /(?:^| )citas?(?= |$)/.test(t) &&
+      /(?:^| )(?:confirmar|confirmo|confirmacion|quedo|quedaria|asignaron|asignada|agendaron|agendada|programada|programaron|dieron)(?= |$)/.test(
+        t,
+      ) &&
+      !/(?:^| )(?:hay|haya|habra|habran|hayan|hallan|haigan|disponibles?|agenda|abren|salen|dan|dar|daran|pueden|consigo|conseguir|nueva|otra)(?= |$)/.test(
+        t,
+      );
+    if (!paraCuandoEsSuCita && !this.lookupRegex.test(t)) return false;
     if (/(?:^| )no (?:tengo|tiene|tenemos)(?= |$)/.test(t)) return false;
     return !/(?:^| )(?:cancel\w*|anul\w*|cambi\w*|reprogram\w*|reagend\w*|modific\w*|mover|muev\w*|agendar\w*|agendame|reservar|separar|sacar|pedir|recordatorios?)(?= |$)/.test(
       t,
@@ -17262,6 +17908,19 @@ export class ChatbotService implements OnModuleInit {
     }
 
     if (activeAppointments.length === 0) {
+      // 🚪 Sin citas, pero en la lista de espera: lo que quiere cancelar es su
+      // puesto en la lista (2026-12-09). Se le pregunta si sale de ella.
+      if (
+        await this.ofrecerSalirDeLaListaSinCitas({
+          organizationId,
+          senderId,
+          MSGS,
+          cedula,
+          patientId: patient.id,
+        })
+      ) {
+        return;
+      }
       // Sin citas para esta cédula → ofrecemos consultar con otra (loop).
       // NO penalizamos reintentos: una cédula válida sin citas no es un "error".
       // El loop se cierra cuando el paciente dice NO o por el cron de inactividad.

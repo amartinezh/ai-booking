@@ -46,6 +46,9 @@ const arg = (i: number) =>
     medicoNuevo: 'Dr(a). Gómez',
     // 🙋 «¿Todavía necesita la cita?» (2026-11-26): los días rechazados.
     dias: 3,
+    // 🩺 ¿De cuál cita (fuera del alcance) se deja el aviso? (2026-12-09)
+    lineas: '*A)* *Medicina General* — lunes 10 de junio, 10:00 a. m.',
+    pide: 'CANCELAR',
   });
 
 /**

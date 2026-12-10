@@ -856,6 +856,39 @@ describe('WaitlistService', () => {
         });
       });
 
+      // 2026-12-09: 18 números recibieron dos ofertas a la vez en 30 días; una
+      // mamá contestó «yo espero en la lista» a una y quedó con la cita de la otra.
+      it('📵 si su número ya tiene otra oferta por contestar, no recibe esta: pasa al siguiente y conserva su puesto', async () => {
+        prisma.waitlistEntry.findFirst
+          .mockResolvedValueOnce(entrada({ id: 'w-hermana' }))
+          .mockResolvedValueOnce(
+            entrada({ id: 'w2', whatsappId: '573009998877' }),
+          );
+        prisma.waitlistEntry.count.mockImplementation(async (q: any) =>
+          q.where.whatsappId === '573001112233' ? 1 : 0,
+        );
+
+        await expect(service.notifyWaitlist(params)).resolves.toBe(true);
+
+        expect(prisma.waitlistEntry.count).toHaveBeenCalledWith({
+          where: {
+            whatsappId: '573001112233',
+            organizationId: ORG,
+            status: 'NOTIFIED',
+            id: { not: 'w-hermana' },
+          },
+        });
+        expect(chatbot.notifyWaitlistCandidate).toHaveBeenCalledTimes(1);
+        expect(chatbot.notifyWaitlistCandidate).toHaveBeenCalledWith(
+          expect.objectContaining({ whatsappId: '573009998877' }),
+        );
+        // La que se saltó no se tocó: sigue WAITING en su puesto.
+        expect(prisma.waitlistEntry.update).toHaveBeenCalledTimes(1);
+        expect(prisma.waitlistEntry.update.mock.calls[0][0].where).toEqual({
+          id: 'w2',
+        });
+      });
+
       it('🙅 a quien dijo NO a ese cupo no se le vuelve a ofrecer: pasa al siguiente', async () => {
         prisma.waitlistEntry.findFirst
           .mockResolvedValueOnce(
@@ -1339,6 +1372,8 @@ describe('WaitlistService', () => {
       expect(prisma.waitlistEntry.findFirst).toHaveBeenCalledWith({
         where: { whatsappId: 'x', organizationId: ORG, status: 'NOTIFIED' },
         include: { patient: true, service: true },
+        // 2026-12-09: con dos ofertas, la más antigua (la que repite el chat).
+        orderBy: { notifiedAt: 'asc' },
       });
     });
   });
@@ -1380,6 +1415,7 @@ describe('WaitlistService', () => {
           status: 'NOTIFIED',
         },
         include: { patient: true, service: true },
+        orderBy: { notifiedAt: 'asc' },
       });
     });
 
@@ -2687,6 +2723,7 @@ describe('WaitlistService', () => {
           {
             id: 'w1',
             status: 'NOTIFIED',
+            patientId: 'p1',
             nombre: 'Ana Gómez',
             servicio: 'Medicina General',
             ofertaReciente: true,
@@ -2695,6 +2732,7 @@ describe('WaitlistService', () => {
           {
             id: 'w2',
             status: 'WAITING',
+            patientId: 'p1',
             nombre: 'Luis Gómez',
             servicio: 'Medicina General',
             ofertaReciente: false,
@@ -2703,6 +2741,7 @@ describe('WaitlistService', () => {
           {
             id: 'w3',
             status: 'WAITING',
+            patientId: 'p1',
             nombre: 'Ana Gómez',
             servicio: 'Medicina General',
             // Venció hace más de 24 h.

@@ -12,7 +12,8 @@
  *
  *  - `LISTA`: nombra la lista o las ofertas («salir de la lista», «sáquenme de la
  *    lista», «ya no quiero estar en lista de espera», «no quiero recibir más
- *    ofertas»). Vale siempre que el número tenga una entrada activa.
+ *    ofertas», «cancelar la solicitud»). Vale siempre que el número tenga una
+ *    entrada activa.
  *  - `NO_LA_NECESITA`: dice que ya no la necesita («ya no lo necesito», «ya me
  *    dieron la cita», «ya asistí», «tuve traslado»). Puede referirse a una cita que
  *    ya tiene: quien llama decide con el contexto (una oferta, o sin cita próxima).
@@ -52,6 +53,13 @@ const NO_QUIERE_MAS_OFERTAS =
 const QUE_NO_LE_ESCRIBAN =
   /\b(no me|dejen de) (envien|manden|escriban|ofrezcan|enviar|mandar|escribir|ofrecer)( mas)?( los| las)? (ofertas?|cupos?|mensajes?)\b/;
 const NO_MAS_OFERTAS = /\bno mas (ofertas|cupos)\b/;
+/**
+ * «Cancelar solicitud cita», «cancelar la solicitud de espera» (2026-12-09 y
+ * 18-nov): quien está en la lista llama «solicitud» a su puesto en ella. Recibían
+ * «no tiene citas» o, peor, un aviso de no asistir a otra cita.
+ */
+const CANCELAR_LA_SOLICITUD =
+  /\b(cancelar|cancela|cancelen|cancele|cancelo|cancelame|cancelenme|anular|anulen|anule|retirar|retiren|retire|quitar|quiten)\s+(la |mi |esa |su |esta )?(solicitud|inscripcion|espera)\b/;
 
 /** «No me saquen de la lista», «no quiero salir de la lista»: lo contrario. */
 const NO_QUIERE_SALIR =
@@ -89,7 +97,8 @@ export function pideSalirDeLaLista(
     NO_QUIERE_ESTAR_EN_LA_LISTA.test(t) ||
     NO_QUIERE_MAS_OFERTAS.test(t) ||
     QUE_NO_LE_ESCRIBAN.test(t) ||
-    NO_MAS_OFERTAS.test(t)
+    NO_MAS_OFERTAS.test(t) ||
+    CANCELAR_LA_SOLICITUD.test(t)
   ) {
     return 'LISTA';
   }

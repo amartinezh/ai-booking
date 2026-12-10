@@ -772,6 +772,66 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       ).toBeUndefined();
     });
 
+    // 2026-12-09: eligió Salud Total por error y sus correcciones («Ha no que pena
+    // es B SURA», «No es salud total es SURA», «Si pero mi EPS es Sura») se
+    // ignoraron; el padrón de Salud Total lo rechazó y se le fueron los cupos.
+    describe('1.EPS corrige la EPS a mitad del agendamiento', () => {
+      const EPS_ST = { id: 'eps-st', name: 'Salud Total' };
+      const hastaLosCuposDeSaludTotal = async () => {
+        db.epsList.push(EPS_ST);
+        await say('Hola');
+        await say('A');
+        const letra = /\*([A-Z])\)\* Salud Total/.exec(lastSent())![1];
+        await say(letra);
+        expect(await state()).toBe(ChatState.AWAITING_DATE);
+        expect(appointments.getAvailableSlots).toHaveBeenLastCalledWith(
+          'Medicina General',
+          'eps-st',
+          ORG_ID,
+        );
+      };
+
+      it('con los cupos en pantalla: muestra los de la EPS nueva', async () => {
+        await hastaLosCuposDeSaludTotal();
+        await say('Ha no que pena es B SURA');
+        expect(appointments.getAvailableSlots).toHaveBeenLastCalledWith(
+          'Medicina General',
+          'eps-sura',
+          ORG_ID,
+        );
+        expect(await state()).toBe(ChatState.AWAITING_DATE);
+        expect(lastSent()).toContain('Sura');
+        expect(redis.store.get(`temp_eps_id:${ORG_ID}:${SENDER}`)).toBe(
+          'eps-sura',
+        );
+      });
+
+      it('al pedir el documento: vuelve a los cupos con la EPS nueva y suelta el apartado', async () => {
+        await hastaLosCuposDeSaludTotal();
+        await say('A');
+        expect(await state()).toBe(ChatState.AWAITING_CEDULA);
+        await say('No es salud total es SURA');
+        expect(appointments.getAvailableSlots).toHaveBeenLastCalledWith(
+          'Medicina General',
+          'eps-sura',
+          ORG_ID,
+        );
+        expect(await state()).toBe(ChatState.AWAITING_DATE);
+        expect(
+          redis.store.get(`temp_selected_slot_id:${ORG_ID}:${SENDER}`),
+        ).toBeUndefined();
+      });
+
+      it('un horario («B») o la misma EPS no cambian nada', async () => {
+        await hastaLosCuposDeSaludTotal();
+        await say('B');
+        expect(await state()).toBe(ChatState.AWAITING_CEDULA);
+        expect(redis.store.get(`temp_eps_id:${ORG_ID}:${SENDER}`)).toBe(
+          'eps-st',
+        );
+      });
+    });
+
     it('1.2 paciente EXISTENTE: no vuelve a pedir el nombre', async () => {
       db.patients.push({
         id: 'pat-known',
@@ -2782,6 +2842,32 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       ).toBeUndefined();
     });
 
+    // 2026-12-09: «1O54918061» (una O por cero) quedaba 154918061, y «24 398 316 y
+    // 1085723323» se pegaba en 18 dígitos.
+    it('2.5b una O entre los dígitos es un cero: encuentra al paciente', async () => {
+      db.patients.push({
+        id: 'pat-1',
+        cedula: CEDULA,
+        fullName: 'Juan Pérez',
+        organizationId: ORG_ID,
+        whatsappId: SENDER,
+      });
+      await say('cancelar cita');
+      await say('1O88123456');
+      expect(lastSent()).toContain(CEDULA);
+      expect(lastSent()).not.toContain('188123456');
+      expect(await state()).toBe(ChatState.AWAITING_CANCEL_RETRY_CEDULA);
+    });
+
+    it('2.5c dos documentos en un mensaje: pide uno solo y sigue en el paso', async () => {
+      await say('cancelar cita');
+      await say('24 398 316  y 1085723323');
+      expect(lastSent()).toContain('Veo más de un número de documento');
+      expect(lastSent()).toContain('24398316 y 1085723323');
+      expect(lastSent()).not.toContain('243983161085723323');
+      expect(await state()).toBe(ChatState.AWAITING_CANCEL_CEDULA);
+    });
+
     it('2.6 cédula inexistente → permite reintentar sin salir del flujo', async () => {
       await say('cancelar cita');
       await say('000000');
@@ -3838,6 +3924,44 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       expect(db.patients.map((p) => p.cedula)).toEqual(['1058079833']);
     });
 
+    // 2026-12-09: 5 personas en una semana contestaron el «¿le anoto?» con el
+    // documento y recibieron «responda SÍ o NO»; «Sisi» tampoco era SÍ.
+    it.each(['1088123456', 'Sí, 1.088.123.456', 'CC 1O88123456'])(
+      '4.1c a «¿le anoto en la lista?» contesta con el documento («%s»): es un SÍ con el documento',
+      async (texto) => {
+        appointments.getAvailableSlots.mockResolvedValue([]);
+        await say('Hola');
+        await say('A');
+        await elegirParticular();
+        expect(await state()).toBe(ChatState.AWAITING_WAITLIST_OPTIN);
+
+        await say(texto);
+        expect(await state()).toBe(ChatState.AWAITING_NAME);
+        await say('Juan Pérez');
+        expect(waitlist.joinWaitlist).toHaveBeenCalledTimes(1);
+        expect(db.patients.map((p) => p.cedula)).toEqual(['1088123456']);
+      },
+    );
+
+    it('4.1d «Sisi» al «¿le anoto en la lista?» es SÍ', async () => {
+      appointments.getAvailableSlots.mockResolvedValue([]);
+      await say('Hola');
+      await say('A');
+      await elegirParticular();
+      await say('Sisi');
+      expect(await state()).toBe(ChatState.AWAITING_CEDULA);
+    });
+
+    it('4.1e «No, gracias 1088123456» al «¿le anoto?» sigue siendo NO', async () => {
+      appointments.getAvailableSlots.mockResolvedValue([]);
+      await say('Hola');
+      await say('A');
+      await elegirParticular();
+      await say('No, gracias 1088123456');
+      expect(waitlist.joinWaitlist).not.toHaveBeenCalled();
+      expect(await state()).toBe(ChatState.IDLE);
+    });
+
     it('4.2 declinar el opt-in cierra el flujo sin encolar', async () => {
       appointments.getAvailableSlots.mockResolvedValue([]);
 
@@ -4032,6 +4156,56 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
         );
       },
     );
+
+    // 2026-12-09: «Bueno muchas gracias yo espero en la lista» se tomó como SÍ (por
+    // «bueno») y agendó una cita de las 6:30 a quien necesitaba la tarde.
+    it.each([
+      'Bueno muchas gracias yo espero en la lista',
+      'Listo, prefiero esperar otro',
+      'Ok sigo esperando',
+    ])('4.3j «%s» a la oferta es NO', async (texto) => {
+      redis.store.set(
+        `chat_state:${ORG_ID}:${SENDER}`,
+        ChatState.AWAITING_WAITLIST_CONFIRM,
+      );
+      waitlist.confirmFromWaitlist.mockResolvedValue({
+        slotId: null,
+        patientId: null,
+        epsId: null,
+      });
+      await say(texto);
+      expect(waitlist.confirmFromWaitlist).toHaveBeenCalledWith(
+        expect.objectContaining({ confirmed: false }),
+      );
+      expect(waitlist.confirmFromWaitlist).not.toHaveBeenCalledWith(
+        expect.objectContaining({ confirmed: true }),
+      );
+    });
+
+    // 2026-12-09: con dos ofertas en el mismo número, «No esta hora no puedo» a la
+    // segunda cayó al menú de agendar porque la primera respuesta cerró el paso.
+    it('4.3k contestada una oferta, si en el número queda otra por contestar se le repite', async () => {
+      redis.store.set(
+        `chat_state:${ORG_ID}:${SENDER}`,
+        ChatState.AWAITING_WAITLIST_CONFIRM,
+      );
+      waitlist.confirmFromWaitlist.mockResolvedValue({
+        slotId: null,
+        patientId: null,
+        epsId: null,
+      });
+      waitlist.ofertaPendiente.mockResolvedValue({
+        nombre: 'Luis Díaz',
+        servicio: 'Medicina General',
+        doctorName: 'Ana Pérez',
+        slotDate: new Date('2030-01-07T18:00:00.000Z'),
+        expiresAt: new Date(Date.now() + 60 * 60_000),
+      });
+      await say('No');
+      expect(lastSent()).toContain('Luis Díaz');
+      expect(lastSent()).toMatch(/Responda \*SÍ\*/);
+      expect(await state()).toBe(ChatState.AWAITING_WAITLIST_CONFIRM);
+    });
 
     it('4.3h en reposo, «Excelente» no cuenta como SÍ tardío a una oferta vencida', async () => {
       await say('Excelente');
@@ -4609,6 +4783,86 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
         expect.objectContaining({ ids: ['wl-1'] }),
       );
       expect(await state()).not.toBe(ChatState.AWAITING_WAITLIST_SALIDA);
+    });
+
+    // 2026-12-09: «Cancelar cita», «Salir de la cita» y «Cancelar solicitud cita»
+    // de quien estaba en la lista sin citas recibían «no tiene citas» (una persona,
+    // 4 veces) y seguía recibiendo ofertas.
+    describe('🚪 pide cancelar, no tiene citas y está en la lista', () => {
+      const CEDULA = '1088123456';
+      const paciente = () =>
+        db.patients.push({
+          id: 'pat-1',
+          cedula: CEDULA,
+          fullName: 'Rocío Álvarez',
+          organizationId: ORG_ID,
+          whatsappId: SENDER,
+        });
+
+      it('se le pregunta si sale de la lista; SÍ la saca', async () => {
+        paciente();
+        waitlist.entradasActivas.mockResolvedValue([
+          entradaActiva({ patientId: 'pat-1', nombre: 'Rocío Álvarez' }),
+        ]);
+        waitlist.salirDeLaLista.mockResolvedValue(['Medicina General']);
+
+        await say('cancelar cita');
+        await say(CEDULA);
+
+        expect(lastSent()).toContain('no tiene citas agendadas');
+        expect(lastSent()).toContain('*lista de espera* de *Medicina General*');
+        expect(lastSent()).toContain(
+          '¿Desea que le saque de la lista de espera?',
+        );
+        expect(await state()).toBe(ChatState.AWAITING_WAITLIST_SALIDA);
+
+        await say('Sí');
+        expect(waitlist.salirDeLaLista).toHaveBeenCalledWith(
+          expect.objectContaining({ ids: ['wl-1'], motivo: 'PIDIO_SALIR' }),
+        );
+        expect(lastSent()).toContain('le saqué de la lista de espera');
+      });
+
+      it('NO: sigue en la lista, en su puesto', async () => {
+        paciente();
+        waitlist.entradasActivas.mockResolvedValue([
+          entradaActiva({ patientId: 'pat-1', nombre: 'Rocío Álvarez' }),
+        ]);
+        await say('cancelar cita');
+        await say(CEDULA);
+        await say('No');
+        expect(waitlist.salirDeLaLista).not.toHaveBeenCalled();
+        expect(lastSent()).toContain('sigue en la *lista de espera*');
+        expect([null, ChatState.IDLE]).toContain(await state());
+      });
+
+      it('si en la lista está otra persona del número (no esa cédula): el «no tiene citas» de siempre', async () => {
+        paciente();
+        waitlist.entradasActivas.mockResolvedValue([
+          entradaActiva({ patientId: 'pat-otra', nombre: 'Otra Persona' }),
+        ]);
+        await say('cancelar cita');
+        await say(CEDULA);
+        expect(await state()).toBe(ChatState.AWAITING_CANCEL_RETRY_CEDULA);
+      });
+
+      it('«Cancelar cita» con una oferta por contestar y sin citas: es un NO a la oferta', async () => {
+        paciente();
+        redis.store.set(
+          `chat_state:${ORG_ID}:${SENDER}`,
+          ChatState.AWAITING_WAITLIST_CONFIRM,
+        );
+        waitlist.confirmFromWaitlist.mockResolvedValue({
+          slotId: null,
+          patientId: null,
+          epsId: null,
+        });
+        await say('Cancelar cita');
+        expect(waitlist.confirmFromWaitlist).toHaveBeenCalledWith(
+          expect.objectContaining({ confirmed: false }),
+        );
+        expect(lastSent()).not.toContain('número de documento');
+      });
     });
 
     it('«las dos»: saca a todas', async () => {

@@ -295,6 +295,7 @@ export type MotivoDeSalida = 'PIDIO_SALIR' | 'NO_CONFIRMO';
 export interface EntradaActiva {
   id: string;
   status: 'WAITING' | 'NOTIFIED';
+  patientId: string;
   nombre: string;
   servicio: string;
   /** Tiene una oferta por contestar o le venció una en las últimas 24 h. */
@@ -689,6 +690,27 @@ export class WaitlistService {
     /** Texto antes de la oferta (solo por texto): «ese cupo ya no está, pero…». */
     intro?: string,
   ): Promise<boolean> {
+    // 📵 Una oferta a la vez por número (2026-12-09): si en este número ya hay otra
+    // por contestar (otra persona de la familia, otro servicio), no se le ofrece
+    // este cupo; sigue en su puesto y el cupo pasa al siguiente. Con dos ofertas a
+    // la vez, el SÍ o el NO se aplicaba a cualquiera de las dos: en 30 días pasó en
+    // 18 números, y una mamá que contestó «yo espero en la lista» a una quedó con
+    // la cita de la otra.
+    const otrasOfertas = await this.prisma.waitlistEntry.count({
+      where: {
+        whatsappId: candidate.whatsappId,
+        organizationId: cupo.organizationId,
+        status: 'NOTIFIED',
+        id: { not: candidate.id },
+      },
+    });
+    if (otrasOfertas > 0) {
+      this.logger.log(
+        `${candidate.patient.fullName} no recibe el cupo ${cupo.slotId}: su número ya tiene otra oferta de la lista por contestar`,
+      );
+      return false;
+    }
+
     const ahora = new Date();
     const expiresAt = new Date(
       ahora.getTime() +
@@ -790,9 +812,13 @@ export class WaitlistService {
   }> {
     const { whatsappId, organizationId, confirmed } = params;
 
+    // La más antigua primero: es la que el paciente tiene a la vista y la misma que
+    // le repite `ofertaPendiente` (sin orden, con dos ofertas el SÍ caía en
+    // cualquiera de las dos).
     const entry = await this.prisma.waitlistEntry.findFirst({
       where: { whatsappId, organizationId, status: 'NOTIFIED' },
       include: { patient: true, service: true },
+      orderBy: { notifiedAt: 'asc' },
     });
 
     if (!entry) {
@@ -888,6 +914,8 @@ export class WaitlistService {
         status: 'NOTIFIED',
       },
       include: { patient: true, service: true },
+      // La misma que contesta `confirmFromWaitlist`.
+      orderBy: { notifiedAt: 'asc' },
     });
     if (!entry?.expiresAt || entry.expiresAt.getTime() <= Date.now()) {
       return null;
@@ -1510,6 +1538,7 @@ export class WaitlistService {
       return {
         id: e.id,
         status: e.status as 'WAITING' | 'NOTIFIED',
+        patientId: e.patientId,
         nombre: e.patient.fullName,
         servicio: e.service.name,
         ofertaReciente: e.status === 'NOTIFIED' || vencida,

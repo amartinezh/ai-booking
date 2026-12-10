@@ -322,13 +322,16 @@ function createPrisma(db: Db) {
         const desde: Date | undefined = where.scheduleSlot?.startTime?.gte;
         const despues: Date | undefined = where.scheduleSlot?.startTime?.gt;
         // Por paciente, o por el canal de quien escribe (el aviso de «no puedo ir»).
+        // 🩺 O por id (las citas que se le mostraron en «¿de cuál le dejo el aviso?»).
         const delPaciente = (a: any) =>
-          where.patient?.OR
-            ? esDeAlgunCanal(
-                where.patient.OR,
-                db.patients.find((x) => x.id === a.patientId),
-              )
-            : a.patientId === where.patientId;
+          where.id?.in
+            ? where.id.in.includes(a.id)
+            : where.patient?.OR
+              ? esDeAlgunCanal(
+                  where.patient.OR,
+                  db.patients.find((x) => x.id === a.patientId),
+                )
+              : a.patientId === where.patientId;
         // Las recordadas de quien escribe (respuestas al recordatorio).
         const recordadaDesde: Date | undefined = where.reminderSentAt?.gte;
         // 📱 Las que el asistente agendó después del recordatorio (celular compartido).
@@ -849,6 +852,31 @@ describe('ChatbotService — consulta de citas (E2E conversacional)', () => {
 
       await say(`mis citas, cédula ${CEDULA}`);
       expect(lastSent()).toContain('Citas de *Juan Pérez*');
+    });
+
+    // 2026-12-09: «Para confirmar cita cc… para cuándo» recibió de la IA «no tengo
+    // acceso al sistema»; «me puede recordar una cita» abrió el menú de agendar.
+    it.each([
+      `Para confirmar cita  cc${CEDULA} para cuando`,
+      `Para si por favor me puede recordar una cita, cédula ${CEDULA}`,
+      `para cuando quedó mi cita ${CEDULA}`,
+    ])('«%s» abre la consulta de sus citas', async (texto) => {
+      seedPaciente();
+      seedCita('apt-1', MANANA);
+      await say(texto);
+      expect(lastSent()).toContain('Citas de *Juan Pérez*');
+    });
+
+    it.each([
+      'para cuando hay citas',
+      'para cuando me pueden dar cita',
+      'para cuando abren la agenda de citas',
+      'necesito una cita para cuando sea posible',
+    ])('«%s» no es consultar sus citas (pregunta por cupos)', async (texto) => {
+      seedPaciente();
+      seedCita('apt-1', MANANA);
+      await say(texto);
+      expect(lastSent()).not.toContain('Citas de *Juan Pérez*');
     });
 
     it('el paciente sin citas recibe su nombre y la invitación a agendar', async () => {
@@ -3069,6 +3097,101 @@ describe('ChatbotService — consulta de citas (E2E conversacional)', () => {
         fueraDelAlcance: true,
       });
       expect(db.appointments[0].status).toBe('SCHEDULED');
+    });
+
+    // 2026-12-09: «Hola necesito cancelar una cita» dejó aviso de no asistir a las
+    // DOS citas de otro servicio (una odontología y un examen del 17) y el paciente
+    // hablaba de un cupo de la lista. Ahora se le pregunta de cuál.
+    describe('📋 con varias citas fuera del alcance, ¿de cuál deja el aviso?', () => {
+      const PASADO_MANANA = new Date(MANANA.getTime() + 24 * 3_600_000);
+      const dosDeOdontologia = () => {
+        seedPaciente();
+        seedCita('apt-od1', MANANA, SVC_ODONTO);
+        seedCita('apt-od2', PASADO_MANANA, SVC_ODONTO);
+        fueraDelBot('apt-od1');
+        fueraDelBot('apt-od2');
+      };
+
+      it('«cancelar cita» no deja aviso: pregunta cuál, con letras y «Todas»', async () => {
+        dosDeOdontologia();
+        await say('cancelar cita');
+        const r = lastSent();
+        expect(avisos.registrar).not.toHaveBeenCalled();
+        expect(r).toContain('*A)* *Odontología*');
+        expect(r).toContain('*B)* *Odontología*');
+        expect(r).toContain('*C)* Todas');
+        expect(r).toContain('*no podrá asistir*');
+        expect(state()).toBe(ChatState.AWAITING_AVISO_FUERA_CUAL);
+      });
+
+      it('con la letra, el aviso es solo de esa cita', async () => {
+        dosDeOdontologia();
+        await say('cancelar cita');
+        await say('B');
+        expect(avisos.registrar).toHaveBeenCalledTimes(1);
+        expect(avisos.registrar.mock.calls[0][1]).toMatchObject({
+          appointmentId: 'apt-od2',
+          meta: { pide: 'CANCELAR', fueraDelAlcance: true },
+        });
+        expect(lastSent()).toContain('Dejé su aviso para el personal');
+        expect(db.appointments.every((a) => a.status === 'SCHEDULED')).toBe(
+          true,
+        );
+        expect([null, ChatState.IDLE]).toContain(state());
+      });
+
+      it('«Todas» deja el aviso de las dos', async () => {
+        dosDeOdontologia();
+        await say('cancelar cita');
+        await say('Todas');
+        expect(avisos.registrar).toHaveBeenCalledTimes(2);
+      });
+
+      it('NO: ningún aviso, y se le dice que sus citas siguen como están', async () => {
+        dosDeOdontologia();
+        await say('cancelar cita');
+        await say('No, ninguna de esas');
+        expect(avisos.registrar).not.toHaveBeenCalled();
+        expect(lastSent()).toContain('no dejé ningún aviso');
+        expect([null, ChatState.IDLE]).toContain(state());
+      });
+
+      it('si nombra el día de una de ellas, deja el aviso de esa sin preguntar', async () => {
+        dosDeOdontologia();
+        await say('no voy a poder ir a la cita de mañana, cancelar cita');
+        expect(avisos.registrar).toHaveBeenCalledTimes(1);
+        expect(avisos.registrar.mock.calls[0][1].appointmentId).toBe('apt-od1');
+      });
+
+      it('una respuesta que no es opción se repregunta una vez; a la segunda, sin aviso', async () => {
+        dosDeOdontologia();
+        await say('cancelar cita');
+        await say('la de la muela');
+        expect(lastSent()).toContain('No logré ubicar esa opción');
+        expect(state()).toBe(ChatState.AWAITING_AVISO_FUERA_CUAL);
+        await say('la de la muela');
+        expect(avisos.registrar).not.toHaveBeenCalled();
+        expect(lastSent()).toContain('no dejé ningún aviso');
+      });
+    });
+
+    it('📋 nombra un día en que no tiene cita: no deja aviso, le muestra la que tiene y pregunta SÍ o NO', async () => {
+      // 2026-12-09: «no podrá asistir a la cita del 11 de diciembre» (un cupo de la
+      // lista que ya había perdido) dejó aviso de sus citas del 17.
+      seedPaciente();
+      seedCita('apt-od', MANANA, SVC_ODONTO);
+      fueraDelBot('apt-od');
+      await say('cancelar cita del 20 de octubre');
+      expect(avisos.registrar).not.toHaveBeenCalled();
+      const r = lastSent();
+      expect(r).toContain(
+        'No encuentro una cita suya para el *martes, 20 de octubre*',
+      );
+      expect(r).toContain('*A)* *Odontología*');
+      expect(r).toContain('Responda *SÍ* o *NO*');
+      await say('Sí');
+      expect(avisos.registrar).toHaveBeenCalledTimes(1);
+      expect(avisos.registrar.mock.calls[0][1].appointmentId).toBe('apt-od');
     });
 
     it('con una cita del bot Y otra de odontología, «no puedo asistir» sigue el camino del bot (sin aviso de la otra)', async () => {

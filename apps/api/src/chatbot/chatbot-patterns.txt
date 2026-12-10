@@ -452,6 +452,24 @@ que dia es mi cita
 que dia tengo cita
 con que medico es mi cita
 con quien es mi cita
+# 2026-12-09: «Para si por favor me puede recordar una cita» abrió el menú de
+# agendar; «Para confirmar cita cc… para cuándo» recibió «no tengo acceso al
+# sistema». (El «para cuándo» con «cita» lo resuelve esConsultaDeCitas.)
+recordar una cita
+recordar mi cita
+recordar la cita
+recordarme la cita
+recordarme mi cita
+recuerdeme la cita
+recuerdeme mi cita
+para cuando es la cita
+cuando es la cita
+para que dia es mi cita
+para que dia es la cita
+para cuando quedo mi cita
+para cuando quedo la cita
+cuando quedo mi cita
+cuando quedo la cita
 
 # ----------------------------------------------------------
 # 🛡️ INSULTOS / LENGUAJE OFENSIVO
