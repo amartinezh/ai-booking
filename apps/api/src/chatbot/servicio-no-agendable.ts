@@ -32,11 +32,14 @@ const SERVICIOS: ReadonlyArray<{ etiqueta: string; patron: RegExp }> = [
   // («Lectura de ecsamenes», «para el resultado de unos exámenes», «revisión de
   // examen») y recibían «no logré entender bien su respuesta». «Resultados» solo
   // cuenta como el motivo de la cita («para los resultados de…»): «¿debo llevar
-  // los resultados de los exámenes?» no pide otro servicio.
+  // los resultados de los exámenes?» no pide otro servicio. 2026-12-09: también
+  // cuando el mensaje empieza por ellos («Resultados examenes») o los pide como
+  // consulta o cita («Consulta resultado de exámenes»); «resultados de
+  // laboratorio» a secas sigue siendo laboratorio.
   {
     etiqueta: 'lectura de exámenes',
     patron:
-      /\b(lectura|leer|lean|revisar|revision|entrega|entregar)\b(?: \w+){0,3}? (examen\w*|ecsamen\w*|exsamen\w*|resultado\w*|laboratorio\w*|paraclinico\w*)\b|\bpara (el |los |unos |mis |un )?resultados? de (los |unos |mis )?(examen\w*|ecsamen\w*|exsamen\w*|laboratorio\w*|paraclinico\w*)\b/,
+      /\b(lectura|leer|lean|revisar|revision|entrega|entregar)\b(?: \w+){0,3}? (examen\w*|ecsamen\w*|exsamen\w*|resultado\w*|laboratorio\w*|paraclinico\w*)\b|\bpara (el |los |unos |mis |un )?resultados? de (los |unos |mis )?(examen\w*|ecsamen\w*|exsamen\w*|laboratorio\w*|paraclinico\w*)\b|^((consulta|cita) )?(de |para |por )?(el |los |unos |mis )?resultados? (de )?(los |unos |mis )?(examen\w*|ecsamen\w*|exsamen\w*|paraclinico\w*)\b|\b(consulta|cita) (de |para |por )?(el |los |unos |mis )?resultados? (de )?(los |unos |mis )?(examen\w*|ecsamen\w*|exsamen\w*|paraclinico\w*)\b/,
   },
   {
     etiqueta: 'odontología',
@@ -72,6 +75,10 @@ const SERVICIOS: ReadonlyArray<{ etiqueta: string; patron: RegExp }> = [
     etiqueta: 'crecimiento y desarrollo',
     patron: /\b(cr?e[cs]+imiento y desarr?ollo|nino sano)\b/,
   },
+  // 2026-12-09: «Consulta con cardiologo» y «Servicio de curación» recibían «no
+  // logré entender bien su respuesta».
+  { etiqueta: 'cardiología', patron: /\bcardiolog\w*/ },
+  { etiqueta: 'curaciones', patron: /\bcuracion\w*/ },
   { etiqueta: 'especialistas', patron: /\bespecialista\w*/ },
 ];
 
@@ -95,4 +102,28 @@ export function servicioQueNoSeAgenda(
     return etiqueta;
   }
   return null;
+}
+
+/**
+ * 📄 Un trámite que no es una cita («Son autorisaciones», 2026-12-09): en el menú
+ * de servicios recibía «no logré entender bien su respuesta». Se le dice que por
+ * aquí solo se agendan citas y con quién comunicarse. La autorización de datos
+ * personales no cuenta: es la que pide el asistente antes de agendar.
+ */
+const TRAMITES: ReadonlyArray<{ etiqueta: string; patron: RegExp }> = [
+  {
+    etiqueta: 'autorizaciones',
+    patron:
+      /\bautori[sz]acion(es)?\b(?! (de |del |para el )?(mis |los |sus |el )?(datos|tratamiento))/,
+  },
+];
+
+/** El trámite que nombra el texto y que no es una cita, o null. */
+export function tramiteQueNoEsCita(
+  texto: string | null | undefined,
+): string | null {
+  if (!texto) return null;
+  const t = normalizar(texto);
+  if (!t) return null;
+  return TRAMITES.find(({ patron }) => patron.test(t))?.etiqueta ?? null;
 }

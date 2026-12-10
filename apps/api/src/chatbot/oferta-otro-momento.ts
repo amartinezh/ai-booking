@@ -2,6 +2,7 @@ import {
   franjaDelCupo,
   interpretarOtroHorario,
   matchesHora,
+  parseHoraPreferida,
 } from '@agenia/shared';
 
 /**
@@ -42,4 +43,21 @@ export function pideOtroMomentoQueElCupo(
     !!pedido.franja &&
     franjaDelCupo(inicioDelCupo, opts.timeZone) !== pedido.franja
   );
+}
+
+/**
+ * 🗓️ ¿Nombra un día, una hora o una jornada? («Para la tarde por favor», «Me
+ * puede poner la cita para el medio día», «Y para mañana», 2026-12-09). En los
+ * pasos que esperan SÍ o NO, esas respuestas recibían «Para este paso necesito
+ * un SÍ o un NO» sin que nadie les dijera nada de lo que pedían.
+ *
+ * Mismo intérprete que el menú de cupos (`interpretarOtroHorario`), más la hora
+ * suelta («a las 10», «medio día»). Si no lo reconoce con confianza, false.
+ */
+export function nombraUnMomento(
+  texto: string | null | undefined,
+  opts: { timeZone?: string; now?: Date } = {},
+): boolean {
+  if (!texto) return false;
+  return !!interpretarOtroHorario(texto, opts) || !!parseHoraPreferida(texto);
 }

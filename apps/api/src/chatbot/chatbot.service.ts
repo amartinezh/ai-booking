@@ -32,7 +32,10 @@ import {
   type OpcionConsulta,
 } from './chatbot.constants';
 import { textoParaCoincidencia } from './texto-para-coincidencia.util';
-import { pideOtroMomentoQueElCupo } from './oferta-otro-momento';
+import {
+  nombraUnMomento,
+  pideOtroMomentoQueElCupo,
+} from './oferta-otro-momento';
 import { pideSeguirEsperando } from './sigue-esperando';
 import { epsDeLaCorreccion } from './correccion-eps';
 import {
@@ -60,7 +63,11 @@ import {
   separarNombresYApellidos,
 } from './nombre-paciente-nuevo';
 import { esPreguntaEnVezDeRespuesta } from './pregunta-al-confirmar';
-import { servicioQueNoSeAgenda } from './servicio-no-agendable';
+import {
+  servicioQueNoSeAgenda,
+  tramiteQueNoEsCita,
+} from './servicio-no-agendable';
+import { epsQueEmpiezanPor, sinRegimenAlFinal } from './eps-en-el-menu';
 import { dudaSobreLaCita } from './duda-cita-agendada';
 import { pideListaDeEspera } from './pide-lista-de-espera';
 import { aceptaElUnicoCupo } from './acepta-unico-cupo';
@@ -3460,8 +3467,11 @@ export class ChatbotService implements OnModuleInit {
     text: string | null,
     geminiEps: string | null,
   ): Promise<{ id: string; name: string } | 'AMBIGUA' | null> {
-    // 1) Letra (tolerante a voz: "be"→B, "la a"→A, etc.)
-    const candidate = this.extractOptionLetter(text);
+    // 1) Letra (tolerante a voz: "be"→B, "la a"→A, etc.). Con el régimen al
+    // final («B subsidiado», 2026-12-09), la letra sigue siendo la EPS.
+    const candidate =
+      this.extractOptionLetter(text) ||
+      this.extractOptionLetter(sinRegimenAlFinal(text));
     if (candidate) {
       const id = await this.redis.get(
         `temp_eps_${candidate}_id:${organizationId}:${senderId}`,
@@ -10041,6 +10051,22 @@ export class ChatbotService implements OnModuleInit {
               });
               return;
             }
+            // 📄 «Son autorisaciones» (2026-12-09): un trámite, no una cita.
+            const tramite = menu.count > 0 ? tramiteQueNoEsCita(text) : null;
+            if (tramite) {
+              const reply = MSGS.tramiteNoEsCita(
+                tramite,
+                this.contactoDe(MSGS, org),
+                menu.lineas,
+              );
+              await this.smartReply(organizationId, senderId, reply);
+              await this.auditSuccess(senderId, organizationId, {
+                userMessage: text || '[audio]',
+                botReply: reply,
+                metadata: { step: 'TRAMITE_NO_ES_CITA', pedido: tramite },
+              });
+              return;
+            }
           }
           // ¿El paciente confirma que quiere agendar (ej: "sí quiero agendar
           // una cita")? No es una opción del menú, pero tampoco un error: le
@@ -10327,6 +10353,41 @@ export class ChatbotService implements OnModuleInit {
               text,
             );
             return;
+          }
+          // 🔤 «S» con Salud Total y Sura en el menú (2026-12-09): es la inicial
+          // de su EPS, no una letra del menú. Se le pregunta cuál, sin gastar
+          // intentos (antes: «no puedo agendar citas de esa EPS»).
+          {
+            const { lineas } = await this.buildEpsMenu(
+              organizationId,
+              senderId,
+            );
+            const opciones = lineas
+              .split('\n')
+              .map((l) => l.match(/^\*([A-Z])\)\* (.+)$/))
+              .filter((m): m is RegExpMatchArray => !!m)
+              .map((m) => ({ letra: m[1], nombre: m[2] }));
+            const porInicial = epsQueEmpiezanPor(text, opciones);
+            if (porInicial.length > 0) {
+              const reply = MSGS.epsPorInicial(
+                porInicial.map((o) => `*${o.letra})* ${o.nombre}`).join('\n'),
+              );
+              await this.smartReply(organizationId, senderId, reply);
+              await this.setUserState(
+                organizationId,
+                senderId,
+                ChatState.AWAITING_EPS,
+              );
+              await this.auditSuccess(senderId, organizationId, {
+                userMessage: text,
+                botReply: reply,
+                metadata: {
+                  step: 'EPS_POR_INICIAL',
+                  opciones: porInicial.map((o) => o.nombre),
+                },
+              });
+              return;
+            }
           }
           // No mapeó a una EPS del menú. Igual que en el paso de servicio:
           // si es una pregunta abierta y hay KB, respondemos desde la base de
@@ -13945,6 +14006,25 @@ export class ChatbotService implements OnModuleInit {
         metadata: { event: 'WAITLIST_OPTIN_DECLINED' },
       });
     } else {
+      // 🗓️ «Y para mañana», «a la 1 o 2 de la tarde» (2026-12-09): se le dice que
+      // no hay otros cupos y qué hace la lista, sin gastar intentos.
+      const servicio = nombraUnMomento(text, {
+        timeZone: (await this.zonaHorariaDe(organizationId)) ?? undefined,
+      })
+        ? await this.redis.get(
+            `temp_especialidad:${organizationId}:${senderId}`,
+          )
+        : null;
+      if (servicio) {
+        const reply = MSGS.waitlistOptinPreferencia(servicio);
+        await this.smartReply(organizationId, senderId, reply);
+        await this.auditSuccess(senderId, organizationId, {
+          userMessage: text,
+          botReply: reply,
+          metadata: { step: 'WAITLIST_OPTIN_PREFERENCIA' },
+        });
+        return;
+      }
       await this.sumarIntentoFallido(retriesKey, retriesCount);
       const reply = MSGS.respuestaInvalidaSiNo();
       await this.sendWhatsAppMessage(senderId, reply);
@@ -14528,9 +14608,40 @@ export class ChatbotService implements OnModuleInit {
     } = ctx;
     const respuesta = text?.toUpperCase().trim() || '';
     // Tolerante a SÍ/NO natural (texto y voz), como el resto de pasos SÍ/NO.
-    const decision = this.interpretYesNo(text);
+    let decision = this.interpretYesNo(text);
+    // 🗓️ «Me gustaría que fuera antes del lunes», «A partir de mañana» (2026-12-09):
+    // nombrar cuándo la quiere es querer otra cita. Antes: «responda SÍ o NO».
+    if (
+      decision === null &&
+      !esRechazo(text) &&
+      !esPreguntaEnVezDeRespuesta(text) &&
+      nombraUnMomento(text, {
+        timeZone: (await this.zonaHorariaDe(organizationId)) ?? undefined,
+      })
+    ) {
+      decision = 'SI';
+    }
 
     if (decision === 'SI') {
+      // El día que nombró («el jueves») filtra los cupos que se le muestren. Con
+      // «antes del lunes» o «a partir de mañana» no: el menú ya trae los más
+      // próximos, y filtrar al lunes sería lo contrario de lo que pidió.
+      if (
+        text &&
+        parseFechaPreferida(text) &&
+        !/\b(antes|despues|partir|apartir|desde|hasta|maximo|tardar)\b/.test(
+          textoParaCoincidencia(text)
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, ''),
+        )
+      ) {
+        await this.redis.set(
+          `temp_fecha_pref:${organizationId}:${senderId}`,
+          text,
+          'EX',
+          SESSION_TTL,
+        );
+      }
       // 🔒 Quiere agendar otra: antes, la autorización de datos si hace falta.
       if (
         await this.pedirAutorizacionSiFalta({
@@ -16383,12 +16494,18 @@ export class ChatbotService implements OnModuleInit {
    * (`pideOtroMomentoQueElCupo`): se le dice cuál es el cupo apartado y el paso sigue
    * esperando su SÍ o su NO. false si no pide otro momento, si ya no tiene una
    * oferta vigente (sigue el camino de siempre) o si algo falla.
+   *
+   * Con `tambienSiCoincide` (respuestas que no son SÍ ni NO, 2026-12-09: «Para la
+   * tarde por favor», «Me puede poner la cita para el medio día»), también cuando
+   * nombra el momento del cupo: se le confirma cuál es. Antes recibían «Para este
+   * paso necesito un SÍ o un NO».
    */
   private async repreguntarSiPideOtroMomento(p: {
     organizationId: string;
     senderId: string;
     text: string | undefined;
     MSGS: ReturnType<typeof buildMessages>;
+    tambienSiCoincide?: boolean;
   }): Promise<boolean> {
     try {
       const oferta = await this.waitlistService.ofertaPendiente({
@@ -16401,10 +16518,20 @@ export class ChatbotService implements OnModuleInit {
         select: { timezone: true },
       });
       const timeZone = org?.timezone || undefined;
-      if (!pideOtroMomentoQueElCupo(p.text, oferta.slotDate, { timeZone })) {
+      const otroMomento = pideOtroMomentoQueElCupo(p.text, oferta.slotDate, {
+        timeZone,
+      });
+      if (
+        !otroMomento &&
+        !(p.tambienSiCoincide && nombraUnMomento(p.text, { timeZone }))
+      ) {
         return false;
       }
-      const reply = p.MSGS.waitlistOfertaOtroMomento(
+      const reply = (
+        otroMomento
+          ? p.MSGS.waitlistOfertaOtroMomento
+          : p.MSGS.waitlistOfertaEseMomento
+      )(
         formatAppointmentLong(oferta.slotDate, { timeZone }),
         oferta.doctorName,
         formatTimeOnly(oferta.expiresAt, { timeZone }),
@@ -16418,7 +16545,11 @@ export class ChatbotService implements OnModuleInit {
       await this.auditSuccess(p.senderId, p.organizationId, {
         userMessage: p.text || '[audio]',
         botReply: reply,
-        metadata: { step: 'WAITLIST_OFERTA_OTRO_MOMENTO' },
+        metadata: {
+          step: otroMomento
+            ? 'WAITLIST_OFERTA_OTRO_MOMENTO'
+            : 'WAITLIST_OFERTA_MISMO_MOMENTO',
+        },
       });
       return true;
     } catch (error: unknown) {
@@ -16580,6 +16711,19 @@ export class ChatbotService implements OnModuleInit {
         metadata: { event: 'WAITLIST_OFFER_REJECTED' },
       });
     } else {
+      // 🗓️ Ni SÍ ni NO, pero nombra un día, una hora o una jornada («Para la tarde
+      // por favor», 2026-12-09): se le dice cuál es el cupo y si hay otro.
+      if (
+        await this.repreguntarSiPideOtroMomento({
+          organizationId,
+          senderId,
+          text,
+          MSGS,
+          tambienSiCoincide: true,
+        })
+      ) {
+        return;
+      }
       const reply = MSGS.respuestaInvalidaSiNo();
       await this.sendWhatsAppMessage(senderId, reply);
 

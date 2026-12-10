@@ -1,4 +1,7 @@
-import { servicioQueNoSeAgenda } from './servicio-no-agendable';
+import {
+  servicioQueNoSeAgenda,
+  tramiteQueNoEsCita,
+} from './servicio-no-agendable';
 
 const MENU_HOSPITAL = ['Consulta ambulatoria de medicina general'];
 
@@ -98,5 +101,57 @@ describe('servicioQueNoSeAgenda — servicios que no se agendan por el asistente
   it('null y undefined: nada', () => {
     expect(servicioQueNoSeAgenda(null, MENU_HOSPITAL)).toBeNull();
     expect(servicioQueNoSeAgenda(undefined, MENU_HOSPITAL)).toBeNull();
+  });
+
+  // 2026-12-09: en el menú de servicios recibían «no logré entender bien su respuesta».
+  it.each([
+    ['Resultados examenes', 'lectura de exámenes'],
+    ['Consulta Resultado de exámenes', 'lectura de exámenes'],
+    ['Cita para resultados de laboratorio', 'lectura de exámenes'],
+    ['necesito una consulta de resultados de examenes', 'lectura de exámenes'],
+    ['Consulta con cardiologo', 'cardiología'],
+    ['Cardiología', 'cardiología'],
+    ['Servicio de curación', 'curaciones'],
+    ['para unas curaciones', 'curaciones'],
+  ])('«%s» → %s', (texto, servicio) => {
+    expect(servicioQueNoSeAgenda(texto, MENU_HOSPITAL)).toBe(servicio);
+  });
+
+  it('«resultados» en medio de otra frase sigue sin pedir otro servicio', () => {
+    expect(
+      servicioQueNoSeAgenda(
+        'Ya tengo los resultados de los exámenes, ¿los llevo?',
+        MENU_HOSPITAL,
+      ),
+    ).toBeNull();
+    expect(
+      servicioQueNoSeAgenda('me hicieron un electrocardiograma', MENU_HOSPITAL),
+    ).toBeNull();
+  });
+});
+
+describe('tramiteQueNoEsCita', () => {
+  it.each([
+    'Son autorisaciones',
+    'Autorizaciones',
+    'necesito una autorización de la EPS',
+    'para una autorizacion de medicamentos',
+  ])('«%s» → autorizaciones', (texto) => {
+    expect(tramiteQueNoEsCita(texto)).toBe('autorizaciones');
+  });
+
+  it.each([
+    'la autorización de datos',
+    'Sí, doy la autorización del tratamiento de mis datos',
+    'autorizo',
+    'Medicina general',
+    '',
+  ])('«%s» no es un trámite', (texto) => {
+    expect(tramiteQueNoEsCita(texto)).toBeNull();
+  });
+
+  it('null y undefined: nada', () => {
+    expect(tramiteQueNoEsCita(null)).toBeNull();
+    expect(tramiteQueNoEsCita(undefined)).toBeNull();
   });
 });

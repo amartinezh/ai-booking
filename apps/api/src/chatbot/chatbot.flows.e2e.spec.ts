@@ -832,6 +832,59 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       });
     });
 
+    // 2026-12-09: «B subsidiado» y «S» recibían «no puedo agendar citas de esa EPS».
+    describe('1.EPS2 la letra con el régimen, o la inicial de su EPS', () => {
+      const EPS_ST = { id: 'eps-st', name: 'Salud Total' };
+      const hastaElMenuDeEps = async () => {
+        db.epsList.push(EPS_ST);
+        await say('Hola');
+        await say('A');
+        expect(await state()).toBe(ChatState.AWAITING_EPS);
+        return lastSent();
+      };
+
+      it('«<letra> subsidiado» elige esa EPS', async () => {
+        const menu = await hastaElMenuDeEps();
+        const letra = /\*([A-Z])\)\* Sura/.exec(menu)![1];
+        await say(`${letra} subsidiado`);
+        expect(await state()).toBe(ChatState.AWAITING_DATE);
+        expect(redis.store.get(`temp_eps_id:${ORG_ID}:${SENDER}`)).toBe(
+          'eps-sura',
+        );
+      });
+
+      it('«S»: pregunta cuál de las que empiezan por S, sin gastar intentos, y la letra sigue', async () => {
+        const menu = await hastaElMenuDeEps();
+        for (let i = 0; i < 4; i++) {
+          await say('S');
+          expect(await state()).toBe(ChatState.AWAITING_EPS);
+        }
+        expect(lastSent()).toContain('¿Cuál de estas es su EPS?');
+        expect(lastSent()).toMatch(/\*[A-Z]\)\* Salud Total/);
+        expect(lastSent()).toMatch(/\*[A-Z]\)\* Sura/);
+        expect(lastSent()).not.toContain('Particular');
+        expect(interactionLog.logFailure).not.toHaveBeenCalledWith(
+          expect.objectContaining({ reason: 'EPS_NOT_FOUND' }),
+        );
+
+        const letra = /\*([A-Z])\)\* Salud Total/.exec(menu)![1];
+        await say(letra);
+        expect(await state()).toBe(ChatState.AWAITING_DATE);
+        expect(redis.store.get(`temp_eps_id:${ORG_ID}:${SENDER}`)).toBe(
+          'eps-st',
+        );
+      });
+
+      it('una letra que no es del menú ni inicial de ninguna sigue como antes', async () => {
+        await hastaElMenuDeEps();
+        await say('N');
+        expect(await state()).toBe(ChatState.AWAITING_EPS);
+        expect(interactionLog.logFailure).toHaveBeenCalledWith(
+          expect.objectContaining({ reason: 'EPS_NOT_FOUND' }),
+        );
+      });
+    });
+
     it('1.2 paciente EXISTENTE: no vuelve a pedir el nombre', async () => {
       db.patients.push({
         id: 'pat-known',
@@ -2733,6 +2786,60 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       );
     });
 
+    // 2026-12-09: a «¿desea agendar otra?», «Me gustaría q juera antes del lunes»
+    // recibió «responda SÍ o NO».
+    describe('2.1b tras cancelar, contesta cuándo quiere la nueva cita', () => {
+      const hastaLaPregunta = async () => {
+        seedPatientWithAppointments(1);
+        await say('cancelar cita');
+        await say(CEDULA);
+        await say('SI');
+        expect(await state()).toBe(ChatState.AWAITING_POST_CANCEL_CHOICE);
+      };
+
+      it.each([
+        'Me gustaría q  juera antes del lunes',
+        'Apartir de mañana por favor',
+      ])('«%s» es un SÍ, sin filtrar los cupos a ese día', async (texto) => {
+        await hastaLaPregunta();
+        await say(texto);
+        expect(await state()).toBe(ChatState.AWAITING_SPECIALTY);
+        expect(
+          redis.store.get(`temp_fecha_pref:${ORG_ID}:${SENDER}`),
+        ).toBeUndefined();
+      });
+
+      it('«Para el jueves por favor» es un SÍ y los cupos se buscan para ese día', async () => {
+        await hastaLaPregunta();
+        await say('Para el jueves por favor');
+        expect(await state()).toBe(ChatState.AWAITING_SPECIALTY);
+        expect(redis.store.get(`temp_fecha_pref:${ORG_ID}:${SENDER}`)).toBe(
+          'Para el jueves por favor',
+        );
+
+        await say('A');
+        await elegirParticular();
+        expect(appointments.getAvailableSlots).toHaveBeenCalledWith(
+          'Medicina General',
+          null,
+          ORG_ID,
+          expect.objectContaining({ desde: expect.any(Date) }),
+        );
+      });
+
+      it.each(['Gracias', 'No puedo el lunes'])(
+        '«%s» no es un SÍ: lo de siempre',
+        async (texto) => {
+          await hastaLaPregunta();
+          await say(texto);
+          expect(await state()).not.toBe(ChatState.AWAITING_SPECIALTY);
+          expect(
+            redis.store.get(`temp_fecha_pref:${ORG_ID}:${SENDER}`),
+          ).toBeUndefined();
+        },
+      );
+    });
+
     it('2.2 varias citas: lista con letras y cancela exactamente la elegida', async () => {
       seedPatientWithAppointments(3);
 
@@ -3962,6 +4069,36 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       expect(await state()).toBe(ChatState.IDLE);
     });
 
+    // 2026-12-09: «Y para mañana» o «a la 1 o 2 de la tarde» al «¿le anoto?»
+    // recibían «Para este paso necesito un SÍ o un NO».
+    it.each([
+      'Y para mañana',
+      'a la 1 o 2 de la tarde',
+      'Para el viernes en la tarde',
+    ])(
+      '4.1f a «¿le anoto en la lista?» contesta con un día o una hora («%s»): no hay otros cupos, qué hace la lista, y el SÍ sigue',
+      async (texto) => {
+        appointments.getAvailableSlots.mockResolvedValue([]);
+        await say('Hola');
+        await say('A');
+        await elegirParticular();
+        expect(await state()).toBe(ChatState.AWAITING_WAITLIST_OPTIN);
+
+        await say(texto);
+        expect(await state()).toBe(ChatState.AWAITING_WAITLIST_OPTIN);
+        expect(lastSent()).toContain(
+          'no tengo otros cupos de *Medicina General*',
+        );
+        expect(lastSent()).toContain('¿Le anoto?');
+        expect(interactionLog.logFailure).not.toHaveBeenCalledWith(
+          expect.objectContaining({ reason: 'SESSION_EXPIRED' }),
+        );
+
+        await say('Sí');
+        expect(await state()).toBe(ChatState.AWAITING_CEDULA);
+      },
+    );
+
     it('4.2 declinar el opt-in cierra el flujo sin encolar', async () => {
       appointments.getAvailableSlots.mockResolvedValue([]);
 
@@ -4269,6 +4406,52 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
           );
         },
       );
+
+      // 2026-12-09: sin SÍ ni NO, «Para la tarde por favor» o «Me puede poner la
+      // cita para el medio día» recibían «Para este paso necesito un SÍ o un NO».
+      it.each([
+        'Para la mañana por favor',
+        'Que pena señorita Me puede poner la cita para el medio día es que vivo lejos',
+        'Las citas las necesito para el viernes',
+        '¿En horas de la mañana hay turnos?',
+      ])(
+        '«%s» (otro momento, sin SÍ): le dice cuál es el cupo, que no hay otro, y sigue esperando',
+        async (texto) => {
+          await say(texto);
+          expect(waitlist.confirmFromWaitlist).not.toHaveBeenCalled();
+          expect(lastSent()).toContain('lunes, 7 de enero');
+          expect(lastSent()).toContain('no tengo otro día ni otra hora');
+          expect(lastSent()).not.toContain('necesito un *SÍ* o un *NO*');
+          expect(await state()).toBe(ChatState.AWAITING_WAITLIST_CONFIRM);
+          expect(interactionLog.logFailure).not.toHaveBeenCalledWith(
+            expect.objectContaining({ reason: 'SESSION_EXPIRED' }),
+          );
+        },
+      );
+
+      it.each(['Las citas las necesito en la tarde', 'a la 1 de la tarde'])(
+        '«%s» (el momento del cupo, sin SÍ): le confirma cuál es y pide el SÍ',
+        async (texto) => {
+          await say(texto);
+          expect(waitlist.confirmFromWaitlist).not.toHaveBeenCalled();
+          expect(lastSent()).toContain('el cupo que le tengo apartado es el');
+          expect(lastSent()).toContain('lunes, 7 de enero');
+          expect(lastSent()).not.toContain('no tengo otro día');
+          expect(await state()).toBe(ChatState.AWAITING_WAITLIST_CONFIRM);
+
+          await say('Sí');
+          expect(waitlist.confirmFromWaitlist).toHaveBeenCalledWith(
+            expect.objectContaining({ confirmed: true }),
+          );
+        },
+      );
+
+      it('sin nombrar un momento («Ya q vivo muy lejos»), lo de siempre', async () => {
+        await say('Ya q vivo muy lejos de anserma');
+        expect(interactionLog.logFailure).toHaveBeenCalledWith(
+          expect.objectContaining({ reason: 'SESSION_EXPIRED' }),
+        );
+      });
     });
 
     it('4.3j en reposo, un «Sí, para el viernes» no se toma como SÍ tardío a una oferta vencida', async () => {
@@ -7262,6 +7445,55 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
           metadata: expect.objectContaining({
             step: 'SERVICIO_NO_AGENDABLE',
             pedido: 'lectura de exámenes',
+          }),
+        }),
+      );
+
+      await say('A');
+      expect(await state()).toBe(ChatState.AWAITING_EPS);
+    });
+
+    // 2026-12-09: «Resultados examenes», «Consulta con cardiologo», «Servicio de
+    // curación» y «Son autorisaciones» recibían «no logré entender bien su respuesta».
+    it.each([
+      ['Resultados examenes', 'lectura de exámenes'],
+      ['Consulta Resultado de exámenes', 'lectura de exámenes'],
+      ['Consulta con cardiologo', 'cardiología'],
+      ['Servicio de curación', 'curaciones'],
+    ])(
+      '12.5c 🩺 «%s»: no se agenda por aquí (%s), con quién comunicarse y el menú, sin gastar intentos',
+      async (texto, servicio) => {
+        await say('Hola');
+        for (let i = 0; i < 4; i++) {
+          await say(texto);
+          expect(await state()).toBe(ChatState.AWAITING_SPECIALTY);
+        }
+        expect(lastSent()).toContain(`no se agendan citas de *${servicio}*`);
+        expect(lastSent()).toContain('6068538838');
+        expect(interactionLog.logFailure).not.toHaveBeenCalledWith(
+          expect.objectContaining({ reason: 'OUT_OF_CONTEXT' }),
+        );
+
+        await say('A');
+        expect(await state()).toBe(ChatState.AWAITING_EPS);
+      },
+    );
+
+    it('12.5d 📄 «Son autorisaciones»: por aquí solo se agendan citas, con quién comunicarse y el menú', async () => {
+      await say('Hola');
+      for (let i = 0; i < 4; i++) {
+        await say('Son autorisaciones');
+        expect(await state()).toBe(ChatState.AWAITING_SPECIALTY);
+      }
+      expect(lastSent()).toContain('solo agendo citas');
+      expect(lastSent()).toContain('*autorizaciones*');
+      expect(lastSent()).toContain('6068538838');
+      expect(lastSent()).toContain('Medicina General');
+      expect(interactionLog.logSuccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({
+            step: 'TRAMITE_NO_ES_CITA',
+            pedido: 'autorizaciones',
           }),
         }),
       );

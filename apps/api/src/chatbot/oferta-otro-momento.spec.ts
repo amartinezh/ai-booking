@@ -1,4 +1,7 @@
-import { pideOtroMomentoQueElCupo } from './oferta-otro-momento';
+import {
+  nombraUnMomento,
+  pideOtroMomentoQueElCupo,
+} from './oferta-otro-momento';
 
 /**
  * 🗓️ 2026-11-05: a una oferta del lunes 9 a la 1:00 p. m., «Me sirve para mañana
@@ -34,5 +37,39 @@ describe('pideOtroMomentoQueElCupo', () => {
     ['', LUNES_1PM],
   ])('«%s» no pide otro momento', (texto, cupo) => {
     expect(pideOtroMomentoQueElCupo(texto, cupo, opts)).toBe(false);
+  });
+});
+
+describe('nombraUnMomento', () => {
+  const opts = {
+    timeZone: 'America/Bogota',
+    now: new Date('2026-12-09T14:00:00Z'),
+  };
+
+  // 2026-12-09, tal cual, en pasos que esperaban SÍ o NO.
+  it.each([
+    'Para la tarde por favor',
+    'Las citas las necesito  en la tarde',
+    'Que pena señorita \nMe puede poner  la cita para el medio día es que vivo por aquí en una finca lejos',
+    'Me gustaría q  juera antes del lunes',
+    'Apartir de mañana por favor',
+    'Y para mañana',
+    'Puede ser un poco más tarde',
+    'En horas de la tarde hay turnos ?',
+    '6:30 am',
+    'Viernes 13',
+  ])('«%s» nombra un momento', (texto) => {
+    expect(nombraUnMomento(texto, opts)).toBe(true);
+  });
+
+  it.each([
+    'Gracias',
+    'Ya q vivo muy lejos de anserma',
+    'Me confirma la hora por favor',
+    'Okey',
+    '',
+    null,
+  ])('«%s» no nombra un momento', (texto) => {
+    expect(nombraUnMomento(texto, opts)).toBe(false);
   });
 });

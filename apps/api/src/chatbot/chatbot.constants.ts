@@ -441,6 +441,15 @@ const FORMAL = {
     `Por este medio, por ahora, no se agendan citas de *${servicio}*. Para eso, por favor comuníquese con ${contacto}.\n\n` +
     `Si necesita alguno de estos servicios, responda con la letra:\n\n${lineas}`,
 
+  // 🔤 Escribió solo la inicial de su EPS («S» con Salud Total y Sura, 2026-12-09).
+  epsPorInicial: (lineas: string) =>
+    `¿Cuál de estas es su EPS? Responda con la letra, por favor:\n\n${lineas}`,
+
+  // 📄 Un trámite que no es una cita («Son autorisaciones», 2026-12-09).
+  tramiteNoEsCita: (tramite: string, contacto: string, lineas: string) =>
+    `Por este medio solo agendo citas: las *${tramite}* no se tramitan por aquí. Para eso, por favor comuníquese con ${contacto}.\n\n` +
+    `Si necesita una cita de alguno de estos servicios, responda con la letra:\n\n${lineas}`,
+
   // ❓ En el resumen preguntó en vez de responder SÍ o NO: se le aclara qué cita
   // se le va a agendar antes de que la confirme.
   aclararCitaAntesDeConfirmar: (servicio: string, fecha: string) =>
@@ -1247,6 +1256,19 @@ const FORMAL = {
   waitlistOfertaOtroMomento: (fecha: string, doctor: string, hasta: string) =>
     `El cupo que le tengo apartado es el *${fecha}*${doctor ? ` con ${doctor}` : ''}; no tengo otro día ni otra hora para ofrecerle por ahora. 🙏\n\n` +
     `¿Le sirve ese? Responda *SÍ* para agendarlo o *NO* si no le sirve (seguirá en la lista, en su mismo puesto). Se lo guardo hasta las *${hasta}*.`,
+
+  // 🗓️ Nombró un día, una hora o una jornada que SÍ es la del cupo, sin decir SÍ o
+  // NO («Las citas las necesito en la tarde» a un cupo de la 1:30 p. m.,
+  // 2026-12-09): se le confirma cuál es y se le pide su SÍ o su NO.
+  waitlistOfertaEseMomento: (fecha: string, doctor: string, hasta: string) =>
+    `Le cuento: el cupo que le tengo apartado es el *${fecha}*${doctor ? ` con ${doctor}` : ''}.\n\n` +
+    `¿Lo toma? Responda *SÍ* para agendarlo o *NO* si no le sirve (seguirá en la lista, en su mismo puesto). Se lo guardo hasta las *${hasta}*.`,
+
+  // 🗓️ A «¿le anoto en la lista de espera?» contestó con un día o una hora («Y para
+  // mañana», «a la 1 o 2 de la tarde», 2026-12-09).
+  waitlistOptinPreferencia: (servicio: string) =>
+    `Por ahora no tengo otros cupos de *${servicio}* para ofrecerle por este medio, ni para ese día ni para esa hora. 🙏\n\n` +
+    `Si le anoto en la *lista de espera*, le escribo apenas se libere uno y usted decide si le sirve; si no le sirve, sigue en la lista. ¿Le anoto? Responda *SÍ* o *NO*.`,
 
   waitlistCupoRechazado: () =>
     pick([
@@ -2229,6 +2251,13 @@ const INFORMAL = {
     `Por aquí todavía no agendamos citas de *${servicio}* 🙏. Para eso comunícate con ${contacto}.\n\n` +
     `Si necesitas alguno de estos servicios, mándame la letra:\n\n${lineas}`,
 
+  epsPorInicial: (lineas: string) =>
+    `¿Cuál de estas es tu EPS? Respóndeme con la letra:\n\n${lineas}`,
+
+  tramiteNoEsCita: (tramite: string, contacto: string, lineas: string) =>
+    `Por aquí solo agendo citas: las *${tramite}* no se tramitan por este medio 🙏. Para eso comunícate con ${contacto}.\n\n` +
+    `Si necesitas una cita de alguno de estos servicios, mándame la letra:\n\n${lineas}`,
+
   aclararCitaAntesDeConfirmar: (servicio: string, fecha: string) =>
     `¡Claro! Te cuento: la cita que te voy a agendar es de *${servicio}*, el *${fecha}*. 😊\n\n` +
     `Si es la que necesitas, respóndeme *SÍ* y te la agendo. Si no, dime *NO* y no se agenda nada.`,
@@ -2881,6 +2910,14 @@ const INFORMAL = {
   waitlistOfertaOtroMomento: (fecha: string, doctor: string, hasta: string) =>
     `El cupo que te tengo apartado es el *${fecha}*${doctor ? ` con ${doctor}` : ''}; por ahora no tengo otro día ni otra hora para ofrecerte. 🙏\n\n` +
     `¿Te sirve ese? Responde *SÍ* para agendarlo o *NO* si no te sirve (sigues en la lista, en tu mismo puesto). Te lo guardo hasta las *${hasta}*.`,
+
+  waitlistOfertaEseMomento: (fecha: string, doctor: string, hasta: string) =>
+    `Te cuento: el cupo que te tengo apartado es el *${fecha}*${doctor ? ` con ${doctor}` : ''}.\n\n` +
+    `¿Lo tomas? Responde *SÍ* para agendarlo o *NO* si no te sirve (sigues en la lista, en tu mismo puesto). Te lo guardo hasta las *${hasta}*.`,
+
+  waitlistOptinPreferencia: (servicio: string) =>
+    `Por ahora no tengo otros cupos de *${servicio}* para ofrecerte por aquí, ni para ese día ni para esa hora. 🙏\n\n` +
+    `Si te anoto en la *lista de espera*, te escribo apenas se libere uno y tú decides si te sirve; si no te sirve, sigues en la lista. ¿Te anoto? Responde *SÍ* o *NO*.`,
 
   waitlistCupoRechazado: () =>
     pick([
