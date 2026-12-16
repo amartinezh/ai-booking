@@ -867,6 +867,40 @@ describe('ChatbotService — consulta de citas (E2E conversacional)', () => {
       expect(lastSent()).toContain('Citas de *Juan Pérez*');
     });
 
+    // 2026-12-15: con el menú abierto, «Hoy tengo una cita de odontología y
+    // quiero saber la hora» recibió «no se agendan citas de odontología». La
+    // cita estaba en AgenIA.
+    it.each([
+      'Hoy tengo una cita de odontología y quiero saber la hora',
+      'Necesito saber la hora de mi cita con psicología',
+      'Tengo una cita, ¿qué día es?',
+    ])('con el menú abierto, «%s» muestra sus citas', async (texto) => {
+      seedPaciente();
+      seedCita('apt-1', HOY_4PM, SVC_ODONTO);
+
+      await say('Hola');
+      expect(state()).toBe(ChatState.AWAITING_SPECIALTY);
+      await say(texto);
+      const r = lastSent();
+      expect(r).toContain('Citas de *Juan Pérez*');
+      expect(r).toContain('Odontología');
+      expect(r).not.toContain('no se agendan citas');
+      expect(state()).toBe(ChatState.AWAITING_LOOKUP_CHOICE);
+    });
+
+    it.each([
+      'Necesito una cita, ¿a qué hora atienden?',
+      '¿A qué hora sería mi cita?',
+      'Tengo una cita con medicina general, ¿qué día hay para odontología?',
+    ])('con el menú abierto, «%s» no es consultar sus citas', async (texto) => {
+      seedPaciente();
+      seedCita('apt-1', MANANA);
+
+      await say('Hola');
+      await say(texto);
+      expect(lastSent()).not.toContain('Citas de *Juan Pérez*');
+    });
+
     it.each([
       'para cuando hay citas',
       'para cuando me pueden dar cita',

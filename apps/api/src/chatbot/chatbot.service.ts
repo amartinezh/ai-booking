@@ -37,6 +37,7 @@ import {
   pideOtroMomentoQueElCupo,
 } from './oferta-otro-momento';
 import { pideSeguirEsperando } from './sigue-esperando';
+import { preguntaElMomentoDeSuCita } from './pregunta-por-su-cita';
 import { epsDeLaCorreccion } from './correccion-eps';
 import {
   conCeroEnVezDeO,
@@ -16829,7 +16830,15 @@ export class ChatbotService implements OnModuleInit {
       !/(?:^| )(?:hay|haya|habra|habran|hayan|hallan|haigan|disponibles?|agenda|abren|salen|dan|dar|daran|pueden|consigo|conseguir|nueva|otra)(?= |$)/.test(
         t,
       );
-    if (!paraCuandoEsSuCita && !this.lookupRegex.test(t)) return false;
+    // «Hoy tengo una cita de odontología y quiero saber la hora» (2026-12-15):
+    // con el menú abierto recibió «no se agendan citas de odontología».
+    if (
+      !paraCuandoEsSuCita &&
+      !this.lookupRegex.test(t) &&
+      !preguntaElMomentoDeSuCita(t)
+    ) {
+      return false;
+    }
     if (/(?:^| )no (?:tengo|tiene|tenemos)(?= |$)/.test(t)) return false;
     return !/(?:^| )(?:cancel\w*|anul\w*|cambi\w*|reprogram\w*|reagend\w*|modific\w*|mover|muev\w*|agendar\w*|agendame|reservar|separar|sacar|pedir|recordatorios?)(?= |$)/.test(
       t,
