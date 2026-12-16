@@ -105,6 +105,24 @@ describe('LimiteCitasService', () => {
       });
     });
 
+    // 2026-12-16: una paciente con tres citas de odontología del hospital en
+    // diciembre no podía pedir medicina general por el chat.
+    it('con el servicio del cupo, cuenta solo las citas de ese servicio (día y mes)', async () => {
+      await evaluar({ servicioId: 'svc-medicina' });
+      const wheres = db.appointment.count.mock.calls.map((c) => c[0].where);
+      expect(wheres).toHaveLength(2);
+      for (const w of wheres) {
+        expect(w.scheduleSlot.serviceId).toBe('svc-medicina');
+      }
+    });
+
+    it('sin el servicio del cupo, cuentan las citas de todos los servicios (como antes)', async () => {
+      await evaluar({ servicioId: null });
+      for (const c of db.appointment.count.mock.calls) {
+        expect(c[0].where.scheduleSlot).not.toHaveProperty('serviceId');
+      }
+    });
+
     it('busca la ficha por las variantes del documento, en las dos direcciones de los ceros', async () => {
       await service.evaluar({
         organizationId: ORG,

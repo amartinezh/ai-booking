@@ -1295,6 +1295,7 @@ describe('bookAppointment — límite de citas por paciente', () => {
           isAvailable: true,
           organizationId: 'org1',
           startTime: INICIO,
+          serviceId: 'svc-medicina',
           doctor: { whatsappBookingEnabled: true },
         })),
         update: jest.fn(),
@@ -1339,10 +1340,16 @@ describe('bookAppointment — límite de citas por paciente', () => {
       );
       expect(tx.appointment.create).not.toHaveBeenCalled();
       expect(tx.scheduleSlot.update).not.toHaveBeenCalled();
-      // Se revisa con la cédula del paciente y la hora del cupo, DENTRO de la
+      // Se revisa con la cédula del paciente, la hora del cupo y su servicio
+      // (solo cuentan las citas de ese servicio, 2026-12-16), DENTRO de la
       // transacción (recibe el cliente `tx`).
       expect(limiteCitas.evaluar).toHaveBeenCalledWith(
-        { organizationId: 'org1', cedula: '1088123456', fecha: INICIO },
+        {
+          organizationId: 'org1',
+          cedula: '1088123456',
+          fecha: INICIO,
+          servicioId: 'svc-medicina',
+        },
         tx,
       );
     },

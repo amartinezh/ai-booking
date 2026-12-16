@@ -7002,12 +7002,14 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       await say('A'); // cupo A (FECHA_A)
       await say(CEDULA);
 
-      // Se consultó con SU cédula y la hora del cupo que eligió.
+      // Se consultó con SU cédula, la hora del cupo que eligió y su servicio:
+      // las citas de otros servicios no cuentan (2026-12-16).
       expect(limiteCitas.evaluar).toHaveBeenCalledWith(
         expect.objectContaining({
           organizationId: ORG_ID,
           cedula: CEDULA,
           fecha: FECHA_A,
+          servicioId: SVC_MEDICINA.id,
         }),
       );
       const aviso = lastSent();
@@ -7278,6 +7280,7 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
             cedula: CEDULA,
             fecha: FECHA_A,
             excluirCitaId: 'apt-0',
+            servicioId: SVC_MEDICINA.id,
           }),
         );
         expect(lastSent()).toMatch(
@@ -7301,7 +7304,11 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
         await say('Sí');
 
         expect(limiteCitas.evaluar).toHaveBeenLastCalledWith(
-          expect.objectContaining({ excluirCitaId: 'apt-0', fecha: FECHA_A }),
+          expect.objectContaining({
+            excluirCitaId: 'apt-0',
+            fecha: FECHA_A,
+            servicioId: SVC_MEDICINA.id,
+          }),
         );
         expect(db.appointments[0].scheduleSlotId).toBe('slot-old');
         expect(db.slots.find((s) => s.id === 'slot-a')!.isAvailable).toBe(true);

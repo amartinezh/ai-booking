@@ -12,9 +12,11 @@
  * citas adicionales para ese día o ese mes.
  *
  * Se cuenta por la FECHA DE LA CITA, no por el día en que se pidió: «una cita
- * al día» es una cita para el mismo día. Cuentan todas las citas vigentes del
- * paciente (agendadas o atendidas, de cualquier origen: bot, panel o
- * hospital); las canceladas no.
+ * al día» es una cita para el mismo día. Cuentan las citas vigentes del
+ * paciente del MISMO SERVICIO que el cupo que pide (agendadas o atendidas, de
+ * cualquier origen: bot, panel o hospital); las canceladas y las de otros
+ * servicios no (2026-12-16: tres citas de odontología del hospital frenaban
+ * la medicina general). El filtro lo pone `LimiteCitasService.evaluar`.
  *
  * El día y el mes son los de la clínica (America/Bogota por defecto), nunca los
  * del contenedor (UTC): una cita a las 8 p. m. de Bogotá es la 1 a. m. del día

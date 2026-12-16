@@ -2619,10 +2619,32 @@ export class ChatbotService implements OnModuleInit {
     /** Cambio de fecha: la cita que se mueve no cuenta contra sí misma. */
     excluirCitaId?: string | null;
     servicio?: string | null;
+    /** El cupo elegido: solo cuentan las citas de su servicio (2026-12-16). */
+    slotId?: string | null;
   }): Promise<boolean> {
     if (!this.limiteCitas || !p.cedula || !p.fecha) return false;
     const fecha = new Date(p.fecha);
     if (Number.isNaN(fecha.getTime())) return false;
+
+    // El servicio del cupo: las citas de odontología del hospital no cuentan
+    // para pedir medicina general. Si no se puede leer, cuentan todas (como
+    // antes) y la reserva lo vuelve a revisar con el servicio del cupo.
+    let servicioId: string | null = null;
+    if (p.slotId) {
+      try {
+        servicioId =
+          (
+            await this.prisma.scheduleSlot.findUnique({
+              where: { id: p.slotId },
+              select: { serviceId: true },
+            })
+          )?.serviceId ?? null;
+      } catch (e: unknown) {
+        this.logger.warn(
+          `No se pudo leer el servicio del cupo para el límite de citas (org=${p.organizationId}): ${getErrorMessage(e)}`,
+        );
+      }
+    }
 
     let limite: LimiteDelPaciente | null;
     try {
@@ -2631,6 +2653,7 @@ export class ChatbotService implements OnModuleInit {
         cedula: p.cedula,
         fecha,
         excluirCitaId: p.excluirCitaId,
+        servicioId,
       });
     } catch (e: unknown) {
       // Falla abierta a propósito: la reserva lo vuelve a revisar dentro de su
@@ -10867,6 +10890,9 @@ export class ChatbotService implements OnModuleInit {
           userMessage: text,
           operacion: 'BOOKING',
           servicio: resolvedServiceName,
+          slotId: await this.redis.get(
+            `temp_selected_slot_id:${organizationId}:${senderId}`,
+          ),
         })
       ) {
         return;
@@ -12477,6 +12503,7 @@ export class ChatbotService implements OnModuleInit {
           servicio: await this.redis.get(
             `temp_especialidad:${organizationId}:${senderId}`,
           ),
+          slotId,
         })
       ) {
         return;
@@ -15153,6 +15180,7 @@ export class ChatbotService implements OnModuleInit {
         operacion: 'RESCHEDULE',
         excluirCitaId: apt.id,
         servicio: apt.scheduleSlot.service.name,
+        slotId: newSlotId,
       })
     ) {
       return;
@@ -15275,6 +15303,7 @@ export class ChatbotService implements OnModuleInit {
             userMessage: text,
             operacion: 'RESCHEDULE',
             excluirCitaId: aptId,
+            slotId: newSlotId,
           })
         ) {
           return;

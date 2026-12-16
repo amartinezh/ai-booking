@@ -110,8 +110,10 @@ export default async function LimiteDeCitas({ organizationId }: { organizationId
                         para el mismo día.
                     </li>
                     <li>
-                        Cuentan todas las citas vigentes del paciente en la clínica (agendadas o atendidas), sin importar
-                        quién las agendó: el asistente, el personal o el hospital. Las canceladas no cuentan.
+                        Cuentan las citas vigentes del paciente del <strong>mismo servicio que pide</strong> (agendadas o
+                        atendidas), sin importar quién las agendó: el asistente, el personal o el hospital. Si pide
+                        medicina general, sus citas de odontología u otros servicios no cuentan, y las canceladas
+                        tampoco.
                     </li>
                     <li>
                         Aplica al agendar, al aceptar un cupo de la lista de espera y al cambiar una cita de fecha por el

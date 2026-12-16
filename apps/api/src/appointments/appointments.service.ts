@@ -692,6 +692,8 @@ export class AppointmentsService {
                   organizationId,
                   cedula: paciente.cedula,
                   fecha: slot.startTime,
+                  // Solo las citas del mismo servicio (2026-12-16).
+                  servicioId: slot.serviceId,
                 },
                 tx,
               )

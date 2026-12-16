@@ -53,8 +53,15 @@ export class LimiteCitasService {
    *
    * Cuentan las citas vigentes (no canceladas) de esa cédula en la clínica,
    * de cualquier origen, cuya hora cae en el mismo día o mes (de la clínica)
-   * que `fecha`. `excluirCitaId` es la cita que se está cambiando de fecha: no
-   * cuenta contra sí misma. Un paciente sin ficha no tiene citas: se puede.
+   * que `fecha` y, con `servicioId`, solo las de ese servicio. `excluirCitaId`
+   * es la cita que se está cambiando de fecha: no cuenta contra sí misma. Un
+   * paciente sin ficha no tiene citas: se puede.
+   *
+   * `servicioId` es el servicio del cupo que se pide (2026-12-16): una paciente
+   * con tres citas de odontología del hospital en diciembre no podía pedir
+   * medicina general por el chat; de 25 rechazos por el límite, 17 venían de
+   * citas de otros servicios. Sin él (no se supo el cupo) cuentan todas, como
+   * antes.
    */
   async evaluar(
     p: {
@@ -62,10 +69,11 @@ export class LimiteCitasService {
       cedula: string;
       fecha: Date;
       excluirCitaId?: string | null;
+      servicioId?: string | null;
     },
     db: Db = this.prisma,
   ): Promise<LimiteDelPaciente | null> {
-    const { organizationId, fecha, excluirCitaId } = p;
+    const { organizationId, fecha, excluirCitaId, servicioId } = p;
     const cedula = normalizeDocumento(p.cedula);
     if (!cedula) return null;
 
@@ -124,6 +132,7 @@ export class LimiteCitasService {
           status: { not: 'CANCELLED' },
           scheduleSlot: {
             startTime: { gte: periodo.desde, lt: periodo.hasta },
+            ...(servicioId ? { serviceId: servicioId } : {}),
           },
           ...(excluirCitaId ? { id: { not: excluirCitaId } } : {}),
         },

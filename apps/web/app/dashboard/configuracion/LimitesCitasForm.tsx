@@ -59,7 +59,7 @@ export default function LimitesCitasForm({
             <LimiteCard
                 icono={<CalendarDays className="w-5 h-5" />}
                 titulo="Citas por paciente en un mismo día"
-                descripcion="Cuántas citas puede tener un paciente para el mismo día. Cuentan todas sus citas vigentes de ese día, también las que agendó el hospital o el personal."
+                descripcion="Cuántas citas de un mismo servicio puede tener un paciente para el mismo día. Cuentan sus citas vigentes de ese día del servicio que pide, también las que agendó el hospital o el personal."
                 activo={limites.diaActivo}
                 valor={limites.maxDia}
                 max={LIMITE_CITAS.MAX_DIA}
@@ -79,7 +79,7 @@ export default function LimitesCitasForm({
             <LimiteCard
                 icono={<CalendarRange className="w-5 h-5" />}
                 titulo="Citas por paciente en un mismo mes"
-                descripcion="Cuántas citas puede tener un paciente en un mismo mes del calendario (del 1 al último día), contadas por la fecha de la cita."
+                descripcion="Cuántas citas de un mismo servicio puede tener un paciente en un mismo mes del calendario (del 1 al último día), contadas por la fecha de la cita."
                 activo={limites.mesActivo}
                 valor={limites.maxMes}
                 max={LIMITE_CITAS.MAX_MES}

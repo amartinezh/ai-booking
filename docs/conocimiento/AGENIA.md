@@ -1782,7 +1782,7 @@ Ese dato no se pudo leer en el momento, por ejemplo porque el servidor de AgenIA
 
 #### Para qué sirve
 
-Tres interruptores deciden qué puede hacer el paciente con el asistente: agendar citas nuevas, cancelar y cambiar la fecha de una cita. Con los tres apagados, el asistente solo consulta citas. Debajo está el límite de citas por paciente, que evita que una misma persona acapare los cupos: si ya tiene el máximo para ese día o ese mes, el asistente no le agenda otra (ni le asigna un cupo de la lista de espera, ni le cambia una cita a esa fecha), le pide disculpas, le da el teléfono del hospital y le envía un enlace para pedir una revisión, que llega a Solicitudes de más citas. Al empezar vienen encendidos con 1 cita al día y 3 al mes.
+Tres interruptores deciden qué puede hacer el paciente con el asistente: agendar citas nuevas, cancelar y cambiar la fecha de una cita. Con los tres apagados, el asistente solo consulta citas. Debajo está el límite de citas por paciente, que evita que una misma persona acapare los cupos: si ya tiene el máximo de citas de ese servicio para ese día o ese mes, el asistente no le agenda otra (ni le asigna un cupo de la lista de espera, ni le cambia una cita a esa fecha), le pide disculpas, le da el teléfono del hospital y le envía un enlace para pedir una revisión, que llega a Solicitudes de más citas. Al empezar vienen encendidos con 1 cita al día y 3 al mes.
 
 #### Paso a paso
 
@@ -1832,7 +1832,7 @@ Por el día de la cita. «Una cita al día» quiere decir una cita para el mismo
 
 ##### ¿Qué citas cuentan?
 
-Todas las citas vigentes del paciente en la clínica, agendadas o ya atendidas, sin importar si las agendó el asistente, el personal o el hospital. Las canceladas no cuentan.
+Las citas vigentes del paciente en la clínica **del mismo servicio que pide**, agendadas o ya atendidas, sin importar si las agendó el asistente, el personal o el hospital. Si pide medicina general, sus citas de odontología, psicología u otros servicios no cuentan. Las canceladas tampoco.
 
 ##### ¿El personal también tiene este límite?
 
@@ -1854,7 +1854,7 @@ Solo el Administrador. El Agente de Reservas no lo ve, pero sí atiende Solicitu
 
 ##### Un paciente dice que no tiene citas y el asistente no lo deja agendar.
 
-Búscalo en Rastreo de paciente: puede tener una cita de ese día o mes agendada por el hospital o por el personal, y esas también cuentan.
+Búscalo en Rastreo de paciente: puede tener una cita del mismo servicio en ese día o mes agendada por el hospital o por el personal, y esas también cuentan.
 
 ##### El botón «Guardar cambios» del límite está gris.
 
@@ -2686,7 +2686,7 @@ Revisa los conflictos recientes y la Bandeja de sincronización.
   - Se ve en: [Espejo con el HIS](#espejo)
 - **Agente de Reservas:** Rol del personal que agenda citas desde el panel y atiende en ventanilla. Puede estar limitado a una EPS o a un médico.
   - Se ve en: [Usuarios](#usuarios)
-- **Límite de citas:** Máximo de citas que un paciente puede tener por el asistente el mismo día y en el mismo mes. Pasado el límite, el asistente lo remite al hospital y le ofrece pedir una revisión.
+- **Límite de citas:** Máximo de citas de un mismo servicio que un paciente puede tener por el asistente el mismo día y en el mismo mes. Pasado el límite, el asistente lo remite al hospital y le ofrece pedir una revisión.
   - También se dice: tope de citas, máximo de citas
   - Se ve en: [Qué puede hacer el asistente](#config-asistente)
 - **Cupo (slot):** Espacio de tiempo de un médico en el que se puede agendar una cita.
@@ -2911,7 +2911,7 @@ Quién recibe el cupo (`apps/api/src/waitlist/waitlist.service.ts`, 2026-10-26):
 
 ### 3.6 Límite de citas por paciente
 
-Por defecto 1 cita por día y 3 por mes, contadas por la **fecha de la cita** (mes calendario, zona de la clínica) sobre todas las citas vigentes de la cédula, sin importar quién las agendó. Aplica a agendar, a la lista de espera y al cambio de fecha. Pasado el límite, el asistente se disculpa, da el teléfono de soporte de la clínica y envía un enlace (válido 7 días) para pedir una revisión, que llega a Solicitudes de más citas. Aprobar concede citas adicionales solo para ese día o ese mes. El personal desde el panel y el hospital no tienen límite. Regla en `packages/shared/src/limite-citas.ts`. Al agendar, el aviso nombra a quién pertenece la cédula (nombre y últimos cuatro números) y cómo agendar para otra persona; y un «Cancelar» a secas en los 10 minutos siguientes (`aviso_limite:<clínica>:<remitente>`, `AVISO_LIMITE_TTL`; `esCancelarASecas`) deja la solicitud (`CANCELAR_TRAS_LIMITE`) en vez de ofrecer anular la cita que ya tiene: el 28 de octubre una madre que agendaba para sus hijos escribió «Cancelar» tras el aviso, confirmó «Sí» y se anularon las citas de dos niños. «Cancelar mi cita» sí abre la cancelación.
+Por defecto 1 cita por día y 3 por mes, contadas por la **fecha de la cita** (mes calendario, zona de la clínica) sobre las citas vigentes de la cédula **del mismo servicio que el cupo que pide** (`servicioId` en `LimiteCitasService.evaluar`: el servicio del cupo elegido en `rejectIfOverAppointmentLimit` y el del cupo en `bookAppointment`), sin importar quién las agendó. Desde el 2026-12-16: antes contaban todos los servicios y una paciente con tres citas de odontología del hospital en diciembre no pudo pedir medicina general (de 25 rechazos por el límite, 17 venían de citas de otros servicios). Si no se puede leer el servicio del cupo, cuentan todas, como antes. Aplica a agendar, a la lista de espera y al cambio de fecha. Pasado el límite, el asistente se disculpa, da el teléfono de soporte de la clínica y envía un enlace (válido 7 días) para pedir una revisión, que llega a Solicitudes de más citas. Aprobar concede citas adicionales solo para ese día o ese mes. El personal desde el panel y el hospital no tienen límite. Regla en `packages/shared/src/limite-citas.ts`. Al agendar, el aviso nombra a quién pertenece la cédula (nombre y últimos cuatro números) y cómo agendar para otra persona; y un «Cancelar» a secas en los 10 minutos siguientes (`aviso_limite:<clínica>:<remitente>`, `AVISO_LIMITE_TTL`; `esCancelarASecas`) deja la solicitud (`CANCELAR_TRAS_LIMITE`) en vez de ofrecer anular la cita que ya tiene: el 28 de octubre una madre que agendaba para sus hijos escribió «Cancelar» tras el aviso, confirmó «Sí» y se anularon las citas de dos niños. «Cancelar mi cita» sí abre la cancelación.
 
 ### 3.7 Respuestas sin IA
 
@@ -3312,6 +3312,7 @@ Comunicados de la clínica por WhatsApp (`/dashboard/mensajes-masivos`, solo ORG
 
 Una línea por ajuste o mejora, la más reciente arriba: fecha, qué cambió para quien usa el sistema y el commit si lo hay.
 
+- **2026-12-16** — Límite de citas por paciente: solo cuentan las citas del mismo servicio que el paciente pide. Antes contaban todas: una paciente con tres citas de odontología del hospital en diciembre no pudo pedir medicina general por el chat, y quien tenía odontología un día no podía pedir medicina general para ese mismo día (de 25 rechazos por el límite, 17 venían de citas de otros servicios). Los máximos (1 al día y 3 al mes) no cambian.
 - **2026-12-16** — Asistente virtual: quien pregunta la hora o el día de una cita que ya tiene con otras palabras («Hoy tengo una cita de odontología y quiero saber la hora», «Necesito saber la hora de mi cita con psicología») recibe sus citas con la hora. Antes, con el menú de servicios abierto, recibía que por este medio no se agendan citas de ese servicio, aunque la cita estaba en AgenIA (pasó el 15 de diciembre). No cambia para quien pregunta por cupos o pide una cita.
 - **2026-12-09** — Más arreglos del diagnóstico del 9 de diciembre en el asistente. **Servicios:** «Resultados examenes», «Consulta resultado de exámenes», «Consulta con cardiologo» y «Servicio de curación» reciben que por este medio no se agendan y con quién comunicarse, y «Son autorisaciones», que por aquí solo se agendan citas (antes, «no logré entender bien su respuesta»). **Día u hora en vez de SÍ o NO:** a una oferta de la lista, «Para la tarde por favor» o «¿me la puede poner al medio día?» reciben cuál es el cupo y si hay otro (15 en 30 días recibían «necesito un SÍ o un NO»); a «¿le anoto en la lista?», «¿y para mañana?» recibe que no hay otros cupos y qué hace la lista; y tras cancelar, «me gustaría que fuera antes del lunes» es querer otra cita. **EPS:** «B subsidiado» elige la B, y «S» pregunta si es Salud Total o Sura (antes, las dos: «no puedo agendar citas de esa EPS»). **SÍ o NO:** una «S» o una «N» solas valen como SÍ y NO en las preguntas de SÍ o NO, menos en la de la EPS; la autorización de datos no cambia.
 - **2026-12-09** — Arreglos del diagnóstico del 9 de diciembre en el asistente. **Lista de espera:** un número recibe una sola oferta a la vez (con dos, el SÍ o el NO caía en cualquiera: una mamá que escribió «Bueno muchas gracias yo espero en la lista» quedó con la cita de las 6:30 de su hija); «yo espero en la lista», «sigo esperando» o «prefiero esperar otro» son NO aunque empiecen con «bueno»; contestar «¿le anoto?» con el documento cuenta como SÍ; «Sisi» es SÍ; «cancelar la solicitud» saca de la lista, y quien pide cancelar sin tener citas recibe la pregunta de si sale de la lista (antes «no tiene citas», cuatro veces a la misma persona). **Avisos de citas que el bot no gestiona:** con varias, el asistente pregunta de cuál deja el aviso, y si el paciente nombra un día sin cita no deja ninguno (antes avisaba de todas: un paciente que hablaba de un cupo de la lista dejó avisos de cancelar su odontología y su examen). **EPS:** «No es Salud Total, es Sura» a mitad del agendamiento cambia la EPS y muestra sus cupos. **Documento:** «1O54918061» se lee 1054918061 y con dos documentos en un mensaje pide uno. **Consulta de citas:** «me puede recordar una cita» y «para confirmar cita… para cuándo» la abren, y la IA de preguntas ya no dice que no tiene acceso al sistema.
