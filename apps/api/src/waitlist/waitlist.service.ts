@@ -595,11 +595,19 @@ export class WaitlistService {
         isAvailable: true,
         doctorId: true,
         startTime: true,
-        doctor: { select: { whatsappBookingEnabled: true } },
+        doctor: {
+          select: { whatsappBookingEnabled: true, isFunctionalAgenda: true },
+        },
       },
     });
     if (!cupo?.doctor?.whatsappBookingEnabled) {
       return `El cupo ${slotId} es de un médico que no agenda por el asistente: no se ofrece a la lista de espera`;
+    }
+    // 🩺 Ni de una agenda de programa (Gestantes, Hipertensión…), aunque esté en
+    // WhatsApp ON: el 17 de diciembre un cupo de medicina general que el hospital
+    // liberó en la agenda de Gestantes se le dio a un señor de la lista.
+    if (cupo.doctor.isFunctionalAgenda === true) {
+      return `El cupo ${slotId} es de una agenda de programa: no se ofrece a la lista de espera`;
     }
 
     // 🔒 Que siga libre (2026-11-02): al vencer una oferta o tras un NO, el cupo se

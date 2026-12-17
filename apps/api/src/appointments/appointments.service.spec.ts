@@ -483,11 +483,14 @@ describe('AppointmentsService — activación por médico', () => {
   const whereDeLaConsulta = () => slotFindMany.mock.calls[0][0].where;
 
   describe('sin espejo (clínica normal)', () => {
-    it('solo ofrece cupos de médicos con la reserva por WhatsApp activa', async () => {
+    it('solo ofrece cupos de médicos con la reserva por WhatsApp activa, nunca de una agenda de programa', async () => {
       await service.getAvailableSlots('Medicina General', null, 'org1');
 
+      // 2026-12-17: un cupo de medicina general liberado en la agenda de
+      // Gestantes (WhatsApp ON para los recordatorios) se le dio a un señor.
       expect(whereDeLaConsulta().doctor).toEqual({
         whatsappBookingEnabled: true,
+        isFunctionalAgenda: false,
       });
     });
 
@@ -525,6 +528,7 @@ describe('AppointmentsService — activación por médico', () => {
 
       expect(whereDeLaConsulta().doctor).toEqual({
         whatsappBookingEnabled: true,
+        isFunctionalAgenda: false,
         id: { in: ['doc-1', 'doc-2'] },
       });
     });
@@ -548,6 +552,7 @@ describe('AppointmentsService — activación por médico', () => {
 
       expect(whereDeLaConsulta().doctor).toEqual({
         whatsappBookingEnabled: true,
+        isFunctionalAgenda: false,
       });
       expect(entityMap.findMany).not.toHaveBeenCalled();
     });
@@ -1376,6 +1381,70 @@ describe('bookAppointment — límite de citas por paciente', () => {
       expect(limiteCitas.evaluar).not.toHaveBeenCalled();
     },
   );
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🩺 Agendas de programa (2026-12-17). Gestantes e Hipertensión están en
+// WhatsApp ON para que las citas de medicina general que el hospital les pone
+// tengan recordatorio, pero el asistente no agenda en ellas: la lista de espera
+// le dio a un señor un cupo liberado en la agenda de Gestantes. El personal sí.
+// ═══════════════════════════════════════════════════════════════════════════
+describe('bookAppointment — agenda de programa', () => {
+  const INICIO = new Date('2030-10-20T14:37:00.000Z');
+
+  const reservar = async (origin: 'WHATSAPP' | 'TELEGRAM' | 'MANUAL') => {
+    const tx = {
+      scheduleSlot: {
+        findUnique: jest.fn(() => ({
+          id: 's1',
+          isAvailable: true,
+          organizationId: 'org1',
+          startTime: INICIO,
+          serviceId: 'svc-medicina',
+          doctor: { whatsappBookingEnabled: true, isFunctionalAgenda: true },
+        })),
+        update: jest.fn(),
+      },
+      patientProfile: {
+        findUnique: jest.fn(() => ({ cedula: '1088123456' })),
+      },
+      appointment: { create: jest.fn(() => ({ id: 'apt1' })) },
+      $executeRawUnsafe: jest.fn(),
+    };
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AppointmentsService,
+        {
+          provide: PrismaService,
+          useValue: { $transaction: jest.fn((cb: any) => cb(tx)) },
+        },
+      ],
+    }).compile();
+    const svc = module.get<AppointmentsService>(AppointmentsService);
+    const r = await svc.bookAppointment('p1', 's1', null, origin, 'org1');
+    return { r, tx };
+  };
+
+  it.each(['WHATSAPP', 'TELEGRAM'] as const)(
+    '%s: no reserva en una agenda de programa aunque esté en WhatsApp ON',
+    async (origin) => {
+      const { r, tx } = await reservar(origin);
+      expect(r).toEqual(
+        expect.objectContaining({
+          success: false,
+          reason: 'DOCTOR_NOT_BOOKABLE',
+        }),
+      );
+      expect(tx.appointment.create).not.toHaveBeenCalled();
+      expect(tx.scheduleSlot.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('el personal (MANUAL) sí agenda en ella', async () => {
+    const { r, tx } = await reservar('MANUAL');
+    expect(r.success).toBe(true);
+    expect(tx.appointment.create).toHaveBeenCalled();
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -421,12 +421,22 @@ export class AppointmentsService {
    *
    * Sin espejo la condición 2 no se evalúa y la consulta queda igual que
    * siempre — una clínica normal no sabe qué es una homologación.
+   *
+   * Y nunca una **agenda de programa** (`isFunctionalAgenda`: Gestantes,
+   * Hipertensión, Crecimiento y Desarrollo, Planificación Familiar), aunque
+   * esté en WhatsApp ON (2026-12-17). ON en esas agendas existe para que las
+   * citas de medicina general que el hospital les pone tengan recordatorio, no
+   * para que el asistente agende en ellas: el 17 de diciembre el hospital
+   * canceló una cita de medicina general en la agenda de Gestantes, el cupo
+   * quedó libre y la lista de espera se lo dio a un señor; el hospital tuvo
+   * que cancelarla («en esa agenda no se puede»).
    */
   private async buildDoctorFilter(
     organizationId: string,
   ): Promise<Prisma.DoctorProfileWhereInput> {
     const base: Prisma.DoctorProfileWhereInput = {
       whatsappBookingEnabled: true,
+      isFunctionalAgenda: false,
     };
 
     const espejo = await this.prisma.hospitalMirrorConfig.findUnique({
@@ -571,7 +581,14 @@ export class AppointmentsService {
 
         const slot = await tx.scheduleSlot.findUnique({
           where: { id: scheduleSlotId },
-          include: { doctor: { select: { whatsappBookingEnabled: true } } },
+          include: {
+            doctor: {
+              select: {
+                whatsappBookingEnabled: true,
+                isFunctionalAgenda: true,
+              },
+            },
+          },
         });
 
         // `!slot.doctor` no deberia pasar nunca: `doctorId` es NOT NULL con FK
@@ -599,6 +616,15 @@ export class AppointmentsService {
         // que el hospital ya agendó dejaría los dos sistemas divergiendo, que
         // es exactamente lo que el espejo existe para evitar.
         if (origin !== 'MIRROR' && !slot.doctor.whatsappBookingEnabled) {
+          throw new Error('DOCTOR_NOT_BOOKABLE');
+        }
+        // 🩺 Agenda de programa (Gestantes, Hipertensión…): el asistente no
+        // agenda en ellas aunque estén en WhatsApp ON (ver `buildDoctorFilter`,
+        // 2026-12-17). El personal sí, desde el panel.
+        if (
+          (origin === 'WHATSAPP' || origin === 'TELEGRAM') &&
+          slot.doctor.isFunctionalAgenda === true
+        ) {
           throw new Error('DOCTOR_NOT_BOOKABLE');
         }
         // ⏱️ Anticipación mínima, también al reservar: entre la oferta y el «sí»

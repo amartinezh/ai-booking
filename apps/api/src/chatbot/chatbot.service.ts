@@ -15321,7 +15321,12 @@ export class ChatbotService implements OnModuleInit {
           const newSlot = await tx.scheduleSlot.findUnique({
             where: { id: newSlotId },
             include: {
-              doctor: { select: { whatsappBookingEnabled: true } },
+              doctor: {
+                select: {
+                  whatsappBookingEnabled: true,
+                  isFunctionalAgenda: true,
+                },
+              },
               service: { select: { isActive: true } },
             },
           });
@@ -15338,8 +15343,11 @@ export class ChatbotService implements OnModuleInit {
           // revalidarlo también aquí — si no, apagar a un médico impediría
           // reservar con él pero no MOVER una cita hacia su agenda, y el
           // hueco seguiría abierto por la puerta de atrás.
+          // Tampoco hacia una agenda de programa (Gestantes, Hipertensión…),
+          // aunque esté en WhatsApp ON (2026-12-17).
           if (
             !newSlot.doctor.whatsappBookingEnabled ||
+            newSlot.doctor.isFunctionalAgenda === true ||
             newSlot.service?.isActive === false
           ) {
             throw new Error('NEW_SLOT_DOCTOR_NOT_BOOKABLE');

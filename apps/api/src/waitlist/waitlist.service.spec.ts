@@ -284,9 +284,28 @@ describe('WaitlistService', () => {
           isAvailable: true,
           doctorId: true,
           startTime: true,
-          doctor: { select: { whatsappBookingEnabled: true } },
+          doctor: {
+            select: { whatsappBookingEnabled: true, isFunctionalAgenda: true },
+          },
         },
       });
+      expect(prisma.waitlistEntry.findFirst).not.toHaveBeenCalled();
+      expect(prisma.waitlistEntry.update).not.toHaveBeenCalled();
+      expect(chatbot.notifyWaitlistCandidate).not.toHaveBeenCalled();
+    });
+
+    // 2026-12-17: el hospital canceló una cita de medicina general en la agenda
+    // de Gestantes (en WhatsApp ON para los recordatorios) y la lista de espera
+    // le dio ese cupo a un señor; el hospital tuvo que cancelarla.
+    it('🩺 un cupo de una agenda de programa no se ofrece aunque esté en WhatsApp ON', async () => {
+      prisma.scheduleSlot.findFirst.mockResolvedValue({
+        isAvailable: true,
+        doctor: { whatsappBookingEnabled: true, isFunctionalAgenda: true },
+      });
+      prisma.waitlistEntry.findFirst.mockResolvedValue(entrada());
+
+      await service.notifyWaitlist(params);
+
       expect(prisma.waitlistEntry.findFirst).not.toHaveBeenCalled();
       expect(prisma.waitlistEntry.update).not.toHaveBeenCalled();
       expect(chatbot.notifyWaitlistCandidate).not.toHaveBeenCalled();
