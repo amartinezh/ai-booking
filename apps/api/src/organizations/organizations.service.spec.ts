@@ -41,6 +41,15 @@ describe('OrganizationsService', () => {
   beforeEach(async () => {
     tx = {
       $executeRawUnsafe: jest.fn(async () => 0),
+      $executeRaw: jest.fn(async () => 1),
+      mirrorConflictAlert: modelo(15),
+      massCampaign: modelo(16),
+      massContactList: modelo(17),
+      massNoticeBatch: modelo(18),
+      padronImport: modelo(19),
+      syncOutbox: modelo(20),
+      syncInbox: modelo(21),
+      syncAudit: modelo(22),
       user: modelo(2, [{ id: 'u-1' }]),
       patientProfile: modelo(3, [{ id: 'p-1' }]),
       doctorProfile: modelo(1, [{ id: 'd-1' }]),
@@ -49,6 +58,8 @@ describe('OrganizationsService', () => {
       scheduleSlot: modelo(6, [{ id: 'sl-1' }]),
       appointment: modelo(7, [{ id: 'a-1' }]),
       clinicalRecord: modelo(8),
+      clinicalAttention: modelo(13),
+      clinicalHistoryRecord: modelo(14),
       waitlistEntry: modelo(9),
       interactionLog: modelo(10),
       agentProfile: modelo(11),
@@ -212,17 +223,27 @@ describe('OrganizationsService', () => {
     it('las historias se buscan por CUALQUIER vínculo, no solo por el escalar', async () => {
       // El escalar `organizationId` es opcional en el esquema y no siempre
       // está poblado: confiar solo en él dejaba historias huérfanas.
+      const PERFIL = {
+        OR: [{ organizationId: ORG }, { user: { organizationId: ORG } }],
+      };
       await service.purge(ORG, CLAVE, ACTOR);
 
       const where = tx.clinicalRecord.deleteMany.mock.calls[0][0].where;
       expect(where.OR).toEqual(
         expect.arrayContaining([
           { organizationId: ORG },
-          { appointmentId: { in: ['a-1'] } },
-          { patientId: { in: ['p-1'] } },
-          { doctorId: { in: ['d-1'] } },
+          { patient: PERFIL },
+          { doctor: PERFIL },
+          {
+            appointment: { OR: expect.arrayContaining([{ patient: PERFIL }]) },
+          },
         ]),
       );
+      // Sin listas de IDs: Postgres admite 32.767 valores por consulta y una
+      // clínica con meses de agenda tiene más cupos que eso.
+      for (const t of Object.values<any>(tx))
+        for (const [arg] of t?.deleteMany?.mock.calls ?? [])
+          expect(JSON.stringify(arg)).not.toContain('"in":');
     });
 
     it('📜 la auditoría se escribe DENTRO de la transacción, con el actor y su IP', async () => {
@@ -240,6 +261,61 @@ describe('OrganizationsService', () => {
           }),
         }),
       );
+    });
+
+    it('la atención se borra antes que la cita, y la historia del hospital antes que el paciente', async () => {
+      const orden: string[] = [];
+      for (const m of [
+        'clinicalAttention',
+        'appointment',
+        'clinicalHistoryRecord',
+        'patientProfile',
+      ])
+        tx[m].deleteMany.mockImplementation(async () => {
+          orden.push(m);
+          return { count: 1 };
+        });
+      await service.purge(ORG, CLAVE, ACTOR);
+      expect(orden.indexOf('clinicalAttention')).toBeLessThan(
+        orden.indexOf('appointment'),
+      );
+      expect(orden.indexOf('clinicalHistoryRecord')).toBeLessThan(
+        orden.indexOf('patientProfile'),
+      );
+    });
+
+    it('una clínica con espejo: cada tabla que sujeta a otra se borra antes, y la cola al final', async () => {
+      const orden: string[] = [];
+      for (const [m, t] of Object.entries<any>(tx))
+        t?.deleteMany?.mockImplementation(async () => {
+          orden.push(m);
+          return { count: 1 };
+        });
+      tx.organization.delete.mockImplementation(async () => {
+        orden.push('organization');
+        return {};
+      });
+      await service.purge(ORG, CLAVE, ACTOR);
+      for (const [antes, despues] of [
+        ['mirrorConflictAlert', 'waitlistEntry'],
+        ['massCampaign', 'massContactList'],
+        ['massContactList', 'user'],
+        ['massNoticeBatch', 'user'],
+        ['padronImport', 'user'],
+        // Los disparadores escriben en la cola al borrar estas tres.
+        ['appointment', 'syncOutbox'],
+        ['scheduleSlot', 'syncOutbox'],
+        ['doctorProfile', 'syncOutbox'],
+        ['syncOutbox', 'organization'],
+        ['syncInbox', 'organization'],
+        ['syncAudit', 'organization'],
+      ]) {
+        expect(orden).toContain(antes);
+        expect([antes, orden.indexOf(antes) < orden.indexOf(despues)]).toEqual([
+          antes,
+          true,
+        ]);
+      }
     });
 
     it('la auditoría registra CUÁNTO se borró de cada cosa', async () => {

@@ -1,0 +1,199 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { contenidoNuevo, plantillaAtencion, revisarAtencion, type ContenidoAtencion } from '@agenia/shared';
+
+const guardar = jest.fn();
+const terminar = jest.fn();
+const reabrir = jest.fn();
+const descartar = jest.fn();
+const buscar = jest.fn();
+jest.mock('@/app/actions/atencion-medica', () => ({
+    guardarAtencionAction: (...a: unknown[]) => guardar(...a),
+    terminarAtencionAction: (...a: unknown[]) => terminar(...a),
+    reabrirAtencionAction: (...a: unknown[]) => reabrir(...a),
+    descartarAtencionAction: (...a: unknown[]) => descartar(...a),
+    buscarCatalogoClinicoAction: (...a: unknown[]) => buscar(...a),
+}));
+
+import AtencionClient from './AtencionClient';
+
+const HOY = '2026-12-22';
+const datos = (cambios: object = {}) => ({
+    hoy: HOY,
+    cita: { inicioIso: '2026-12-22T14:00:00.000Z', servicio: 'MEDICINA GENERAL' },
+    paciente: {
+        nombre: 'PRUEBA UNO',
+        documento: '900',
+        sexo: 'F' as const,
+        fechaNacimiento: '1980-01-01',
+        direccion: null,
+        telefono: null,
+        eps: 'NUEVA EPS',
+    },
+    catalogos: { DIAGNOSTICO: 10, MEDICAMENTO: 0, SERVICIO: 10, ESPECIALIDAD: 10 },
+    atencion: null,
+    ...cambios,
+});
+const guardada = (contenido: ContenidoAtencion, extra: object = {}) => ({
+    plantilla: 870,
+    estado: 'DRAFT' as const,
+    revision: 4,
+    guardadaIso: '2026-12-22T15:00:00.000Z',
+    terminadaIso: null,
+    contenido,
+    ...extra,
+});
+const base = () => contenidoNuevo({ sexo: 'F', fechaNacimiento: '1980-01-01' });
+const pintar = (d: object) => render(<AtencionClient citaId="c1" datos={d as never} conHistoria={false} />);
+const pasar = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
+
+/** Una 870 a la que no le falta nada. */
+function completa(): ContenidoAtencion {
+    const p = plantillaAtencion(870)!;
+    const c = base();
+    c.diagnosticos = [{ codigo: 'I10X', nombre: 'HIPERTENSION' }];
+    for (const f of p.campos) {
+        if (!f.obligatorio && f.tipo !== 99) continue;
+        const v = f.tipo === 0 ? '1' : f.tipo === 2 ? '2026-12-01' : f.tipo === 9 ? f.opciones![0] : 'X';
+        c.valores[f.indice] = v;
+    }
+    Object.assign(c.valores, { 62: '120/80', 83: '15', 84: '1', 85: '38', 86: '01', 87: '01' });
+    expect(revisarAtencion(p, c, HOY).errores).toEqual([]);
+    return c;
+}
+
+describe('AtencionClient', () => {
+    beforeEach(() => {
+        jest.useFakeTimers();
+        jest.resetAllMocks();
+        Element.prototype.scrollIntoView = jest.fn();
+        let n = 0;
+        guardar.mockImplementation(async (_c: string, d: { revision: number }) => {
+            n = d.revision + 1;
+            return { success: true, datos: { revision: n, guardadaIso: '2026-12-22T15:00:00.000Z' } };
+        });
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('siempre dice que es un ensayo, también antes de elegir la consulta', () => {
+        pintar(datos());
+        expect(screen.getByText(/no vale como historia clínica/)).toBeInTheDocument();
+    });
+
+    it('guarda solo, encadenando las revisiones', async () => {
+        pintar(datos());
+        fireEvent.click(screen.getByRole('button', { name: /consulta externa/i }));
+        await pasar(1500);
+        fireEvent.change(screen.getByLabelText(/^MC/), { target: { value: 'DOLOR' } });
+        await pasar(1500);
+        expect(guardar.mock.calls.map(([, d]) => d.revision)).toEqual([0, 1]);
+        expect(guardar.mock.calls[1][1].contenido.valores['15']).toBe('DOLOR');
+        expect(screen.getByRole('status')).toHaveTextContent('Guardado');
+    });
+
+    it('calcula el IMC, y «No se tomó» quita el dato', () => {
+        const c = base();
+        c.valores = { 66: '70', 67: '1.75' };
+        pintar(datos({ atencion: guardada(c) }));
+        expect(screen.getByLabelText('IMC')).toHaveValue('22.86');
+        fireEvent.change(screen.getByLabelText(/^Peso/), { target: { value: '80,5' } });
+        expect(screen.getByLabelText('IMC')).toHaveValue('26.29');
+        fireEvent.click(screen.getByLabelText(/No se tomó: Peso/));
+        expect(screen.getByLabelText(/^Peso/)).toBeDisabled();
+        expect(screen.getByLabelText('IMC')).toHaveValue('');
+    });
+
+    it('con faltantes no termina: los muestra y no llama al servidor', async () => {
+        pintar(datos({ atencion: guardada(base()) }));
+        fireEvent.click(screen.getByRole('button', { name: 'Revisar y terminar' }));
+        await pasar(0);
+        expect(screen.getByText(/Faltan \d+ datos para terminar/)).toBeInTheDocument();
+        expect(terminar).not.toHaveBeenCalled();
+    });
+
+    it('completa: guarda, termina con la última revisión y queda solo para leer', async () => {
+        terminar.mockResolvedValue({ success: true, datos: { revision: 6, terminadaIso: '2026-12-22T15:10:00.000Z' } });
+        reabrir.mockResolvedValue({ success: true, datos: { revision: 7 } });
+        pintar(datos({ atencion: guardada(completa()) }));
+        fireEvent.click(screen.getByRole('button', { name: 'Revisar y terminar' }));
+        await pasar(0);
+        expect(terminar).toHaveBeenCalledWith('c1', 5);
+        expect(screen.getByLabelText(/^MC/)).toBeDisabled();
+        fireEvent.click(screen.getByRole('button', { name: 'Volver a abrir' }));
+        await pasar(0);
+        expect(reabrir).toHaveBeenCalledWith('c1', 6);
+        expect(screen.getByLabelText(/^MC/)).toBeEnabled();
+    });
+
+    it('si otra ventana guardó antes, se detiene y no pisa', async () => {
+        guardar.mockResolvedValue({ success: false, conflicto: true, error: 'Cambió en otra ventana.' });
+        pintar(datos({ atencion: guardada(base()) }));
+        fireEvent.change(screen.getByLabelText(/^MC/), { target: { value: 'A' } });
+        await pasar(1500);
+        expect(screen.getByRole('alert')).toHaveTextContent('Cambió en otra ventana.');
+        await pasar(60_000);
+        expect(guardar).toHaveBeenCalledTimes(1);
+    });
+
+    it('si falla el servidor, lo escrito sigue y se reintenta', async () => {
+        guardar.mockResolvedValueOnce({ success: false, error: 'No se pudo contactar al servidor.' });
+        pintar(datos({ atencion: guardada(base()) }));
+        fireEvent.change(screen.getByLabelText(/^MC/), { target: { value: 'A' } });
+        await pasar(1500);
+        expect(screen.getByRole('status')).toHaveTextContent('No se ha guardado');
+        expect(screen.getByLabelText(/^MC/)).toHaveValue('A');
+        await pasar(10_000);
+        expect(guardar).toHaveBeenCalledTimes(2);
+        expect(screen.getByRole('status')).toHaveTextContent('Guardado');
+    });
+
+    it('salir de la pantalla antes de la pausa también guarda', async () => {
+        const { unmount } = pintar(datos({ atencion: guardada(base()) }));
+        fireEvent.change(screen.getByLabelText(/^MC/), { target: { value: 'A' } });
+        unmount();
+        await pasar(0);
+        expect(guardar).toHaveBeenCalledTimes(1);
+    });
+
+    it('cambiar una letra del diagnóstico elegido le quita el código', async () => {
+        buscar.mockResolvedValue({ success: true, datos: [{ codigo: 'I10X', nombre: 'HIPERTENSION ESENCIAL' }] });
+        pintar(datos({ atencion: guardada(base()) }));
+        const campo = () => screen.getByRole('combobox', { name: 'Diagnóstico principal' });
+        fireEvent.change(campo(), { target: { value: 'hiper' } });
+        await pasar(300);
+        expect(buscar).toHaveBeenCalledWith('DIAGNOSTICO', 'hiper');
+        fireEvent.mouseDown(screen.getByRole('option', { name: /HIPERTENSION ESENCIAL/ }));
+        expect(screen.getByText('Código I10X')).toBeInTheDocument();
+        fireEvent.change(campo(), { target: { value: 'HIPERTENSION ESENCIA' } });
+        expect(screen.queryByText('Código I10X')).toBeNull();
+    });
+
+    it('agrega y quita un medicamento; sin la lista del hospital se escribe a mano', async () => {
+        pintar(datos({ atencion: guardada(base()) }));
+        fireEvent.click(screen.getByRole('button', { name: 'Agregar medicamento' }));
+        const fila = screen.getByRole('group', { name: 'Medicamento 1' });
+        fireEvent.change(within(fila).getByRole('combobox', { name: 'Medicamento' }), { target: { value: 'LOSARTAN' } });
+        await pasar(1500);
+        expect(buscar).not.toHaveBeenCalled();
+        expect(guardar.mock.calls.at(-1)[1].contenido.medicamentos[0]).toMatchObject({ codigo: null, nombre: 'LOSARTAN' });
+        fireEvent.click(screen.getByRole('button', { name: 'Quitar medicamento 1' }));
+        expect(screen.queryByRole('group', { name: 'Medicamento 1' })).toBeNull();
+    });
+
+    it('en un hombre no salen los ginecoobstétricos; sin el sexo en AgenIA, se pide', () => {
+        const hombre = contenidoNuevo({ sexo: 'M', fechaNacimiento: '1980-01-01' });
+        const d = datos({ atencion: guardada(hombre) });
+        const { unmount } = pintar({ ...d, paciente: { ...d.paciente, sexo: 'M' } });
+        expect(screen.queryByLabelText(/Menarquia/)).toBeNull();
+        unmount();
+        const sin = datos({ atencion: guardada(contenidoNuevo({ sexo: null, fechaNacimiento: '1980-01-01' })) });
+        pintar({ ...sin, paciente: { ...sin.paciente, sexo: null } });
+        fireEvent.change(screen.getByLabelText('Sexo *'), { target: { value: 'M' } });
+        expect(screen.queryByLabelText(/Menarquia/)).toBeNull();
+    });
+
+    it('la de crónicos también abre entera', () => {
+        pintar(datos({ atencion: guardada(base(), { plantilla: 844 }) }));
+        expect(screen.getByLabelText(/TFG \(Mujeres\)/)).toBeInTheDocument();
+        expect(screen.queryByLabelText(/TFG \(Hombres\)/)).toBeNull();
+    });
+});

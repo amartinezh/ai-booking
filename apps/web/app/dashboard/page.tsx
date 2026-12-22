@@ -3,6 +3,7 @@ import { Prisma } from '@agenia/database';
 import { getSession } from '@/lib/session';
 import { getTenantMirrorFlags } from '@/lib/mirror-flags';
 import { historiaDelHospitalEncendida } from '@/lib/historia-hospital/acceso';
+import { atencionEnEnsayo } from '@/lib/atencion-medica/acceso';
 import { pendientesParaMenu } from '@/lib/bandeja/pendientes';
 import { solicitudesCitasPendientes } from '@/lib/limite-citas/acceso';
 import { redirect } from 'next/navigation';
@@ -72,6 +73,8 @@ export default async function DashboardPage({
 
     const historiaDelHospital =
         session.role === 'DOCTOR' && (await historiaDelHospitalEncendida(session.organizationId));
+    const atencionEnsayo =
+        session.role === 'DOCTOR' && (await atencionEnEnsayo(session.organizationId, session.userId));
 
     // Se pide una de más para saber si quedaron citas por fuera del tope.
     const encontradas = await prisma.appointment.findMany({
@@ -126,6 +129,7 @@ export default async function DashboardPage({
                     hayMas={hayMas}
                     tope={TOPE_CITAS_INICIO}
                     historiaDelHospital={historiaDelHospital}
+                    atencionEnsayo={atencionEnsayo}
                 />
             </Suspense>
         </div>

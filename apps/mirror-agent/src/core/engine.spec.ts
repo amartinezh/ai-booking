@@ -94,6 +94,8 @@ describe('MirrorEngine', () => {
       pushAttentionSummaries: jest.fn(),
       getClinicalHistoryState: jest.fn(),
       pushClinicalHistory: jest.fn(),
+      getClinicalCatalogsState: jest.fn(),
+      pushClinicalCatalog: jest.fn(),
       getRuralZoneState: jest.fn(),
       pushRuralZoneBatch: jest.fn(),
     };
@@ -1267,6 +1269,8 @@ describe('MirrorEngine — arranque, detección de cambios y latido', () => {
       pushAttentionSummaries: jest.fn(),
       getClinicalHistoryState: jest.fn(),
       pushClinicalHistory: jest.fn(),
+      getClinicalCatalogsState: jest.fn(),
+      pushClinicalCatalog: jest.fn(),
       getRuralZoneState: jest.fn(),
       pushRuralZoneBatch: jest.fn(),
     };
@@ -1697,6 +1701,55 @@ describe('MirrorEngine — arranque, detección de cambios y latido', () => {
       expect(r).toMatchObject({
         rechazadas: 1,
         primerProblema: 'historia 1: tipo de historia inválido',
+      });
+    });
+  });
+
+  // `syncClinicalCatalogs` — catálogos para la atención médica (Fase 2).
+  describe('syncClinicalCatalogs', () => {
+    const AHORA = new Date('2026-12-22T12:00:00.000Z');
+    let leer: jest.Mock;
+    beforeEach(() => {
+      leer = jest.fn();
+      (driver as unknown as Record<string, unknown>).fetchClinicalCatalog =
+        leer;
+    });
+
+    it('si el servidor no pide ninguno, no toca el HIS', async () => {
+      api.getClinicalCatalogsState.mockResolvedValue({ leer: [] });
+      await engine.syncClinicalCatalogs(AHORA);
+      expect(leer).not.toHaveBeenCalled();
+    });
+
+    it('parte los envíos, cierra solo el último, y uno sin permiso no frena al otro', async () => {
+      api.getClinicalCatalogsState.mockResolvedValue({
+        leer: ['MEDICAMENTO', 'SERVICIO', 'ESPECIALIDAD'],
+      });
+      leer
+        .mockRejectedValueOnce(new Error('SELECT permission was denied'))
+        .mockResolvedValueOnce(
+          Array.from({ length: 4000 }, (_, i) => ({
+            codigo: String(i),
+            nombre: 'X',
+          })),
+        )
+        .mockResolvedValueOnce([]);
+      const r = await engine.syncClinicalCatalogs(AHORA);
+      expect(
+        api.pushClinicalCatalog.mock.calls.map(([b]) => [
+          b.catalogo,
+          b.renglones.length,
+          b.completo,
+          b.corridaIso,
+        ]),
+      ).toEqual([
+        ['SERVICIO', 2000, false, AHORA.toISOString()],
+        ['SERVICIO', 2000, true, AHORA.toISOString()],
+      ]);
+      expect(r).toEqual({
+        leidos: ['SERVICIO (4000)'],
+        fallidos: ['MEDICAMENTO', 'ESPECIALIDAD'],
+        primerProblema: 'MEDICAMENTO: SELECT permission was denied',
       });
     });
   });

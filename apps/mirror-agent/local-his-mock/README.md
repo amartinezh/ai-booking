@@ -108,6 +108,9 @@ AGENIA_SYNC_PASSWORD='<la misma>' \
 # Historia clínica completa para el médico (docs/PLAN_ATENCION_MEDICA.md, Fase 1)
 AGENIA_SYNC_PASSWORD='...' \
   pnpm --filter @agenia/database exec tsx ../../apps/mirror-agent/local-his-mock/probar-historia.ts
+# Catálogos para la atención médica (Fase 2)
+AGENIA_SYNC_PASSWORD='...' \
+  pnpm --filter @agenia/database exec tsx ../../apps/mirror-agent/local-his-mock/probar-catalogos.ts
 ```
 
 Termina en «Todo bien.» o dice qué revisión falló.

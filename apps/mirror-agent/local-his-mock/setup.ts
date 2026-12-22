@@ -76,6 +76,11 @@ function permisosDeP7(scriptSql: string): Map<string, string[]> {
   return porTabla;
 }
 
+const CATALOGOS_SCRIPT_PATH = path.resolve(
+  __dirname,
+  '../../../docs/drivers/cnt-sanvicente-anserma/sql/ATENCION_CATALOGOS_PERMISOS_ESEHSVP.sql',
+);
+
 function splitBatches(scriptSql: string): string[] {
   return scriptSql
     .split(/^\s*GO\s*$/im)
@@ -166,6 +171,14 @@ async function main() {
     columnas += cols.length;
   }
   console.log(`[local-his-mock] agenia_sync lee ${columnas} columnas de ${permisos.size} tablas (bloque P-7).`);
+
+  // El permiso de los catálogos (atención médica, Fase 2): el script real, en PRUEBAS.
+  // SIN_PERMISO_MEDICAMENTOS=1 deja el mock como el hospital antes de que TI lo corra.
+  if (process.env.SIN_PERMISO_MEDICAMENTOS !== '1') {
+    const catalogosSql = fs.readFileSync(CATALOGOS_SCRIPT_PATH, 'utf8').replace(/\bESEHSVP\b/g, 'PRUEBAS');
+    await runBatches(masterPool, splitBatches(catalogosSql));
+    console.log('[local-his-mock] agenia_sync lee el nombre de los medicamentos (ATENCION_CATALOGOS_PERMISOS).');
+  }
 
   await masterPool.close();
 

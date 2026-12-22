@@ -1,6 +1,6 @@
 # Atención médica completa en AgenIA, en espejo con CNT
 
-> **Estado (2026-12-22):** aprobado para empezar («inicia con el plan»). **Fase 1 construida y apagada**, en commit y sin desplegar (§7.1). Fase 0: el script de estructura llegó completo; llegaron las listas y el cobro; llegaron también las reglas de los campos; solo falta la captura (§3.1). Las decisiones M1-M8 están aprobadas (§6).
+> **Estado (2026-12-22):** aprobado para empezar («inicia con el plan»). **Fase 1 construida y apagada**, en commit y sin desplegar (§7.1). **Fase 2 construida en modo ensayo y apagada** (§7.2). Fase 0: el script de estructura llegó completo; llegaron las listas y el cobro; llegaron también las reglas de los campos; solo falta la captura (§3.1). Las decisiones M1-M8 están aprobadas (§6).
 
 ## 1. Qué se pide
 
@@ -118,7 +118,7 @@ El usuario aprobó M2-M8 tal como se recomendaron. La M6 (conservación) y la M4
 |---|---|---|
 | **0. Descubrir** | Mapa de escritura completo en `MAPEO_HIS.md` | El hospital corre los scripts (§3.1) |
 | **1. CNT → AgenIA** | El médico ve en AgenIA la historia completa del paciente. Solo lectura. **Construida, apagada (§7.1)** | Desplegar y encender. Los permisos de lectura ya están concedidos |
-| **2. Formulario** | El médico registra en AgenIA el 100 % de la plantilla y las órdenes, en modo ensayo: no vale como historia | Fase 0 |
+| **2. Formulario** | El médico registra en AgenIA el 100 % de la plantilla y las órdenes, en modo ensayo: no vale como historia. **Construida, apagada (§7.2)** | Desplegar, correr el permiso de los medicamentos y elegir al médico |
 | **3. AgenIA → CNT en `PRUEBAS`** | Los 9 casos hechos en AgenIA dejan las mismas filas que hechos en CNT; farmacia, laboratorio y facturación los ven igual | Fases 1 y 2, permiso de escritura en `PRUEBAS` |
 | **4. Piloto** | Un médico, una jornada, en `ESEHSVP`; cada historia se compara | Fase 3 aprobada por el hospital, §5 resuelto |
 | **5. Consultorio completo** | Los demás médicos y plantillas | Piloto sin diferencias |
@@ -141,6 +141,27 @@ El usuario aprobó M2-M8 tal como se recomendaron. La M6 (conservación) y la M4
 - Las casillas como casillas. Ya se sabe que en una casilla 0 es «sin marcar» y que en un número puede ser «sin llenar», pero la pantalla todavía los muestra juntos y aparte: el agente no lee el tipo del campo (`CONCEPTO_HIST.NU_TIPO_COHI`, sin permiso).
 
 **Orden de despliegue:** migración `20261222120000_historia_clinica_hospital` → API → agente → web. Después se enciende.
+
+### 7.2 Fase 2: qué se construyó (modo ensayo)
+
+- **El formulario:** los 100 campos de la 870 y los 175 de la 844, en el orden de CNT, con sus obligatorios, opciones, límites y cálculos. Más medicamentos, exámenes, remisiones, interconsultas, incapacidad e indicaciones.
+- **No sale de AgenIA:** no escribe en CNT, no cambia la cita y no le avisa a nadie. La pantalla lo dice arriba siempre.
+- **Encendido por médico (M8):** Espejo → Resumen de la atención → «Atención médica en AgenIA (ensayo)». Nace vacío.
+- **Buscadores:** diagnósticos, servicios y especialidades con permisos ya concedidos. Para los medicamentos TI debe correr `sql/ATENCION_CATALOGOS_PERMISOS_ESEHSVP.sql` (tres columnas de `ARTICULO`, solo lectura, con reversa). Sin eso se escriben a mano.
+
+**Lo que NO tiene todavía:**
+
+- Las plantillas son una copia fija del 2026-12-22, no las lee el agente (§4.1). Un cambio del hospital en CNT no aparece solo.
+- No trae nada de la consulta anterior. Falta que un médico diga qué campos trae CNT ya llenos.
+- Un valor fuera del rango del hospital es solo un aviso. Falta saber qué hace CNT.
+- La prioridad de la remisión se guarda en palabras: falta confirmar qué significa cada código de CNT.
+- Los buscadores muestran también lo que el hospital tenga inactivo: falta confirmar qué valor lo marca.
+- La alergia del paciente no se cruza con los medicamentos.
+- No imprime: los documentos salen de CNT.
+
+**Qué probar con el médico:** que haga en AgenIA la misma consulta que acaba de hacer en CNT, y anote qué campo falta, sobra o cambia de sitio, y cuánto se demora.
+
+**Orden de despliegue:** migración `20261222180000_atencion_medica_ensayo` → API → agente → web. Después se elige al médico.
 
 ## 8. Riesgos
 

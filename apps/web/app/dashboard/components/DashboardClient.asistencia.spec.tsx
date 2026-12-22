@@ -117,4 +117,16 @@ describe('Historia del hospital en Mi Agenda (docs/PLAN_ATENCION_MEDICA.md, Fase
         conHistoria('ORG_ADMIN', true);
         expect(screen.queryByRole('link', { name: 'Historia del hospital' })).toBeNull();
     });
+
+    it('«Atender (ensayo)» solo la ve el médico que está en el ensayo', () => {
+        const pintar = (role: string, atencionEnsayo: boolean) =>
+            render(
+                <DashboardClient role={role} epsList={[]} doctorsList={[]} appointments={[cita('77', 'WHATSAPP', 'PENDING')]} atencionEnsayo={atencionEnsayo} />,
+            );
+        pintar('DOCTOR', false);
+        pintar('ORG_ADMIN', true);
+        expect(screen.queryByRole('link', { name: 'Atender (ensayo)' })).toBeNull();
+        pintar('DOCTOR', true);
+        expect(screen.getByRole('link', { name: 'Atender (ensayo)' })).toHaveAttribute('href', '/dashboard/atencion/77');
+    });
 });

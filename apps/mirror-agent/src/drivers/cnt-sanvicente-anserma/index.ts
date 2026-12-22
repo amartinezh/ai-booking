@@ -19,7 +19,10 @@ import {
   leerResumenesDeAtencion,
 } from './resumen-atencion';
 import { leerHistoriaDelPaciente } from './historia-clinica';
+import { leerCatalogoClinico } from './catalogos-clinicos';
 import type {
+  CatalogoClinico,
+  RenglonCatalogo,
   CampoPlantillaResumen,
   HistoriaClinicaHis,
   ResumenAtencionHis,
@@ -1448,6 +1451,13 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
     limite: number;
   }): Promise<HistoriaClinicaHis[]> {
     return leerHistoriaDelPaciente(this.requirePool(), this.timeZone, p);
+  }
+
+  /** Catálogos para la atención médica (docs/PLAN_ATENCION_MEDICA.md, Fase 2). */
+  async fetchClinicalCatalog(
+    catalogo: CatalogoClinico,
+  ): Promise<RenglonCatalogo[]> {
+    return leerCatalogoClinico(this.requirePool(), catalogo);
   }
 
   /**

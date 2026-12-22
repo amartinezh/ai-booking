@@ -9,6 +9,7 @@ import type {
   ResumenesAtencionResult,
 } from '@agenia/shared';
 import {
+  LIMITES_CATALOGO,
   LIMITES_HISTORIA_CLINICA,
   LIMITES_RESUMEN_ATENCION,
   lotesDeHistorias,
@@ -21,6 +22,7 @@ import type { DriverResult, HisDriver } from './driver.interface';
 import {
   isAppointmentImportCapable,
   isAttentionSummaryCapable,
+  isClinicalCatalogCapable,
   isPatientHistoryCapable,
   isNoticeRosterCapable,
   isPatientLookupCapable,
@@ -546,6 +548,46 @@ export class MirrorEngine {
         r.fallidos++;
         r.primerProblema ??=
           error instanceof Error ? error.message : String(error);
+      }
+    }
+    return r;
+  }
+
+  /**
+   * Una vuelta de los catálogos para la atención médica
+   * (docs/PLAN_ATENCION_MEDICA.md, Fase 2). El servidor dice cuáles toca leer:
+   * sin médicos en ensayo, ninguno, y no se toca el HIS. Uno que falla (p. ej.
+   * sin permiso) no frena a los demás.
+   */
+  async syncClinicalCatalogs(ahora: Date = new Date()): Promise<{
+    leidos: string[];
+    fallidos: string[];
+    primerProblema?: string;
+  }> {
+    const r = {
+      leidos: [] as string[],
+      fallidos: [] as string[],
+      primerProblema: undefined as string | undefined,
+    };
+    if (!isClinicalCatalogCapable(this.driver)) return r;
+    const { leer } = await this.api.getClinicalCatalogsState();
+    for (const catalogo of leer) {
+      try {
+        const renglones = await this.driver.fetchClinicalCatalog(catalogo);
+        if (renglones.length === 0) throw new Error('llegó vacío');
+        const paso = LIMITES_CATALOGO.porEnvio;
+        for (let i = 0; i < renglones.length; i += paso) {
+          await this.api.pushClinicalCatalog({
+            catalogo,
+            corridaIso: ahora.toISOString(),
+            renglones: renglones.slice(i, i + paso),
+            completo: i + paso >= renglones.length,
+          });
+        }
+        r.leidos.push(`${catalogo} (${renglones.length})`);
+      } catch (error) {
+        r.fallidos.push(catalogo);
+        r.primerProblema ??= `${catalogo}: ${error instanceof Error ? error.message : String(error)}`;
       }
     }
     return r;

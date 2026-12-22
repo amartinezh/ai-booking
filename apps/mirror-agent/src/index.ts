@@ -404,6 +404,31 @@ async function main() {
     }
   };
 
+  // Catálogos para la atención médica (docs/PLAN_ATENCION_MEDICA.md, Fase 2).
+  // Sin médicos en ensayo, cada vuelta es una pregunta a AgenIA y nada más.
+  const bucleCatalogosClinicos = async () => {
+    for (;;) {
+      try {
+        const r = await engine.syncClinicalCatalogs();
+        if (r.leidos.length > 0)
+          console.log(
+            `[mirror-agent] catálogos clínicos: ${r.leidos.join(', ')}.`,
+          );
+        if (r.fallidos.length > 0) {
+          reporter.report(
+            'catálogos clínicos',
+            `sin leer: ${r.fallidos.join(', ')}. Primer motivo: ${r.primerProblema ?? 'sin detalle'}`,
+          );
+        } else {
+          reporter.reset('catálogos clínicos');
+        }
+      } catch (error) {
+        reporter.report('catálogos clínicos', mensajeDeError(error));
+      }
+      await dormir(10 * 60_000);
+    }
+  };
+
   // Capa 5 del plan §6: la única defensa que detecta deriva silenciosa.
   //
   // Estaba a medias: el endpoint del servidor existía y NADIE lo llamaba. Es
@@ -496,6 +521,7 @@ async function main() {
     bucleConsultas(),
     bucleResumenes(),
     bucleHistorias(),
+    bucleCatalogosClinicos(),
   ]);
 }
 

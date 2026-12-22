@@ -19,6 +19,8 @@ import type {
   HisLookupRequestDto,
   HisLookupResultInput,
   HisLookupResultOutput,
+  CatalogoClinicoInput,
+  EstadoCatalogosAgente,
   EstadoHistoriaAgente,
   EstadoResumenesAgente,
   HistoriaClinicaInput,
@@ -69,6 +71,11 @@ export interface MirrorApiClient {
   pushClinicalHistory(
     input: HistoriaClinicaInput,
   ): Promise<HistoriaClinicaResult>;
+  /** Catálogos para la atención médica (docs/PLAN_ATENCION_MEDICA.md, Fase 2). */
+  getClinicalCatalogsState(): Promise<EstadoCatalogosAgente>;
+  pushClinicalCatalog(
+    input: CatalogoClinicoInput,
+  ): Promise<{ recibidos: number }>;
   pushAttentionSummaries(
     input: ResumenesAtencionInput,
   ): Promise<ResumenesAtencionResult>;
@@ -284,6 +291,16 @@ export class HttpMirrorApiClient implements MirrorApiClient {
     input: HistoriaClinicaInput,
   ): Promise<HistoriaClinicaResult> {
     return this.request('POST', '/mirror/clinical-history', input);
+  }
+
+  getClinicalCatalogsState(): Promise<EstadoCatalogosAgente> {
+    return this.request('GET', '/mirror/clinical-catalogs/state');
+  }
+
+  pushClinicalCatalog(
+    input: CatalogoClinicoInput,
+  ): Promise<{ recibidos: number }> {
+    return this.request('POST', '/mirror/clinical-catalogs', input);
   }
 
   getRuralZoneState(): Promise<ZonaRuralEstado> {

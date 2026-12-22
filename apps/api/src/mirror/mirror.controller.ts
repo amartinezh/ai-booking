@@ -20,8 +20,11 @@ import { MirrorNoticeService } from './mirror-notice.service';
 import { MirrorLookupService } from './mirror-lookup.service';
 import { MirrorAttentionSummaryService } from './mirror-attention-summary.service';
 import { ClinicalHistoryService } from './clinical-history.service';
+import { ClinicalCatalogService } from './clinical-catalog.service';
 import { MirrorRuralZoneService } from './mirror-rural-zone.service';
 import type {
+  CatalogoClinicoInput,
+  EstadoCatalogosAgente,
   EstadoHistoriaAgente,
   EstadoResumenesAgente,
   HistoriaClinicaInput,
@@ -73,6 +76,7 @@ export class MirrorController {
     private readonly lookup: MirrorLookupService,
     private readonly resumenes: MirrorAttentionSummaryService,
     private readonly historias: ClinicalHistoryService,
+    private readonly catalogosClinicos: ClinicalCatalogService,
     private readonly zonaRural: MirrorRuralZoneService,
   ) {}
 
@@ -327,6 +331,31 @@ export class MirrorController {
     @Body() body: HistoriaClinicaInput,
   ): Promise<HistoriaClinicaResult> {
     return this.historias.recibir(req.mirrorConfig.organizationId, body);
+  }
+
+  /**
+   * GET /mirror/clinical-catalogs/state — catálogos para la atención médica
+   * (docs/PLAN_ATENCION_MEDICA.md, Fase 2). Sin médicos en ensayo, ninguno.
+   */
+  @Get('clinical-catalogs/state')
+  getClinicalCatalogsState(
+    @Req() req: AgentRequest,
+  ): Promise<EstadoCatalogosAgente> {
+    return this.catalogosClinicos.estadoParaElAgente(
+      req.mirrorConfig.organizationId,
+    );
+  }
+
+  /** POST /mirror/clinical-catalogs — 403 sin médicos en ensayo. */
+  @Post('clinical-catalogs')
+  receiveClinicalCatalog(
+    @Req() req: AgentRequest,
+    @Body() body: CatalogoClinicoInput,
+  ): Promise<{ recibidos: number }> {
+    return this.catalogosClinicos.recibir(
+      req.mirrorConfig.organizationId,
+      body,
+    );
   }
 
   @Post('ack')

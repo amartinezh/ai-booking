@@ -10,6 +10,7 @@ import { MirrorNoticeService } from './mirror-notice.service';
 import { MirrorLookupService } from './mirror-lookup.service';
 import { MirrorAttentionSummaryService } from './mirror-attention-summary.service';
 import { ClinicalHistoryService } from './clinical-history.service';
+import { ClinicalCatalogService } from './clinical-catalog.service';
 import { MirrorRuralZoneService } from './mirror-rural-zone.service';
 import { MirrorAgentGuard } from './mirror-agent.guard';
 
@@ -58,6 +59,7 @@ describe('MirrorController — validación de /mirror/ack', () => {
         { provide: MirrorLookupService, useValue: {} },
         { provide: MirrorAttentionSummaryService, useValue: {} },
         { provide: ClinicalHistoryService, useValue: {} },
+        { provide: ClinicalCatalogService, useValue: {} },
         { provide: MirrorRuralZoneService, useValue: {} },
       ],
     })
@@ -175,6 +177,7 @@ describe('MirrorController — validación de /mirror/availability', () => {
         { provide: MirrorLookupService, useValue: {} },
         { provide: MirrorAttentionSummaryService, useValue: {} },
         { provide: ClinicalHistoryService, useValue: {} },
+        { provide: ClinicalCatalogService, useValue: {} },
         { provide: MirrorRuralZoneService, useValue: {} },
       ],
     })
@@ -255,6 +258,7 @@ describe('MirrorController — validación de /mirror/catalog', () => {
         { provide: MirrorLookupService, useValue: {} },
         { provide: MirrorAttentionSummaryService, useValue: {} },
         { provide: ClinicalHistoryService, useValue: {} },
+        { provide: ClinicalCatalogService, useValue: {} },
         { provide: MirrorRuralZoneService, useValue: {} },
       ],
     })
@@ -364,6 +368,7 @@ describe('MirrorController — handshake, events, reconcile, changes, heartbeat'
         { provide: MirrorLookupService, useValue: lookup },
         { provide: MirrorAttentionSummaryService, useValue: {} },
         { provide: ClinicalHistoryService, useValue: {} },
+        { provide: ClinicalCatalogService, useValue: {} },
         { provide: MirrorRuralZoneService, useValue: {} },
       ],
     })

@@ -56,6 +56,9 @@ model Organization {
   attentionSummaryOptOuts AttentionSummaryOptOut[]
   clinicalHistoryRecords  ClinicalHistoryRecord[]
   clinicalHistorySyncs    ClinicalHistorySync[]
+  clinicalAttentions      ClinicalAttention[]
+  clinicalCatalogItems    ClinicalCatalogItem[]
+  clinicalCatalogSyncs    ClinicalCatalogSync[]
 
   // Configuración de voz/audio (TTS) por clínica (1:1) — pitch, rate, voz, codec
   audioConfig OrganizationAudioConfig?
@@ -1143,6 +1146,7 @@ model PatientProfile {
   attentionSummaries     AttentionSummary[]
   clinicalHistoryRecords ClinicalHistoryRecord[]
   clinicalHistorySync    ClinicalHistorySync?
+  clinicalAttentions     ClinicalAttention[]
 
   // 🏢 TENANT ISOLATION — obligatorio: todo paciente pertenece a una clínica.
   organizationId String
@@ -1301,7 +1305,8 @@ model Appointment {
   eps   Eps?    @relation(fields: [epsId], references: [id])
 
   // 🔌 EHR: Historia clínica asociada a esta cita específica. (1:1 opcional hasta que se crea)
-  clinicalRecord ClinicalRecord?
+  clinicalRecord    ClinicalRecord?
+  clinicalAttention ClinicalAttention?
 
   // 🏢 TENANT ISOLATION — obligatorio: toda cita pertenece a una clínica
   // (coincide siempre con la del paciente y la del cupo).
@@ -1470,6 +1475,65 @@ model ClinicalHistorySync {
   syncedAt         DateTime
 
   @@index([organizationId])
+}
+
+// 🩺 Una atención que el médico escribe en AgenIA (docs/PLAN_ATENCION_MEDICA.md,
+// Fase 2). MODO ENSAYO: no es la historia clínica, no llega al HIS y no cambia
+// la cita. `content` va cifrado; `revision` sube en cada guardado para que dos
+// pestañas no se pisen.
+model ClinicalAttention {
+  id               String         @id @default(uuid())
+  organizationId   String
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  appointmentId    String         @unique
+  appointment      Appointment    @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  patientProfileId String
+  patientProfile   PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Restrict)
+  // User.id del médico que la escribe. Nadie más la abre.
+  doctorUserId     String
+
+  // Plantilla del HIS (870 consulta externa, 844 control de crónicos).
+  templateCode Int
+  // DRAFT | FINISHED (terminada en ensayo)
+  status       String    @default("DRAFT")
+  content      String    @db.Text
+  revision     Int       @default(1)
+  finishedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, status])
+  @@index([patientProfileId])
+}
+
+// Catálogos del HIS que busca el médico: DIAGNOSTICO, MEDICAMENTO, SERVICIO,
+// ESPECIALIDAD. Los trae el agente una vez al día. `search` = código y nombre
+// sin tildes ni mayúsculas (`normalizarBusqueda`).
+model ClinicalCatalogItem {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind           String
+  code           String
+  name           String
+  search         String
+  // Dejó de venir en la última lectura completa: no se ofrece, no se borra.
+  active         Boolean      @default(true)
+  seenAt         DateTime
+
+  @@unique([organizationId, kind, code])
+}
+
+// Cuándo se leyó completo cada catálogo y cuántos renglones trajo.
+model ClinicalCatalogSync {
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind           String
+  syncedAt       DateTime
+  count          Int
+
+  @@id([organizationId, kind])
 }
 
 // 🔗 Enlace a la página del resumen (`/resumen/<token>`, plan §3.5). El token
@@ -3061,6 +3125,11 @@ model HospitalMirrorConfig {
   // { leerDelHospital: boolean }. null o cualquier otra cosa = apagada
   // (`leerHistoriaEncendida` en @agenia/shared).
   historiaClinica Json?
+
+  // 🩺 ATENCIÓN MÉDICA EN AGENIA (docs/PLAN_ATENCION_MEDICA.md, Fase 2).
+  // { medicosEnsayo: string[] } = ids de DoctorProfile que la usan en modo
+  // ensayo. null o cualquier otra cosa = nadie (`leerMedicosEnEnsayo`).
+  atencionMedica Json?
 
   // 🌾 Lista de pacientes de zona rural (sábados solo para el campo,
   // 2026-11-19): cuándo terminó el agente de mandarla por última vez y cuántos

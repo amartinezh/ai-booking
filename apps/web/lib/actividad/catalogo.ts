@@ -160,6 +160,7 @@ export const ACCIONES_DE_LA_BITACORA: Record<string, AccionDeLaBitacora> = {
     MASS_NOTICE_CONFIG_CHANGED: { categoria: 'CONFIGURACION', titulo: 'Cambió la configuración de los avisos masivos' },
     // `aviso`: encender la lectura hace que el agente lea historias clínicas del hospital.
     CLINICAL_HISTORY_CONFIG_CHANGED: { categoria: 'CONFIGURACION', titulo: 'Encendió o apagó la historia del hospital para los médicos', mensaje: true, aviso: true },
+    CLINICAL_ATTENTION_CONFIG_CHANGED: { categoria: 'CONFIGURACION', titulo: 'Puso o sacó a un médico del ensayo de la atención médica', mensaje: true, aviso: true },
     ATTENTION_SUMMARY_CONFIG_CHANGED: { categoria: 'CONFIGURACION', titulo: 'Cambió la configuración del resumen de la atención', aviso: true },
     ATTENTION_SUMMARY_DOCUMENTS_CONFIG_CHANGED: { categoria: 'CONFIGURACION', titulo: 'Cambió el encabezado de los documentos del resumen de la atención' },
     BILLING_UPDATED: { categoria: 'PLATAFORMA', titulo: 'Cambió la facturación de la clínica' },
@@ -180,6 +181,12 @@ export const ACCIONES_DE_LA_BITACORA: Record<string, AccionDeLaBitacora> = {
     CLINICAL_RECORD_ADDENDUM: { categoria: 'HISTORIA', titulo: 'Agregó una nota aclaratoria a una historia clínica' },
     // La historia del hospital (docs/PLAN_ATENCION_MEDICA.md): la anota la API.
     CLINICAL_HISTORY_VIEWED: { categoria: 'HISTORIA', titulo: 'Consultó la historia del hospital de un paciente', mensaje: true },
+    // La atención escrita en AgenIA, en ensayo (Fase 2 del mismo plan): también la anota la API.
+    CLINICAL_ATTENTION_STARTED: { categoria: 'HISTORIA', titulo: 'Empezó una atención de ensayo', mensaje: true },
+    CLINICAL_ATTENTION_OPENED: { categoria: 'HISTORIA', titulo: 'Abrió una atención de ensayo', mensaje: true },
+    CLINICAL_ATTENTION_FINISHED: { categoria: 'HISTORIA', titulo: 'Terminó una atención de ensayo', mensaje: true },
+    CLINICAL_ATTENTION_REOPENED: { categoria: 'HISTORIA', titulo: 'Volvió a abrir una atención de ensayo', mensaje: true },
+    CLINICAL_ATTENTION_DISCARDED: { categoria: 'HISTORIA', titulo: 'Borró una atención de ensayo', mensaje: true },
     // Resumen de la atención (Fase 1): abrirlo lo anota la API, que es la que lo descifra.
     ATTENTION_SUMMARY_VIEWED: { categoria: 'HISTORIA', titulo: 'Abrió un resumen de la atención del hospital', mensaje: true },
     ATTENTION_SUMMARY_REVIEWED: { categoria: 'HISTORIA', titulo: 'Revisó un resumen de la atención contra el HIS', mensaje: true },

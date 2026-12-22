@@ -1013,6 +1013,8 @@ Misma ventana que la ronda 5 (piloto 2.949 consultas; consulta externa sin urgen
 
 Para [`docs/PLAN_ATENCION_MEDICA.md`](../../PLAN_ATENCION_MEDICA.md). Script `sql/ATENCION_CNT_ESTRUCTURA_SOLO_LECTURA.sql` en `ESEHSVP`: 1.ª corrida, columnas y llaves; 2.ª, completa («A-9 · FIN»). Datos limpios: [`atencion-esquema-real.tsv`](atencion-esquema-real.tsv) (807 columnas) y [`plantillas-campos-real.tsv`](plantillas-campos-real.tsv) (2.746 campos de 31 plantillas).
 
+**Permiso que falta (Fase 2):** `ARTICULO.NO_NOMB_ARTI`, `DE_CTRA_ARTI` y `DE_FOFA_ARTI`, para que el médico busque los medicamentos por su nombre. Script: `sql/ATENCION_CATALOGOS_PERMISOS_ESEHSVP.sql`; reversa: `sql/ATENCION_CATALOGOS_PERMISOS_REVERSA.sql`. Diagnósticos, especialidades y servicios ya se leen.
+
 ### Tipos de campo (`CONCEPTO_HIST.NU_TIPO_COHI`) ✅
 
 Deducidos cruzando cada campo con la tabla donde guardó su valor, sin una sola excepción:

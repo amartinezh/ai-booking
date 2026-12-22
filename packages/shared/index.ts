@@ -1082,3 +1082,6 @@ export type {
   NombreValidado,
   ResultadoAlertaEmergencia,
 } from './src/alertas-emergencia';
+
+// 🩺 Atención médica escrita en AgenIA, en modo ensayo (docs/PLAN_ATENCION_MEDICA.md, Fase 2).
+export * from './src/atencion-medica';

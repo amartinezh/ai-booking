@@ -1,4 +1,6 @@
 import type {
+  CatalogoClinico,
+  RenglonCatalogo,
   CampoPlantillaResumen,
   CanonicalChangeEvent,
   HisAppointmentKey,
@@ -333,6 +335,24 @@ export function isPatientHistoryCapable(
   return (
     typeof (driver as Partial<PatientHistoryCapableDriver>)
       .fetchPatientHistory === 'function'
+  );
+}
+
+/**
+ * 📚 Catálogos para la atención médica (docs/PLAN_ATENCION_MEDICA.md, Fase 2) —
+ * capacidad OPT-IN. Uno por llamada: si falta el permiso de uno, los demás
+ * siguen. Lanza si no puede leer; nunca devuelve una lista a medias.
+ */
+export interface ClinicalCatalogCapableDriver {
+  fetchClinicalCatalog(catalogo: CatalogoClinico): Promise<RenglonCatalogo[]>;
+}
+
+export function isClinicalCatalogCapable(
+  driver: HisDriver,
+): driver is HisDriver & ClinicalCatalogCapableDriver {
+  return (
+    typeof (driver as Partial<ClinicalCatalogCapableDriver>)
+      .fetchClinicalCatalog === 'function'
   );
 }
 

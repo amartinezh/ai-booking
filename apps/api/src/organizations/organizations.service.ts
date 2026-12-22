@@ -66,72 +66,31 @@ export class OrganizationsService {
         // entregado todo lo que esta transacción borra y nada viaja al HIS (un
         // borrado de cita se habría leído como una cancelación allá).
         await tx.$executeRawUnsafe(`SET LOCAL agenia.sync_origin = 'MIRROR'`);
+        // 🔒 Mientras se borra, nadie escribe nada nuevo de esta clínica: el
+        // agente del hospital y el asistente siguen vivos, y una fila que
+        // entrara a mitad de camino tumbaría el borrado entero.
+        await tx.$executeRaw`SELECT 1 FROM "Organization" WHERE "id" = ${organizationId} FOR UPDATE`;
         // ⚠️ Los campos `organizationId` del esquema son OPCIONALES (String?)
         // y, en la práctica, no siempre están poblados (p.ej. una HC creada
         // sin setear el tenant). Por eso NO podemos confiar solo en ese
         // escalar: borraríamos parcialmente y reventaríamos las FKs (que fue
         // exactamente el error `ClinicalRecord_appointmentId_fkey`).
         //
-        // Estrategia robusta: resolvemos el GRAFO real de la clínica por IDs
-        // (usuarios → perfiles → catálogos → slots → citas) y luego borramos
-        // por esos IDs + por el escalar, en orden de dependencias.
-
-        // ── Resolución de IDs raíz de la clínica ──────────────────
-        const orgUsers = await tx.user.findMany({
-          where: { organizationId },
-          select: { id: true },
-        });
-        const userIds = orgUsers.map((u) => u.id);
-
-        const patientRows = await tx.patientProfile.findMany({
-          where: { OR: [{ organizationId }, { userId: { in: userIds } }] },
-          select: { id: true },
-        });
-        const patientIds = patientRows.map((p) => p.id);
-
-        const doctorRows = await tx.doctorProfile.findMany({
-          where: { OR: [{ organizationId }, { userId: { in: userIds } }] },
-          select: { id: true },
-        });
-        const doctorIds = doctorRows.map((d) => d.id);
-
-        const serviceRows = await tx.medicalService.findMany({
-          where: { organizationId },
-          select: { id: true },
-        });
-        const serviceIds = serviceRows.map((s) => s.id);
-
-        const epsRows = await tx.eps.findMany({
-          where: { organizationId },
-          select: { id: true },
-        });
-        const epsIds = epsRows.map((e) => e.id);
-
-        // Slots: por escalar, o por doctor/servicio de la clínica.
-        const slotRows = await tx.scheduleSlot.findMany({
-          where: {
-            OR: [
-              { organizationId },
-              { doctorId: { in: doctorIds } },
-              { serviceId: { in: serviceIds } },
-            ],
-          },
-          select: { id: true },
-        });
-        const slotIds = slotRows.map((s) => s.id);
-
-        // Citas: por escalar, o por paciente/slot de la clínica.
-        const apptRows = await tx.appointment.findMany({
-          where: {
-            OR: [
-              { organizationId },
-              { patientId: { in: patientIds } },
-              { scheduleSlotId: { in: slotIds } },
-            ],
-          },
-          select: { id: true },
-        });
-        const apptIds = apptRows.map((a) => a.id);
+        // Estrategia robusta: se borra por el escalar O por el GRAFO real de la
+        // clínica (usuarios → perfiles → catálogos → slots → citas), en orden de
+        // dependencias. Son filtros por relación y no listas de IDs: Postgres
+        // admite 32.767 valores por consulta, y una clínica con meses de agenda
+        // tiene más cupos que eso.
+        const deLaClinica = { organizationId };
+        const perfil = {
+          OR: [deLaClinica, { user: deLaClinica }],
+        };
+        const cupo: Prisma.ScheduleSlotWhereInput = {
+          OR: [deLaClinica, { doctor: perfil }, { service: deLaClinica }],
+        };
+        const cita: Prisma.AppointmentWhereInput = {
+          OR: [deLaClinica, { patient: perfil }, { scheduleSlot: cupo }],
+        };
 
         // ── Borrado en orden de dependencias (hijos → padres) ─────
         // 3.1 EHR primero: ClinicalRecord arrastra (CASCADE) VitalSigns,
@@ -143,29 +102,55 @@ export class OrganizationsService {
             where: {
               OR: [
                 { organizationId },
-                { appointmentId: { in: apptIds } },
-                { patientId: { in: patientIds } },
-                { doctorId: { in: doctorIds } },
+                { appointment: cita },
+                { patient: perfil },
+                { doctor: perfil },
               ],
+            },
+          })
+        ).count;
+
+        // 3.1b Atención escrita en AgenIA (sujeta la cita) e historias del
+        //      hospital (sujetan al paciente): las dos son RESTRICT.
+        purged.clinicalAttentions = (
+          await tx.clinicalAttention.deleteMany({
+            where: {
+              OR: [{ organizationId }, { appointment: cita }],
+            },
+          })
+        ).count;
+        purged.clinicalHistoryRecords = (
+          await tx.clinicalHistoryRecord.deleteMany({
+            where: {
+              OR: [{ organizationId }, { patientProfile: perfil }],
             },
           })
         ).count;
 
         // 3.2 Citas (ya sin HC asociada).
         purged.appointments = (
-          await tx.appointment.deleteMany({ where: { id: { in: apptIds } } })
+          await tx.appointment.deleteMany({ where: cita })
         ).count;
 
         // 3.3 Agenda física.
         purged.scheduleSlots = (
-          await tx.scheduleSlot.deleteMany({ where: { id: { in: slotIds } } })
+          await tx.scheduleSlot.deleteMany({ where: cupo })
+        ).count;
+
+        // 3.3b Conflictos del espejo: sujetan la lista de espera y la clínica.
+        purged.mirrorConflictAlerts = (
+          await tx.mirrorConflictAlert.deleteMany({
+            where: {
+              OR: [{ organizationId }, { waitlistEntry: { patient: perfil } }],
+            },
+          })
         ).count;
 
         // 3.4 Lista de espera (antes de servicios/eps/pacientes).
         purged.waitlistEntries = (
           await tx.waitlistEntry.deleteMany({
             where: {
-              OR: [{ organizationId }, { patientId: { in: patientIds } }],
+              OR: [{ organizationId }, { patient: perfil }],
             },
           })
         ).count;
@@ -174,7 +159,7 @@ export class OrganizationsService {
         purged.interactionLogs = (
           await tx.interactionLog.deleteMany({
             where: {
-              OR: [{ organizationId }, { patientId: { in: userIds } }],
+              OR: [{ organizationId }, { patient: deLaClinica }],
             },
           })
         ).count;
@@ -183,7 +168,7 @@ export class OrganizationsService {
         purged.agentProfiles = (
           await tx.agentProfile.deleteMany({
             where: {
-              OR: [{ organizationId }, { userId: { in: userIds } }],
+              OR: [{ organizationId }, { user: deLaClinica }],
             },
           })
         ).count;
@@ -191,24 +176,38 @@ export class OrganizationsService {
         // 3.7 Pacientes (CASCADE → InformedConsent). Antes de eps.
         purged.patients = (
           await tx.patientProfile.deleteMany({
-            where: { id: { in: patientIds } },
+            where: perfil,
           })
         ).count;
 
         // 3.8 Médicos (antes de servicios). Sus addendums ya cayeron en 3.1.
         purged.doctors = (
           await tx.doctorProfile.deleteMany({
-            where: { id: { in: doctorIds } },
+            where: perfil,
           })
         ).count;
 
-        // 3.9 Catálogos por tenant.
-        purged.eps = (
-          await tx.eps.deleteMany({ where: { id: { in: epsIds } } })
+        // 3.8b Lo que sujeta a un usuario (quién lo creó) o a una lista de
+        //       contactos. Antes de las EPS: el padrón cae en
+        //       CASCADE con ellas y la auditoría anotaría 0.
+        purged.massCampaigns = (
+          await tx.massCampaign.deleteMany({ where: { organizationId } })
         ).count;
+        purged.massContactLists = (
+          await tx.massContactList.deleteMany({ where: { organizationId } })
+        ).count;
+        purged.massNoticeBatches = (
+          await tx.massNoticeBatch.deleteMany({ where: { organizationId } })
+        ).count;
+        purged.padronImports = (
+          await tx.padronImport.deleteMany({ where: { organizationId } })
+        ).count;
+
+        // 3.9 Catálogos por tenant.
+        purged.eps = (await tx.eps.deleteMany({ where: deLaClinica })).count;
         purged.medicalServices = (
           await tx.medicalService.deleteMany({
-            where: { id: { in: serviceIds } },
+            where: deLaClinica,
           })
         ).count;
 
@@ -235,6 +234,18 @@ export class OrganizationsService {
           await tx.whatsappAccountConfig.deleteMany({
             where: { organizationId },
           })
+        ).count;
+
+        // 3.12b La cola del espejo, AL FINAL: los disparadores de citas, cupos
+        //       y médicos anotaron en ella cada borrado de arriba.
+        purged.syncOutbox = (
+          await tx.syncOutbox.deleteMany({ where: { organizationId } })
+        ).count;
+        purged.syncInbox = (
+          await tx.syncInbox.deleteMany({ where: { organizationId } })
+        ).count;
+        purged.syncAudit = (
+          await tx.syncAudit.deleteMany({ where: { organizationId } })
         ).count;
 
         // 3.13 Finalmente, la organización.

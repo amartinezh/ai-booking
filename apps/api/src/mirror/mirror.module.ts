@@ -24,6 +24,9 @@ import { MedicosNuevosService } from './medicos-nuevos.service';
 import { MedicosNuevosController } from './medicos-nuevos.controller';
 import { ClinicalHistoryService } from './clinical-history.service';
 import { ClinicalHistoryController } from './clinical-history.controller';
+import { ClinicalAttentionService } from './clinical-attention.service';
+import { ClinicalAttentionController } from './clinical-attention.controller';
+import { ClinicalCatalogService } from './clinical-catalog.service';
 import { AttentionSummaryReviewController } from './attention-summary-review.controller';
 import { SyncAlertsController } from './sync-alerts.controller';
 
@@ -47,6 +50,7 @@ import { SyncAlertsController } from './sync-alerts.controller';
     MedicosNuevosController,
     AttentionSummaryReviewController,
     ClinicalHistoryController,
+    ClinicalAttentionController,
     SyncAlertsController,
   ],
   providers: [
@@ -86,6 +90,8 @@ import { SyncAlertsController } from './sync-alerts.controller';
     MirrorAttentionSummaryService,
     // 🩺 Historia clínica completa para el médico (docs/PLAN_ATENCION_MEDICA.md).
     ClinicalHistoryService,
+    ClinicalAttentionService,
+    ClinicalCatalogService,
   ],
   exports: [
     MirrorApplyService,

@@ -54,6 +54,7 @@ export default function DashboardClient({
     hayMas = false,
     tope,
     historiaDelHospital = false,
+    atencionEnsayo = false,
 }: {
     appointments: DashboardAppointment[],
     epsList: { id: string; name: string }[],
@@ -66,6 +67,8 @@ export default function DashboardClient({
     tope?: number,
     /** El médico puede abrir la historia que trae el hospital (docs/PLAN_ATENCION_MEDICA.md). */
     historiaDelHospital?: boolean,
+    /** El médico está en el ensayo de la atención en AgenIA (Fase 2 del mismo plan). */
+    atencionEnsayo?: boolean,
 }) {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -306,6 +309,15 @@ export default function DashboardClient({
                                         </td>
 
                                         <td className="px-6 py-5 whitespace-nowrap text-right space-y-2">
+                                            {atencionEnsayo && role === 'DOCTOR' && apt.status === 'SCHEDULED' && (
+                                                <Link
+                                                    href={`/dashboard/atencion/${apt.id}`}
+                                                    prefetch={false}
+                                                    className="block w-full text-center text-xs font-semibold px-3 py-1.5 rounded-md border border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 transition-colors dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-200"
+                                                >
+                                                    Atender (ensayo)
+                                                </Link>
+                                            )}
                                             {historiaDelHospital && role === 'DOCTOR' && apt.status === 'SCHEDULED' && (
                                                 <Link
                                                     href={`/dashboard/historia/${apt.id}`}
