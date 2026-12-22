@@ -1,6 +1,6 @@
 # Atención médica completa en AgenIA, en espejo con CNT
 
-> **Estado (2026-12-22):** aprobado para empezar («inicia con el plan»). **Fase 1 construida y apagada**, en commit y sin desplegar (§7.1). Fase 0: el script de estructura llegó completo; faltan la captura y el script 3 (§3.1). Las decisiones M1-M8 están aprobadas (§6).
+> **Estado (2026-12-22):** aprobado para empezar («inicia con el plan»). **Fase 1 construida y apagada**, en commit y sin desplegar (§7.1). Fase 0: el script de estructura llegó completo; llegaron las listas y el cobro; faltan la captura y el script 4 (§3.1). Las decisiones M1-M8 están aprobadas (§6).
 
 ## 1. Qué se pide
 
@@ -45,9 +45,10 @@ Lo que los scripts no ven y hay que preguntar o fotografiar: cálculos y validac
 |---|---|---|
 | 1. Estructura | ✅ Completo (2.ª corrida) | Los 2.746 campos de las 31 plantillas en uso, con tipo y posición; el código de los procedimientos; no hay disparadores. Detalle: `MAPEO_HIS.md` §2.10 |
 | 2. Captura, 9 casos | ❌ Solo la foto inicial | Falta hacer un caso en CNT y dar el segundo F5 en la misma ventana |
-| 3. Listas y cobro · `sql/ATENCION_CNT_LISTAS_Y_COBRO_SOLO_LECTURA.sql` | ⏳ Por correr en `ESEHSVP` | Opciones de las listas, fórmulas, campos dependientes, y qué llena CNT en la prestación y el cargo. Termina en «B-7 · FIN» |
+| 3. Listas y cobro | ✅ Completo | El cargo lo hace admisión antes, no el médico: AgenIA no lo crea. Fórmulas, dependencias y valores usados de las listas. No trajo las reglas ni las opciones completas (tope de filas mal puesto) |
+| 4. Reglas de los campos · `sql/ATENCION_CNT_REGLAS_CAMPOS_SOLO_LECTURA.sql` | ⏳ Por correr en `ESEHSVP` | Obligatorios, mínimos y máximos, todas las opciones, y qué cambia el médico en la prestación. Termina en «D-8 · FIN» |
 
-Con lo recibido ya se puede construir el formulario (Fase 2) salvo el contenido de las listas. Para escribir en CNT (Fase 3) sigue faltando la captura.
+Con lo recibido ya se puede construir el formulario (Fase 2); las opciones completas y los campos obligatorios se cargan con el script 4. Para escribir en CNT (Fase 3) sigue faltando la captura.
 
 ## 4. El diseño
 
@@ -69,6 +70,7 @@ CNT no tiene un formulario fijo: cada plantilla (870 consulta externa, 844 crón
 1. El médico escribe un borrador; se guarda solo en AgenIA. A CNT no va nada a medias: CNT guarda la historia una sola vez, al terminar.
 2. Al firmar, AgenIA valida lo mismo que CNT y encola la atención completa, con una huella.
 3. El agente la escribe en CNT en **una sola transacción**: entra todo o no entra nada. Usa los procedimientos de CNT donde existan, pero sin confiar en su respuesta: varios dicen «bien» aunque fallen (`MAPEO_HIS.md` §2.10).
+   **El cargo no lo crea AgenIA:** la historia se guarda sobre la prestación que ya hizo admisión. Si no existe, no se escribe y el médico ve que falta la admisión.
 4. **Nunca dos veces.** El agente anota la llave de AgenIA en la base `AGENIA_SYNC` dentro de la misma transacción; un reintento encuentra la anotación y no repite.
 5. **Lee de vuelta** lo que escribió y lo compara campo por campo con la huella. Solo entonces la pantalla dice «Guardada en CNT n.º …».
 6. Si falla, el médico lo ve de inmediato y el caso va a la Bandeja con alerta. La pantalla nunca dice que quedó si no quedó.
@@ -79,6 +81,8 @@ CNT no tiene un formulario fijo: cada plantilla (870 consulta externa, 844 crón
 Se amplía el lector que ya funciona: toda la plantilla y todas las atenciones del paciente, no la lista corta. CNT no marca las correcciones: se relee por huella, como hoy. Una historia firmada no se pisa: una corrección crea otra versión. La atención que escribió AgenIA se reconoce por su número y no se duplica.
 
 ### 4.5 La pantalla del médico
+
+El 28 % de las consultas de la semana no tenía cita enlazada: además de la agenda, el médico necesita la lista de admitidos sin cita.
 
 `Mi Agenda` → paciente → **Atender**: a la izquierda sus antecedentes e historias anteriores; al centro la plantilla; a la derecha diagnósticos y órdenes, con buscador en los catálogos de CNT. Al firmar, los documentos en PDF que el médico imprime hoy (historia y remisión). El motor de documentos ya existe.
 
@@ -112,7 +116,7 @@ El usuario aprobó M2-M8 tal como se recomendaron. La M6 (conservación) y la M4
 
 | Fase | Qué queda | Depende de |
 |---|---|---|
-| **0. Descubrir** | Mapa de escritura completo en `MAPEO_HIS.md` | El hospital corre los 2 scripts |
+| **0. Descubrir** | Mapa de escritura completo en `MAPEO_HIS.md` | El hospital corre los scripts (§3.1) |
 | **1. CNT → AgenIA** | El médico ve en AgenIA la historia completa del paciente. Solo lectura. **Construida, apagada (§7.1)** | Desplegar y encender. Los permisos de lectura ya están concedidos |
 | **2. Formulario** | El médico registra en AgenIA el 100 % de la plantilla y las órdenes, en modo ensayo: no vale como historia | Fase 0 |
 | **3. AgenIA → CNT en `PRUEBAS`** | Los 9 casos hechos en AgenIA dejan las mismas filas que hechos en CNT; farmacia, laboratorio y facturación los ven igual | Fases 1 y 2, permiso de escritura en `PRUEBAS` |

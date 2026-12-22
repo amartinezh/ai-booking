@@ -2,7 +2,7 @@
    ATENCIÓN MÉDICA EN AGENIA → QUÉ ESCRIBE CNT CUANDO UN MÉDICO GUARDA
    SOLO LECTURA · Base: PRUEBAS (en cualquier otra base se detiene sin leer nada)
    =============================================================================
-   Plan: docs/PLAN_ATENCION_MEDICA.md, Fase 0, script 2 de 2.
+   Plan: docs/PLAN_ATENCION_MEDICA.md, Fase 0, script 2.
 
    La foto del ANTES y el DESPUÉS de una atención real hecha en la aplicación de
    CNT. Dice qué tablas tocó, qué filas nuevas dejó y con qué sentencias. Eso es
@@ -10,7 +10,9 @@
 
    ANTES DE EMPEZAR
      · Nadie más debe usar PRUEBAS mientras dura: lo de otros se mezclaría.
-     · Paciente de PRUEBA (primer apellido con «PRUEBA»), con una cita de hoy.
+     · Paciente de PRUEBA (primer apellido con «PRUEBA»), con una cita de hoy Y CON
+       EL CARGO YA HECHO por admisión, como cualquier paciente que llega. Eso va
+       ANTES del primer F5: así la captura muestra solo lo que escribe el médico.
      · SSMS con un usuario administrador (sysadmin, o VIEW SERVER STATE).
 
    SIEMPRE SE CORRE COMPLETO, CON F5, Y SIEMPRE EN LA MISMA VENTANA:

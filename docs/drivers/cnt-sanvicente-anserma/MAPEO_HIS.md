@@ -1033,7 +1033,7 @@ Deducidos cruzando cada campo con la tabla donde guardó su valor, sin una sola 
 | 99 | Lista de RIPS (finalidad, causa externa, tipo de diagnóstico, grupo, modalidad) | `_TEXT` | 130 |
 
 - **Vacío no es fila en blanco:** un texto, memo o lista sin llenar no deja fila.
-- **CNT no marca en la base qué campo es obligatorio** (`NU_ESTMAN_COHI` nunca trae 1): si lo exige, lo hace la aplicación.
+- ⚠️ **La obligatoriedad SÍ está en la base** (corregido con el script 3): `VALCONC_HIST1` tiene una columna obligatorio (`NU_OBLI_VAHI1`), mínimo, máximo y decimales por campo y plantilla; `VALCONC_HIST2`, largo, fechas límite y valor por defecto. Falta leerlas (script 4). `NU_ESTMAN_COHI` nunca trae 1 y no sirve para esto.
 - **Uso:** la 870 (100 campos) es el 26 % de las atenciones de la semana y la 844 (175 campos) el 12 %.
 
 ### Cómo se escribe ✅
@@ -1056,8 +1056,33 @@ Deducidos cruzando cada campo con la tabla donde guardó su valor, sin una sola 
 
 Por eso no basta el `@Resultado`: todo va en una transacción con `XACT_ABORT ON`, se valida antes y se lee de vuelta.
 
+### Listas, fórmulas y dependencias (script 3, `ResultadoHI-R3.rpt`, 30 días) ✅
+
+- **Dónde están:** opciones en `VALCONC_CBO` (31.188 filas, por concepto **y plantilla**); reglas en `VALCONC_HIST1` (76.945) y `VALCONC_HIST2` (30.099). El script 3 no listó esas tres porque tenía un tope de 20.000 filas.
+- **Valores usados:** se vieron en 216 de las 225 listas (usados 3 veces o más), entre ellas las 16 de la 870 (3) y la 844 (13). No es la lista completa: falta lo que nadie eligió.
+- **Fórmulas** (`FORMCONC_HIST`, 20). En la 870: IMC = peso ÷ talla². En la 844, además: cintura ÷ cadera, y depuración de creatinina (Cockcroft-Gault) de hombres y mujeres. Las constantes 140, 72, 85 y 100 son campos de la plantilla.
+- **Dependencias** (`REDEP_CONCEPTO`, 41). En la 870: «Sí» (concepto 92) → «Cuál método» y «Otro» → «Cuál». En la 844, ninguna entre campos propios. ❓ Si CNT oculta, limpia u obliga al campo dependiente lo dice la aplicación, no la base.
+- **Columnas auxiliares:** `NU_VALOR_VLDT` va siempre con valor en `_NUME` y `_TEXT`, y `NU_RIESGO_RR` siempre en `_TEXT`; `NU_ID_AVR`, nunca. ❓ Qué valor llevan: script 4, D-7.
+
+### El cobro (926 consultas de 870 y 844, 7 días) ✅
+
+- **El cargo no lo crea el médico.** En 925 de 926 el cargo (`MOVI_CARGOS`) ya existía y lo hizo **otro usuario**: 672 hasta 4 horas antes y 253 más de 4 horas antes. Queda 1, hecho con la misma conexión del médico.
+- ⇒ AgenIA **no crea cargo ni prestación**: guarda la historia sobre la prestación (`LABORATORIO`) existente. Si el paciente no la tiene, no se escribe y se le avisa al médico que falta la admisión.
+- **Probablemente el médico sí modifica esa prestación.** `ID_CODI_TIDI_LABO`, `ID_CODI_CAEX_LABO` y `TX_CODI_RFF_LABO` (tipo de diagnóstico, causa externa, finalidad: los RIPS) reparten igual que en `HIST_TEMLABO`. Falta ver si admisión los deja vacíos (D-5) y con qué sentencia se actualizan (captura).
+- **`HIST_TEMLABO`:** una fila por consulta, con esos tres datos, el convenio, la modalidad y el grupo.
+- **Diagnósticos (`R_LABO_DIAG`):** `PR` el principal, `R1`, `R2`, `R3` los relacionados; `ID_TIPO_RLAD` = 1 y riesgo 0 siempre.
+- **257 de 926 consultas (28 %) no tienen cita enlazada al cargo**, casi todas de `S39141`. Coinciden en número con el convenio 549 (250), la modalidad de cargo 04 (247) y la tarifa 21.800 (241). ❓ Hipótesis: brigadas o jornadas extramurales; lo confirma D-6. ⇒ La pantalla «Atender» no puede partir solo de la agenda: también de los pacientes admitidos sin cita.
+- **⚠️ Para el hospital:** el cargo trae modalidad 04 en 247 consultas, pero en `HIST_TEMLABO` solo 42 dicen 04 y 836 dicen 01 (intramural). El RIPS puede salir distinto según de dónde se tome.
+
+### Órdenes: lo que CNT deja fijo en consulta externa ✅
+
+- `HIST_ORDEN.NU_TIPO_HORD`: 5 medicamentos (1.895 de 2.486), 2 laboratorio (555), 4 otros procedimientos (36). Los de medicamentos llevan «Vigente por 72 Horas» y `AE`/`AI`.
+- **`HIST_PROC`** nace con estado 1 y sin prestación ni cargo (`NU_NUME_LABO_HPRO` y `NU_NUME_MOVI_HPRO` en 0): lo pone quien lo realiza.
+- **`HIST_MEDI`**: 5.781 renglones; 506 ya dispensados (estado 2). `TX_SISPRO_HMED` va vacío, no nulo.
+- **`HIST_REMI`**: 230 remisiones en 179 consultas: una consulta puede llevar varias.
+- `HISTORIACLINICA.NU_ESTA_HICL` = 1 en 491 consultas y 492 historias con `HIST_PROC`: confirma que 1 = «tiene exámenes o procedimientos».
+
 ### Lo que falta ❓
 
-- **Opciones de las 225 listas** (tipo 9), fórmulas de los campos calculados (`FORMCONC_HIST`, 20) y campos que dependen de otros (`REDEP_CONCEPTO`, 41): `sql/ATENCION_CNT_LISTAS_Y_COBRO_SOLO_LECTURA.sql`, B-1 a B-3.
-- **Cobro:** `HISTORIACLINICA` → `LABORATORIO` → `MOVI_CARGOS` → `FACTURAS`; la cita también apunta al cargo (`CITAS_MEDICAS.NU_NUME_MOVI_CIT`). ¿El cargo lo crea la caja al llegar el paciente o el médico al guardar? B-5 y B-6 del mismo script.
-- **El orden exacto de lo que escribe CNT:** los 9 casos de la captura. En `ResultadoHI-R2_v2.rpt` solo está la foto inicial: falta hacer el caso y dar el segundo F5.
+- **Reglas y opciones completas:** `sql/ATENCION_CNT_REGLAS_CAMPOS_SOLO_LECTURA.sql` (script 4, `ESEHSVP`, «D-8 · FIN»). También D-5 a D-7.
+- **El orden exacto de lo que escribe CNT:** los 9 casos de la captura en `PRUEBAS`. En `ResultadoHI-R2_v2.rpt` solo está la foto inicial. El cargo de admisión debe estar hecho **antes** de la foto.
