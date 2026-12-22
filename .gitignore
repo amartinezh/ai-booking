@@ -53,3 +53,6 @@ deploy/secrets/
 # Copias de seguridad del servidor que trae ./respaldo.sh: datos de pacientes y
 # TODOS los secretos (.env.production con la ENCRYPTION_KEY). Nunca a git.
 /respaldos/
+
+# Capturas de atenciones de CNT: traen el contenido de historias clínicas.
+docs/drivers/**/caso-*.rpt

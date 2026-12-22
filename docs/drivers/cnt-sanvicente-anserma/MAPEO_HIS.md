@@ -1009,12 +1009,55 @@ Misma ventana que la ronda 5 (piloto 2.949 consultas; consulta externa sin urgen
   - Las 72 horas de vigencia de una fórmula posfechada, ¿cuentan desde su fecha?
   - Avisarle a TI: las trazas del SQL Profiler guardadas como tablas en `ESEHSVP` (`trace`, `_01trazarips`…) dejan sentencias con datos de pacientes a la vista de cualquiera con lectura.
 
-## §2.10 · Atención médica completa — primera corrida (2026-12-22)
+## §2.10 · Atención médica completa — cómo se guarda (2026-12-22)
 
-Para [`docs/PLAN_ATENCION_MEDICA.md`](../../PLAN_ATENCION_MEDICA.md). Script: `sql/ATENCION_CNT_ESTRUCTURA_SOLO_LECTURA.sql`, corrido en `ESEHSVP`; llegaron solo los bloques A-1 (columnas) y A-2 (llaves).
+Para [`docs/PLAN_ATENCION_MEDICA.md`](../../PLAN_ATENCION_MEDICA.md). Script `sql/ATENCION_CNT_ESTRUCTURA_SOLO_LECTURA.sql` en `ESEHSVP`: 1.ª corrida, columnas y llaves; 2.ª, completa («A-9 · FIN»). Datos limpios: [`atencion-esquema-real.tsv`](atencion-esquema-real.tsv) (807 columnas) y [`plantillas-campos-real.tsv`](plantillas-campos-real.tsv) (2.746 campos de 31 plantillas).
 
-- **Columnas:** las 807 están en [`atencion-esquema-real.tsv`](atencion-esquema-real.tsv).
-- **Valores de la plantilla:** cada tabla `DATOS_PLANTILLA_*` tiene como llave la plantilla llena y el índice del campo. Hay una quinta que no se conocía, `DATOS_PLANTILLA_GRAF` (gráficos), que el agente no lee.
-- **`R_PLAN_CONC`** guarda la posición de cada campo en la pantalla (`NU_TOP_RPC`, `NU_LEFT_RPC`, `NU_WIDTH_RPC`, `NU_HEIGHT_RPC`) y `CONCEPTO_HIST.NU_TIPO_COHI` su tipo. ❓ Qué significa cada código de tipo: bloque A-5 de la segunda corrida.
-- **Cobro:** la atención cuelga de `LABORATORIO`, y esta de `MOVI_CARGOS`. ❓ Qué llena CNT ahí al guardar: script de captura.
-- ❓ **Falta:** disparadores, código de los procedimientos `PA_Ins/Upd/Del_*`, plantillas con sus campos y listas desplegables (A-3 a A-8), y los 9 casos de captura en `PRUEBAS`.
+### Tipos de campo (`CONCEPTO_HIST.NU_TIPO_COHI`) ✅
+
+Deducidos cruzando cada campo con la tabla donde guardó su valor, sin una sola excepción:
+
+| Tipo | Qué es | Dónde se guarda | Campos |
+|---|---|---|---|
+| 0 | Número | `_NUME`; 0 puede ser «sin llenar» | 221 |
+| 1 | Texto corto (255) | `_TEXT` | 138 |
+| 2 | Fecha | `_DATE` | 81 |
+| 3 | Texto largo | `_MEMO` | 371 |
+| 4 | Opción de un grupo (Sí/No, Refiere/No refiere) | `_NUME`, **solo la fila de la elegida**; las demás no se guardan | 445 |
+| 5 | Casilla | `_NUME`, siempre: 1 marcada, **0 sin marcar** | 537 |
+| 6 | Rótulo | No se guarda | 124 |
+| 7 | Hora | `_TEXT` | 5 |
+| 8 | Gráfico | ❓ `_GRAF` | 1 |
+| 9 | Lista | `_TEXT`, el texto de la opción | 306 |
+| 98 | Dato que CNT copia solo (nombre, edad, EPS, diagnósticos) | `_TEXT` | 387 |
+| 99 | Lista de RIPS (finalidad, causa externa, tipo de diagnóstico, grupo, modalidad) | `_TEXT` | 130 |
+
+- **Vacío no es fila en blanco:** un texto, memo o lista sin llenar no deja fila.
+- **CNT no marca en la base qué campo es obligatorio** (`NU_ESTMAN_COHI` nunca trae 1): si lo exige, lo hace la aplicación.
+- **Uso:** la 870 (100 campos) es el 26 % de las atenciones de la semana y la 844 (175 campos) el 12 %.
+
+### Cómo se escribe ✅
+
+- **Ninguna de estas tablas tiene disparadores.** Lo que se mueva además lo hace la aplicación.
+- **Con procedimiento:** `HISTORIACLINICA`, `DATOS_PLANTILLA` y sus seis `_TEXT/_MEMO/_NUME/_DATE/_GRAF/_IMG`, y `R_LABO_DIAG`. **No hay `PA_Upd_` ni `PA_Del_`.**
+- **Sin procedimiento con ese nombre:** `LABORATORIO`, `MOVI_CARGOS`, `HIST_TEMLABO`, `HIST_ORDEN`, `HIST_MEDI`, `HIST_PROC`, `HIST_REMI`, `HIST_INCA`, `HIST_INDI`, `HIST_ORTIAT`. Es de suponer que la aplicación hace el `INSERT`; lo confirma la captura.
+
+🔴 **Trampas de esos procedimientos** (leídas en su código). El escritor de AgenIA debe cubrirlas:
+
+| Procedimiento | Qué pasa |
+|---|---|
+| `_TEXT`, `_MEMO`, `_NUME`, `_DATE`, `R_LABO_DIAG` | Hacen `SET @Resultado = 1` **antes** de mirar `@@ERROR`: responden 1 aunque el `INSERT` falle |
+| `_GRAF`, `_IMG` | Responden 1 también en el camino de error |
+| `_MEMO` | Un texto que **empieza** por «NULL» se guarda vacío |
+| `_NUME` | El valor −1 se guarda vacío |
+| `_TEXT` | El parámetro es de 255: lo que pase se corta sin aviso |
+| `_DATE` | Recibe texto y lo convierte según el idioma de la sesión: enviar `aaaammdd` |
+| `PA_Ins_HISTORIACLINICA` | Ignora la fecha que recibe y pone la del servidor |
+
+Por eso no basta el `@Resultado`: todo va en una transacción con `XACT_ABORT ON`, se valida antes y se lee de vuelta.
+
+### Lo que falta ❓
+
+- **Opciones de las 225 listas** (tipo 9), fórmulas de los campos calculados (`FORMCONC_HIST`, 20) y campos que dependen de otros (`REDEP_CONCEPTO`, 41): `sql/ATENCION_CNT_LISTAS_Y_COBRO_SOLO_LECTURA.sql`, B-1 a B-3.
+- **Cobro:** `HISTORIACLINICA` → `LABORATORIO` → `MOVI_CARGOS` → `FACTURAS`; la cita también apunta al cargo (`CITAS_MEDICAS.NU_NUME_MOVI_CIT`). ¿El cargo lo crea la caja al llegar el paciente o el médico al guardar? B-5 y B-6 del mismo script.
+- **El orden exacto de lo que escribe CNT:** los 9 casos de la captura. En `ResultadoHI-R2_v2.rpt` solo está la foto inicial: falta hacer el caso y dar el segundo F5.

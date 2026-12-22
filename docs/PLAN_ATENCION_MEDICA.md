@@ -1,6 +1,6 @@
 # Atención médica completa en AgenIA, en espejo con CNT
 
-> **Estado (2026-12-22):** aprobado para empezar («inicia con el plan»). **Fase 1 construida y apagada**, sin commit ni despliegue (§7.1). La Fase 0 sigue abierta: hay que volver a correr los dos scripts en el hospital (§3.1). Las Fases 2 en adelante dependen de ellos. M1 está resuelta; M2-M8 (§6), por aprobar.
+> **Estado (2026-12-22):** aprobado para empezar («inicia con el plan»). **Fase 1 construida y apagada**, en commit y sin desplegar (§7.1). Fase 0: el script de estructura llegó completo; faltan la captura y el script 3 (§3.1). Las decisiones M1-M8 están aprobadas (§6).
 
 ## 1. Qué se pide
 
@@ -39,17 +39,15 @@ Escribir adivinando pondría en una historia clínica real datos incompletos que
 
 Lo que los scripts no ven y hay que preguntar o fotografiar: cálculos y validaciones que hace la aplicación y no la base, alertas (alergias, interacciones), y quién mira cada cosa después (farmacia, laboratorio, facturación).
 
-### 3.1 Primera corrida (2026-12-22) y cómo repetirla
+### 3.1 Resultados (2026-12-22)
 
-| Script | Qué llegó | Por qué quedó incompleto |
+| Script | Estado | Qué dio |
 |---|---|---|
-| Estructura (`ResultadoHI-R1.rpt`) | Las 807 columnas de las tablas de la atención (`atencion-esquema-real.tsv`) y las llaves | Se cortó antes de los disparadores, los procedimientos, las plantillas y las listas: una consulta era muy lenta y SSMS recorta los textos en 256 caracteres. Falla del script |
-| Captura (`ResultadoHI-R2.rpt`) | Nada | Con F5 completo, la comparación corría 6 segundos después de la foto, sin dar tiempo de hacer el caso. Falla del script |
+| 1. Estructura | ✅ Completo (2.ª corrida) | Los 2.746 campos de las 31 plantillas en uso, con tipo y posición; el código de los procedimientos; no hay disparadores. Detalle: `MAPEO_HIS.md` §2.10 |
+| 2. Captura, 9 casos | ❌ Solo la foto inicial | Falta hacer un caso en CNT y dar el segundo F5 en la misma ventana |
+| 3. Listas y cobro · `sql/ATENCION_CNT_LISTAS_Y_COBRO_SOLO_LECTURA.sql` | ⏳ Por correr en `ESEHSVP` | Opciones de las listas, fórmulas, campos dependientes, y qué llena CNT en la prestación y el cargo. Termina en «B-7 · FIN» |
 
-Los dos se reescribieron y se probaron en un SQL Server desechable:
-
-1. **Estructura:** en `ESEHSVP`, abrir el archivo, F5 y esperar hasta que diga **«A-9 · FIN»**. Guardar el resultado.
-2. **Captura:** en `PRUEBAS`, siempre F5 completo y en la misma ventana. Primer F5: «FOTO TOMADA». Hacer **un** caso en CNT y guardarlo. Segundo F5: sale lo que CNT escribió y termina en **«C-5 · FIN»**. Repetir para cada uno de los 9 casos y guardar un archivo por caso.
+Con lo recibido ya se puede construir el formulario (Fase 2) salvo el contenido de las listas. Para escribir en CNT (Fase 3) sigue faltando la captura.
 
 ## 4. El diseño
 
@@ -70,7 +68,7 @@ CNT no tiene un formulario fijo: cada plantilla (870 consulta externa, 844 crón
 
 1. El médico escribe un borrador; se guarda solo en AgenIA. A CNT no va nada a medias: CNT guarda la historia una sola vez, al terminar.
 2. Al firmar, AgenIA valida lo mismo que CNT y encola la atención completa, con una huella.
-3. El agente la escribe en CNT en **una sola transacción**: entra todo o no entra nada. Usa los procedimientos de CNT donde existan.
+3. El agente la escribe en CNT en **una sola transacción**: entra todo o no entra nada. Usa los procedimientos de CNT donde existan, pero sin confiar en su respuesta: varios dicen «bien» aunque fallen (`MAPEO_HIS.md` §2.10).
 4. **Nunca dos veces.** El agente anota la llave de AgenIA en la base `AGENIA_SYNC` dentro de la misma transacción; un reintento encuentra la anotación y no repite.
 5. **Lee de vuelta** lo que escribió y lo compara campo por campo con la huella. Solo entonces la pantalla dice «Guardada en CNT n.º …».
 6. Si falla, el médico lo ve de inmediato y el caso va a la Bandeja con alerta. La pantalla nunca dice que quedó si no quedó.
@@ -95,9 +93,11 @@ El agente ha estado sin latido hasta 4 horas. El médico puede seguir escribiend
 - **Firma del médico:** cada médico entra con su propio usuario. CNT registra quién escribió por su sesión (`CONEXIONES`); hay que acordar cómo queda lo escrito desde AgenIA (M4).
 - **Contrato de datos** entre AgenIA y el hospital: hoy cubre citas. Una historia clínica es dato sensible.
 
-## 6. Decisiones por aprobar
+## 6. Decisiones aprobadas (2026-12-22)
 
-| # | Decisión | Recomendación |
+El usuario aprobó M2-M8 tal como se recomendaron. La M6 (conservación) y la M4 (con qué identidad queda) deben ir también en la autorización escrita del hospital (§5).
+
+| # | Decisión | Lo aprobado |
 |---|---|---|
 | M1 | El formulario actual, que no llega a CNT | ✅ Resuelta (2026-12-22): se queda como está. Nadie usa AgenIA para atender |
 | M2 | ¿Quién manda si los dos cambian lo mismo? | Una historia firmada no se cambia en ninguno: se agrega una nota |
@@ -134,7 +134,7 @@ El agente ha estado sin latido hasta 4 horas. El médico puede seguir escribiend
 
 - Los gráficos de la plantilla (`DATOS_PLANTILLA_GRAF`) y las columnas auxiliares de los campos (`NU_ID_AVR`, `NU_VALOR_VLDT`, `NU_RIESGO_RR`). Faltan permiso y saber qué significan.
 - Los medicamentos anulados y los resultados de laboratorio.
-- La diferencia entre «no» y «sin llenar»: CNT guarda 0 en los dos casos. La pantalla los muestra aparte, sin interpretarlos, hasta que el script de estructura diga el tipo de cada campo.
+- Las casillas como casillas. Ya se sabe que en una casilla 0 es «sin marcar» y que en un número puede ser «sin llenar», pero la pantalla todavía los muestra juntos y aparte: el agente no lee el tipo del campo (`CONCEPTO_HIST.NU_TIPO_COHI`, sin permiso).
 
 **Orden de despliegue:** migración `20261222120000_historia_clinica_hospital` → API → agente → web. Después se enciende.
 

@@ -1,0 +1,1047 @@
+﻿bloque tabla                                                                                                                            filas                columnas
+------ -------------------------------------------------------------------------------------------------------------------------------- -------------------- ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+B-1    CONCEPTO_HIST                                                                                                                    3893                 CD_CODI_COHI, NU_NUME_COHI, NU_TIPO_COHI, NU_ACTIVIDAD_AR_COHI, NU_CODIGO_2175_COHI, NU_ESTMAN_COHI
+B-1    FORMCONC_HIST                                                                                                                    20                   NU_NUME_COHI_FOHI, TX_DESCOD_FOHI, TX_DESDES_FOHI
+B-1    R_INDDATO_CONCEPTOHIST                                                                                                           0                    NU_NUME_COHI_RDC, NU_NUME_RDC, NU_AUTO_IDAT_RDC
+B-1    R_PLAN_CONC                                                                                                                      50552                NU_NUME_PLHI_RPC, NU_NUME_COHI_RPC, NU_NUME_GRHI_RPC, NU_INGR_RPC, NU_INDI_RPC, NU_TOP_RPC, NU_LEFT_RPC, NU_HEIGHT_RPC, NU_WIDTH_RPC
+B-1    REDEP_CONCEPTO                                                                                                                   41                   NU_NUME_COHI_RDCO, NU_NUME_COHI_DEPE_RDCO
+B-1    VALCONC_CBO                                                                                                                      31188                NU_NUME_COHI_VACB, NU_NUME_PLHI_VACB, TX_DESC_VACB, NU_AUTO_VACB
+B-1    VALCONC_GRAF                                                                                                                     14                   NU_NUME_COHI_VAGR, NU_NUME_RPET_VAGR, NU_NUME_VAGR, NU_TIED_VAGR, TX_EJE_VAGR, TX_TITULO_VAGR, NU_TOPES_VAGR, TX_UNDIST_VAGR, NU_TFIN_VARG, TX_SEXO_VARG, TX_COLOR_VARG, NU_TIPO_VARG, NU_NUME_VGCV_VAGR
+B-1    VALCONC_HIST1                                                                                                                    76945                NU_NUME_COHI_VAHI1, NU_NUME_PLHI_VAHI1, NU_APLI_VAHI1, NU_OBLI_VAHI1, NU_EPIC_VAHI1, NU_ANTE_VAHI1, NU_DECI_VAHI1, DE_TEMIN_VAHI1, DE_TEMAX_VAHI1, NU_FORM_VAHI1, NU_ANTOBS_VAHI1, NU_TIED_VAHI1, NU_TALLAQ_VAHI1, NU_PESOQ_VAHI1, NU_CSQ_VAHI1,
+B-1    VALCONC_HIST2                                                                                                                    30099                NU_NUME_COHI_VAHI2, NU_NUME_PLHI_VAHI2, NU_LONG_VAHI2, NU_VALI_VAHI2, DE_TMAX_VAHI2, DE_TMIN_VAHI2, DE_VDEF_VAHI2
+B-1    VALCONC_IMG                                                                                                                      7                    NU_NUME_COHI_VAIM, IM_FOTO_VAIM, NU_AUTO_VAIM
+B-1    VALCONC_OPT                                                                                                                      0                    NU_NUME_COHI_VAOP, NU_NUME_PLHI_VAOP, NU_AUTO_VAOP, TX_CAMP_VAOP
+
+bloque nombre                                   parte       texto
+------ ---------------------------------------- ----------- ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+B-2    FORMCONC_HIST                            1           |[{"NU_NUME_COHI_FOHI":1765,"TX_DESCOD_FOHI":"(  (  804 -  183 )  *  (  68 *  810 )  )  \/  (  802 *  807 *  809 )","TX_DESDES_FOHI":"(  (  Constante 140 -  Edad: )  *  (  Peso(Klg) *  Constante 85 )  )  \/  (  Creatinina *  Consta|
+B-2    FORMCONC_HIST                            2           |nte 72 *  Constante 100 )"},{"NU_NUME_COHI_FOHI":136,"TX_DESCOD_FOHI":"496 \/  497","TX_DESDES_FOHI":"Cintura \/  Cadera"},{"NU_NUME_COHI_FOHI":1764,"TX_DESCOD_FOHI":"(  (  804 -  183 )  *  68 )  \/  (  807 *  802 )","TX_DESDES_FO|
+B-2    FORMCONC_HIST                            3           |HI":"(  (  Constante 140 -  Edad: )  *  Peso(Klg) )  \/  (  Constante 72 *  Creatinina )"},{"NU_NUME_COHI_FOHI":544,"TX_DESCOD_FOHI":"542 +  (  541 -  542 )  \/  543","TX_DESDES_FOHI":"Presión arterial diastólica +  (  Presión art|
+B-2    FORMCONC_HIST                            4           |erial sistólica -  Presión arterial diastólica )  \/  Constante"},{"NU_NUME_COHI_FOHI":597,"TX_DESCOD_FOHI":"(  589 +  592 +  590 +  588 +  591 +  593 +  594 )  \/  595","TX_DESDES_FOHI":"(  Textura de la piel +  Plieques plantare|
+B-2    FORMCONC_HIST                            5           |s +  Forma de la oreja +  Forma de pezón +  Tamaño del tejido mamario +  Signo de la bufanda +  Signo \"cabeza en gota\" )  \/  constante 204"},{"NU_NUME_COHI_FOHI":805,"TX_DESCOD_FOHI":"(  2330 +  2327 +  2328 +  2331 +  2329 )  |
+B-2    FORMCONC_HIST                            6           |\/  2335","TX_DESDES_FOHI":"(  11V +  16V +  26L +  31L +  36L )  \/  constanteIPB"},{"NU_NUME_COHI_FOHI":2332,"TX_DESCOD_FOHI":"2330 +  2327 +  2328 +  2331 +  2329","TX_DESDES_FOHI":"11V +  16V +  26L +  31L +  36L"},{"NU_NUME_C|
+B-2    FORMCONC_HIST                            7           |OHI_FOHI":2555,"TX_DESCOD_FOHI":"(  68 \/  1991 )  \/  1991","TX_DESDES_FOHI":"(  Peso(Klg) \/  Talla en cms: )  \/  Talla en cms:"},{"NU_NUME_COHI_FOHI":2954,"TX_DESCOD_FOHI":"2327 +  2939 +  2329 +  2330 +  2331","TX_DESDES_FOHI|
+B-2    FORMCONC_HIST                            8           |":"16V +  26P +  36L +  11V +  31L"},{"NU_NUME_COHI_FOHI":2929,"TX_DESCOD_FOHI":"2923 +  2924 +  2925 +  2926","TX_DESDES_FOHI":"Sanos +  Caries no Cavitacional +  Caries Cavitacional +  Obturados"},{"NU_NUME_COHI_FOHI":2930,"TX_D|
+B-2    FORMCONC_HIST                            9           |ESCOD_FOHI":"2925 +  2926 +  2927","TX_DESDES_FOHI":"Caries Cavitacional +  Obturados +  Perdidos por Caries"},{"NU_NUME_COHI_FOHI":2931,"TX_DESCOD_FOHI":"2924 +  2925 +  2926 +  2927","TX_DESDES_FOHI":"Caries no Cavitacional +  C|
+B-2    FORMCONC_HIST                            10          |aries Cavitacional +  Obturados +  Perdidos por Caries"},{"NU_NUME_COHI_FOHI":3310,"TX_DESCOD_FOHI":"3307 +  3309 +  3306 +  3308 +  3305","TX_DESDES_FOHI":"Me gusta como mi familia me hacer cosas nuevas +  Me gusta como mi flia y|
+B-2    FORMCONC_HIST                            11          | yo compartimos tiempo junt +  Me gusta la manera como mi familia habla conmigo +  Me gusta loq mi flia hace cuand triste enojado +  Cuando algo me preocupa puedo pedir ayuda a mi fam"},{"NU_NUME_COHI_FOHI":3509,"TX_DESCOD_FOHI":"|
+B-2    FORMCONC_HIST                            12          |3506 +  3507 +  3505 +  3504 +  3508","TX_DESDES_FOHI":"Me satisface como mi Flia acepta mis deseos +  Me satisface como mi Flia me expresa afecto +  Me satisface como tomamos las decisions en mi flia +  Me satisface la ayuda que |
+B-2    FORMCONC_HIST                            13          |recibo de mi familia +  Me gusta como compartimos en mi Flia dinero-tiempo"},{"NU_NUME_COHI_FOHI":5023,"TX_DESCOD_FOHI":"5022 \/  1766","TX_DESDES_FOHI":"Contorno Cintura \/  Talla. (m)"},{"NU_NUME_COHI_FOHI":609,"TX_DESCOD_FOHI":|
+B-2    FORMCONC_HIST                            14          |"590 +  588 +  592 +  594 +  593 +  591 +  589 +  610","TX_DESDES_FOHI":"Forma de la oreja +  Forma de pezón +  Plieques plantares +  Signo \"cabeza en gota\" +  Signo de la bufanda +  Tamaño del tejido mamario +  Textura de la pi|
+B-2    FORMCONC_HIST                            15          |el +  Constante 200"},{"NU_NUME_COHI_FOHI":614,"TX_DESCOD_FOHI":"589 +  591 +  592 +  +  590 +  595","TX_DESDES_FOHI":"Textura de la piel +  Tamaño del tejido mamario +  Plieques plantares +  +  Forma de la oreja +  constante 204"|
+B-2    FORMCONC_HIST                            16          |},{"NU_NUME_COHI_FOHI":492,"TX_DESCOD_FOHI":"(  665 -  663 )  *  495","TX_DESDES_FOHI":"(  AU -  No encajado )  *  A155"},{"NU_NUME_COHI_FOHI":667,"TX_DESCOD_FOHI":"(  665 -  664 )  *  666","TX_DESDES_FOHI":"(  AU -  Encajado. )  |
+B-2    FORMCONC_HIST                            17          |*  A155."},{"NU_NUME_COHI_FOHI":71,"TX_DESCOD_FOHI":"(  68 \/  1766 )  \/  1766","TX_DESDES_FOHI":"(  Peso(Klg) \/  Talla. (m) )  \/  Talla. (m)"}]|
+B-2    REDEP_CONCEPTO                           1           |[{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":521},{"NU_NUME_COHI_RDCO":536,"NU_NUME_COHI_DEPE_RDCO":537},{"NU_NUME_COHI_RDCO":161,"NU_NUME_COHI_DEPE_RDCO":539},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":630},{"NU_NUME_C|
+B-2    REDEP_CONCEPTO                           2           |OHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":408},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":410},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":126},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":706},{"NU_NUME_COHI_RDCO":92,"|
+B-2    REDEP_CONCEPTO                           3           |NU_NUME_COHI_DEPE_RDCO":399},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":535},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":407},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":400},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_D|
+B-2    REDEP_CONCEPTO                           4           |EPE_RDCO":409},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":401},{"NU_NUME_COHI_RDCO":617,"NU_NUME_COHI_DEPE_RDCO":335},{"NU_NUME_COHI_RDCO":624,"NU_NUME_COHI_DEPE_RDCO":198},{"NU_NUME_COHI_RDCO":139,"NU_NUME_COHI_DEPE_RDCO":1|
+B-2    REDEP_CONCEPTO                           5           |41},{"NU_NUME_COHI_RDCO":648,"NU_NUME_COHI_DEPE_RDCO":474},{"NU_NUME_COHI_RDCO":652,"NU_NUME_COHI_DEPE_RDCO":659},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":47},{"NU_NUME_COHI_RDCO":475,"NU_NUME_COHI_DEPE_RDCO":671},{"NU_NUM|
+B-2    REDEP_CONCEPTO                           6           |E_COHI_RDCO":271,"NU_NUME_COHI_DEPE_RDCO":335},{"NU_NUME_COHI_RDCO":674,"NU_NUME_COHI_DEPE_RDCO":335},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":534},{"NU_NUME_COHI_RDCO":92,"NU_NUME_COHI_DEPE_RDCO":615},{"NU_NUME_COHI_RDCO"|
+B-2    REDEP_CONCEPTO                           7           |:92,"NU_NUME_COHI_DEPE_RDCO":514},{"NU_NUME_COHI_RDCO":1870,"NU_NUME_COHI_DEPE_RDCO":1131},{"NU_NUME_COHI_RDCO":1870,"NU_NUME_COHI_DEPE_RDCO":1126},{"NU_NUME_COHI_RDCO":2536,"NU_NUME_COHI_DEPE_RDCO":2537},{"NU_NUME_COHI_RDCO":2391|
+B-2    REDEP_CONCEPTO                           8           |,"NU_NUME_COHI_DEPE_RDCO":2388},{"NU_NUME_COHI_RDCO":3150,"NU_NUME_COHI_DEPE_RDCO":2971},{"NU_NUME_COHI_RDCO":5052,"NU_NUME_COHI_DEPE_RDCO":5053},{"NU_NUME_COHI_RDCO":5054,"NU_NUME_COHI_DEPE_RDCO":5055},{"NU_NUME_COHI_RDCO":5056,"|
+B-2    REDEP_CONCEPTO                           9           |NU_NUME_COHI_DEPE_RDCO":5057},{"NU_NUME_COHI_RDCO":5059,"NU_NUME_COHI_DEPE_RDCO":5060},{"NU_NUME_COHI_RDCO":753,"NU_NUME_COHI_DEPE_RDCO":5063},{"NU_NUME_COHI_RDCO":5064,"NU_NUME_COHI_DEPE_RDCO":5065},{"NU_NUME_COHI_RDCO":2386,"NU_|
+B-2    REDEP_CONCEPTO                           10          |NUME_COHI_DEPE_RDCO":2389},{"NU_NUME_COHI_RDCO":2386,"NU_NUME_COHI_DEPE_RDCO":2390},{"NU_NUME_COHI_RDCO":2386,"NU_NUME_COHI_DEPE_RDCO":2387},{"NU_NUME_COHI_RDCO":2400,"NU_NUME_COHI_DEPE_RDCO":2399}]|
+B-2    VALCONC_GRAF                             1           |[{"NU_NUME_COHI_VAGR":10,"NU_NUME_RPET_VAGR":137,"NU_NUME_VAGR":2,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"X","TX_TITULO_VAGR":"Relación Peso Edad","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR":"3","NU_TFIN_VARG":120,"TX_SEXO_VARG":"3","TX_COLOR_VARG|
+B-2    VALCONC_GRAF                             2           |":"255"},{"NU_NUME_COHI_VAGR":10,"NU_NUME_RPET_VAGR":137,"NU_NUME_VAGR":3,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"X","TX_TITULO_VAGR":"Relación Talla Edad","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR":"3","NU_TFIN_VARG":120,"TX_SEXO_VARG":"3","TX_C|
+B-2    VALCONC_GRAF                             3           |OLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":68,"NU_NUME_RPET_VAGR":7,"NU_NUME_VAGR":1,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"Y","TX_TITULO_VAGR":"Peso Vs semanas de gestación","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR":"1","NU_TFIN_VARG":110,"TX_SEXO|
+B-2    VALCONC_GRAF                             4           |_VARG":"3","TX_COLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":68,"NU_NUME_RPET_VAGR":104,"NU_NUME_VAGR":1,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"Y","TX_TITULO_VAGR":"CURVA DE PESO Y TALLA NIÑO","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR":"20","NU_TFIN_V|
+B-2    VALCONC_GRAF                             5           |ARG":50,"TX_SEXO_VARG":"3","TX_COLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":68,"NU_NUME_RPET_VAGR":137,"NU_NUME_VAGR":1,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"Y","TX_TITULO_VAGR":"Relación Peso Talla","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR":"2","N|
+B-2    VALCONC_GRAF                             6           |U_TFIN_VARG":50,"TX_SEXO_VARG":"3","TX_COLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":68,"NU_NUME_RPET_VAGR":137,"NU_NUME_VAGR":2,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"Y","TX_TITULO_VAGR":"Relación Peso Edad","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR"|
+B-2    VALCONC_GRAF                             7           |:"3","NU_TFIN_VARG":50,"TX_SEXO_VARG":"3","TX_COLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":68,"NU_NUME_RPET_VAGR":141,"NU_NUME_VAGR":1,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"Y","TX_TITULO_VAGR":"Incremento de peso materno","NU_TOPES_VAGR":0,"|
+B-2    VALCONC_GRAF                             8           |TX_UNDIST_VAGR":"2","NU_TFIN_VARG":20,"TX_SEXO_VARG":"3","TX_COLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":183,"NU_NUME_RPET_VAGR":104,"NU_NUME_VAGR":1,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"X","TX_TITULO_VAGR":"CURVA DE PESO Y TALLA NIÑO","NU|
+B-2    VALCONC_GRAF                             9           |_TOPES_VAGR":0,"TX_UNDIST_VAGR":"20","NU_TFIN_VARG":10,"TX_SEXO_VARG":"3","TX_COLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":502,"NU_NUME_RPET_VAGR":7,"NU_NUME_VAGR":1,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"X","TX_TITULO_VAGR":"Peso Vs semanas |
+B-2    VALCONC_GRAF                             10          |de gestación","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR":"1","NU_TFIN_VARG":42,"TX_SEXO_VARG":"3","TX_COLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":597,"NU_NUME_RPET_VAGR":141,"NU_NUME_VAGR":1,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"X","TX_TITULO_VAGR"|
+B-2    VALCONC_GRAF                             11          |:"Incremento de peso materno","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR":"2","NU_TFIN_VARG":42,"TX_SEXO_VARG":"3","TX_COLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":597,"NU_NUME_RPET_VAGR":141,"NU_NUME_VAGR":2,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"X",|
+B-2    VALCONC_GRAF                             12          |"TX_TITULO_VAGR":"Aumento de altura uterina","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR":"2","NU_TFIN_VARG":42,"TX_SEXO_VARG":"3","TX_COLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":665,"NU_NUME_RPET_VAGR":141,"NU_NUME_VAGR":2,"NU_TIED_VAGR":0,"TX|
+B-2    VALCONC_GRAF                             13          |_EJE_VAGR":"Y","TX_TITULO_VAGR":"Aumento de altura uterina","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR":"2","NU_TFIN_VARG":35,"TX_SEXO_VARG":"3","TX_COLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":1766,"NU_NUME_RPET_VAGR":137,"NU_NUME_VAGR":1,"NU_|
+B-2    VALCONC_GRAF                             14          |TIED_VAGR":0,"TX_EJE_VAGR":"X","TX_TITULO_VAGR":"Relación Peso Talla","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR":"2","NU_TFIN_VARG":3,"TX_SEXO_VARG":"3","TX_COLOR_VARG":"255"},{"NU_NUME_COHI_VAGR":1766,"NU_NUME_RPET_VAGR":137,"NU_NUME_VAG|
+B-2    VALCONC_GRAF                             15          |R":3,"NU_TIED_VAGR":0,"TX_EJE_VAGR":"Y","TX_TITULO_VAGR":"Relación Talla Edad","NU_TOPES_VAGR":0,"TX_UNDIST_VAGR":"3","NU_TFIN_VARG":3,"TX_SEXO_VARG":"3","TX_COLOR_VARG":"255"}]|
+B-2    VALCONC_IMG                              1           |[{"NU_NUME_COHI_VAIM":582,"NU_AUTO_VAIM":1},{"NU_NUME_COHI_VAIM":583,"NU_AUTO_VAIM":2},{"NU_NUME_COHI_VAIM":586,"NU_AUTO_VAIM":3},{"NU_NUME_COHI_VAIM":587,"NU_AUTO_VAIM":4},{"NU_NUME_COHI_VAIM":1497,"NU_AUTO_VAIM":5},{"NU_NUME_COH|
+B-2    VALCONC_IMG                              2           |I_VAIM":1769,"NU_AUTO_VAIM":7},{"NU_NUME_COHI_VAIM":2261,"NU_AUTO_VAIM":9}]|
+
+bloque concepto    tipo veces       valor
+------ ----------- ---- ----------- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+B-3    5           99   6626        ENFERMEDAD GENERAL
+B-3    5           99   295         PROMOCION Y MANTENIMIENTO DE LA SALUD - INTERVENCIONES INDIVIDUALES
+B-3    5           99   270         ATENCION DE POBLACION MATERNO PERINATAL
+B-3    5           99   109         ACCIDENTE DE TRANSITO DE ORIGEN COMUN
+B-3    5           99   58          OTRO TIPO DE ACCIDENTE
+B-3    5           99   53          ACCIDENTE EN EL HOGAR
+B-3    5           99   25          ENFERMEDAD LABORAL
+B-3    5           99   24          INTERVENCION COLECTIVA
+B-3    5           99   18          ACCIDENTE DE TRABAJO
+B-3    5           99   11          LESION POR AGRESION
+B-3    5           99   5           SOSPECHA DE VIOLENCIA FISICA
+B-3    5           99   3           OTRA
+B-3    6           99   4393        TRATAMIENTO
+B-3    6           99   1979        OTRA
+B-3    6           99   1509        DIAGNOSTICO
+B-3    6           99   577         VALORACION INTEGRAL PARA LA PROMOCION Y MANTENIMIENTO
+B-3    6           99   169         ATENCION PARA EL CUIDADO PRENATAL
+B-3    6           99   117         PLANIFICACION FAMILIAR Y ANTICONCEPCION
+B-3    6           99   72          DETECCION TEMPRANA DE ENFERMEDAD GENERAL
+B-3    6           99   32          PROTECCION ESPECIFICA
+B-3    6           99   16          ATENCION BASICA DE ORIENTACION FAMILIAR
+B-3    6           99   11          ATENCION PARA EL SEGUIMIENTO DEL RECIEN NACIDO
+B-3    6           99   10          ATENCION DEL PARTO Y PUERPERIO
+B-3    6           99   9           DETECCION TEMPRANA DE ENFERMEDAD LABORAL
+B-3    6           99   9           ATENCION PARA EL CUIDADO PRECONCEPCIONAL
+B-3    6           99   7           INTERRUPCION VOLUNTARIA DEL EMBARAZO
+B-3    6           99   6           EMBARAZO
+B-3    6           99   5           REHABILITACION
+B-3    6           99   3           C Y D
+B-3    6           99   3           ATENCION AL  JOVEN
+B-3    7           99   2647        IMPRESION DIAGNOSTICA
+B-3    7           99   2526        CONFIRMADO REPETIDO
+B-3    7           99   1496        CONFIRMADO NUEVO
+B-3    117         99   831         Observaciones
+B-3    117         99   152         Domicilio
+B-3    117         99   31          Internación
+B-3    117         99   27          Otro
+B-3    117         99   24          Remisión
+B-3    142         9    363         O
+B-3    142         9    138         A
+B-3    142         9    12          B
+B-3    142         9    5           AB
+B-3    142         9    4           NO
+B-3    642         9    29          O
+B-3    642         9    8           A
+B-3    643         9    518         POSITIVO
+B-3    643         9    43          NEGATIVO
+B-3    656         9    10          BCG
+B-3    706         9    82          POMEROY
+B-3    706         9    73          OTRO
+B-3    706         9    66          INYECCION MENSUAL
+B-3    706         9    56          ACOS
+B-3    706         9    11          INYECCION TRIMESTRAL
+B-3    706         9    9           DIU
+B-3    706         9    6           CONDON
+B-3    706         9    5           VASECTOMIA
+B-3    796         9    398         II CUADRANTE
+B-3    796         9    300         I CUADRANTE
+B-3    796         9    33          III CUADRANTE
+B-3    796         9    14          IV CUADRANTE
+B-3    1422        9    5           SI
+B-3    1422        9    4           NO
+B-3    1423        9    10          NO
+B-3    1424        9    10          NO
+B-3    1425        9    10          NO
+B-3    1426        9    11          NO
+B-3    1428        9    17          NO
+B-3    1428        9    4           NS/NR
+B-3    1451        9    59          IRREGULARES
+B-3    1451        9    43          REGULARES
+B-3    1461        9    10          NO
+B-3    1461        9    4           SI
+B-3    1462        9    14          NEGATIVO
+B-3    1463        9    10          NO
+B-3    1463        9    4           SI
+B-3    1465        9    12          NO
+B-3    1466        9    10          SI
+B-3    1466        9    4           NO
+B-3    1476        9    11          NO
+B-3    1477        9    9           NO
+B-3    1478        9    19          NO
+B-3    1479        9    19          NO
+B-3    1480        9    11          NO
+B-3    1484        9    4           BUENA
+B-3    1489        9    184         NINGUNO
+B-3    1489        9    14          ESTABLE
+B-3    1489        9    3           NO ESTABLE
+B-3    1490        9    182         NINGUNO
+B-3    1490        9    19          ESTABLE
+B-3    1490        9    4           NO ESTABLE
+B-3    1502        9    7           NO
+B-3    1502        9    4           SI
+B-3    1503        9    8           SECUNDARIA
+B-3    1506        9    9           NO
+B-3    1508        9    7           NO
+B-3    1508        9    4           SI
+B-3    1509        9    11          NO
+B-3    1522        9    197         EN LA CASA
+B-3    1522        9    14          NO
+B-3    1523        9    145         EN LA CASA
+B-3    1523        9    64          NO
+B-3    1523        9    3           EN EL PUEBLO
+B-3    1524        9    209         NO
+B-3    1524        9    3           EN LA CASA
+B-3    1525        9    207         NO
+B-3    1525        9    5           EN LA CASA
+B-3    1526        9    111         EN LA CASA
+B-3    1526        9    101         NO
+B-3    1527        9    10          NO
+B-3    1528        9    10          NO
+B-3    1577        9    75          SI
+B-3    1577        9    13          NO
+B-3    1578        9    49          SI
+B-3    1578        9    39          NO
+B-3    1579        9    85          NO
+B-3    1579        9    3           SI
+B-3    1580        9    72          NO
+B-3    1580        9    16          SI
+B-3    1582        9    82          NO
+B-3    1582        9    6           SI
+B-3    1583        9    85          NO
+B-3    1583        9    3           SI
+B-3    1584        9    85          NO
+B-3    1584        9    3           SI
+B-3    1585        9    61          NO
+B-3    1585        9    27          SI
+B-3    1586        9    87          NO
+B-3    1587        9    77          NO
+B-3    1587        9    11          SI
+B-3    1588        9    79          NO
+B-3    1588        9    9           SI
+B-3    1589        9    58          SI
+B-3    1589        9    32          NO
+B-3    1590        9    87          NO
+B-3    1591        9    86          NO
+B-3    1595        9    5           NO
+B-3    1596        9    4           SI
+B-3    1615        9    5           SI
+B-3    1615        9    3           N/C
+B-3    1615        9    3           NO
+B-3    1616        9    8           NO
+B-3    1616        9    4           N/C
+B-3    1617        9    10          NO
+B-3    1618        9    4           NO
+B-3    1619        9    10          NO
+B-3    1620        9    6           HETERO
+B-3    1620        9    4           NO
+B-3    1621        9    5           N/C
+B-3    1621        9    5           PAREJA UNICA
+B-3    1623        9    10          NO
+B-3    1624        9    4           NUNCA
+B-3    1624        9    4           SIEMPRE
+B-3    1624        9    3           N/C
+B-3    1625        9    4           N/C
+B-3    1625        9    4           NUNCA
+B-3    1626        9    11          NO
+B-3    1638        9    648         ALTO
+B-3    1638        9    209         MODERADO
+B-3    1638        9    136         MUY ALTO
+B-3    1638        9    116         BAJO
+B-3    1739        9    35          SI
+B-3    1739        9    4           NO
+B-3    1796        9    915         III
+B-3    1796        9    130         II
+B-3    1796        9    19          I
+B-3    1799        9    23          SI
+B-3    1799        9    6           NO
+B-3    1800        9    11          SECUNDARIA
+B-3    1800        9    8           PRIMARIA
+B-3    1800        9    5           UNIVERS.
+B-3    1800        9    5           NINGUNO
+B-3    1820        9    118         SI
+B-3    1820        9    5           NO
+B-3    1833        9    87          NO USABA
+B-3    1833        9    5           HORMONAL
+B-3    1834        9    59          SI
+B-3    1834        9    35          NO
+B-3    1858        9    1098        CONSERVADA
+B-3    1858        9    6           DISMINUIDA
+B-3    1859        9    1099        CONSERVADA
+B-3    1859        9    5           DISMINUIDA
+B-3    1860        9    1095        SIN ALTERACIONES
+B-3    1860        9    8           ALTERADA
+B-3    1900        9    2396        NO
+B-3    1900        9    33          SI
+B-3    1901        9    1957        NO
+B-3    1901        9    27          SI
+B-3    1921        9    30          ACEPTABLE
+B-3    1921        9    28          BUENO
+B-3    1921        9    26          SOBREPESO
+B-3    1921        9    10          OBESIDAD
+B-3    1923        9    716         REGULAR
+B-3    1923        9    23          IRREGULAR
+B-3    1924        9    1084        SI
+B-3    1924        9    25          NO
+B-3    1925        9    912         BUENA
+B-3    1925        9    149         REGULAR
+B-3    1925        9    38          MALA
+B-3    1925        9    10          NULA
+B-3    1926        9    1000        SI
+B-3    1926        9    109         NO
+B-3    1927        9    1036        SIEMPRE
+B-3    1927        9    62          A VECES
+B-3    1927        9    11          NUNCA
+B-3    2094        9    967         SI
+B-3    2094        9    142         NO
+B-3    2095        9    982         3 MESES
+B-3    2095        9    55          2 MESES
+B-3    2095        9    54          6 MESES
+B-3    2095        9    18          1 MES
+B-3    2096        9    851         NO
+B-3    2096        9    258         SI
+B-3    2160        9    10          NO
+B-3    2160        9    3           SI
+B-3    2213        9    108         NO
+B-3    2213        9    12          RIESGO NO EVALUADO
+B-3    2213        9    3           SI ES MUJER CON SG
+B-3    2214        9    123         NO
+B-3    2215        9    225         NO
+B-3    2216        9    236         NO
+B-3    2217        9    412         NO
+B-3    2217        9    27          OBESIDAD
+B-3    2218        9    389         NO
+B-3    2219        9    225         NO
+B-3    2220        9    225         NO
+B-3    2221        9    424         NO
+B-3    2222        9    70          NEGATIVO
+B-3    2222        9    24          SIN DATO
+B-3    2223        9    90          NO REACTIVA
+B-3    2223        9    3           REACTIVA
+B-3    2224        9    56          NO APLICA
+B-3    2224        9    21          NO REACTIVA
+B-3    2224        9    15          SIN DATO
+B-3    2225        9    67          NO APLICA
+B-3    2225        9    14          NO REACTIVO
+B-3    2225        9    13          SIN DATO
+B-3    2226        9    98          NEGATIVO
+B-3    2226        9    7           NO APLICA
+B-3    2227        9    115         SI
+B-3    2227        9    8           NO
+B-3    2230        9    161         3-BASICA SECUNDARIA
+B-3    2230        9    135         13-NINGUNO
+B-3    2230        9    130         2-BASICA PRIMARIA
+B-3    2230        9    107         1-PREESCOLAR
+B-3    2230        9    46          5-MEDIA TECNICA (BACHI. TECNICO)
+B-3    2230        9    19          4-MEDIA ACADEMICA O CLASICA
+B-3    2230        9    15          7-TECNICA PROFESIONAL
+B-3    2230        9    13          9-PROFESIONAL
+B-3    2230        9    9           8-TECNOLOGICA
+B-3    2230        9    3           10-ESPECIALIZACION
+B-3    2231        9    186         2-NO
+B-3    2231        9    24          21-RIESGO NO EVALUADO
+B-3    2231        9    17          1-SI
+B-3    2233        9    599         2-NO
+B-3    2233        9    54          1-SI
+B-3    2234        9    571         6-NINGUNA DE LAS ANTERIORES
+B-3    2234        9    74          1-INDIGENA
+B-3    2234        9    6           5-NEGRO(A)-MULATO(A)-AFRODESCENDIENTE
+B-3    2244        9    160         NORMAL
+B-3    2244        9    5           ALTERADO
+B-3    2245        9    163         NO REACTIVO
+B-3    2246        9    206         SI
+B-3    2246        9    6           NO
+B-3    2248        9    209         SI
+B-3    2248        9    3           NO
+B-3    2250        9    163         NO
+B-3    2250        9    38          SI
+B-3    2256        9    100         2-NO
+B-3    2257        9    102         2-NO
+B-3    2258        9    42          7-INYECTABLE MENSUAL
+B-3    2258        9    34          3-IMPLANTE SUBDERMICO
+B-3    2258        9    18          6-ORAL Y BARRERA
+B-3    2258        9    4           9- INYECTABLE TRIMESTRAL
+B-3    2292        9    9           NO APLICA
+B-3    2292        9    3           SIN DATO
+B-3    2293        9    11          NO
+B-3    2314        9    13          NO APLICA
+B-3    2333        9    96          55%
+B-3    2333        9    54          100%
+B-3    2333        9    53          27%
+B-3    2333        9    11          5%
+B-3    2334        9    12          NO
+B-3    2481        9    83          SI
+B-3    2481        9    5           NO
+B-3    2482        9    85          SI
+B-3    2482        9    3           NO
+B-3    2483        9    88          HETEROSEXUAL
+B-3    2488        9    47          NO
+B-3    2488        9    41          SI
+B-3    2489        9    75          SI
+B-3    2489        9    13          NO
+B-3    2491        9    88          NO
+B-3    2492        9    88          NO
+B-3    2493        9    83          NO
+B-3    2493        9    5           SI
+B-3    2494        9    82          NO
+B-3    2494        9    6           SI
+B-3    2495        9    87          NO
+B-3    2496        9    62          NO
+B-3    2496        9    26          SI
+B-3    2497        9    88          NO
+B-3    2498        9    91          NO
+B-3    2498        9    5           SI
+B-3    2499        9    88          NO
+B-3    2500        9    88          NO
+B-3    2504        9    86          SI
+B-3    2599        9    7           NO
+B-3    2614        9    31          OBESIDAD
+B-3    2614        9    23          SOBREPESO
+B-3    2614        9    20          PESO NORMAL
+B-3    2614        9    9           DESNUTRICION
+B-3    2663        9    29          MADRE
+B-3    2663        9    23          ESPOSO/A
+B-3    2663        9    7           OTRO
+B-3    2663        9    6           HIJO
+B-3    2663        9    3           PADRE
+B-3    2764        9    16          PADRE
+B-3    2764        9    12          HIJO
+B-3    2764        9    7           OTRO
+B-3    2764        9    6           HERMANO/A
+B-3    2764        9    4           ABUELO/A
+B-3    2764        9    4           MADRE
+B-3    2765        9    14          HERMANO/A
+B-3    2765        9    6           HIJO
+B-3    2765        9    5           OTRO
+B-3    2766        9    4           HIJO
+B-3    2766        9    4           HERMANO/A
+B-3    2813        9    28          SI
+B-3    2844        9    24          NO
+B-3    2844        9    5           SI
+B-3    2845        9    25          NO
+B-3    2845        9    4           SI
+B-3    2846        9    29          NO
+B-3    2847        9    27          NO
+B-3    2848        9    23          NO
+B-3    2848        9    6           SI
+B-3    2849        9    25          NO
+B-3    2849        9    4           SI
+B-3    2850        9    29          NO
+B-3    2851        9    29          NO
+B-3    2852        9    27          NO
+B-3    2853        9    25          NO
+B-3    2853        9    4           SI
+B-3    2854        9    29          NO
+B-3    2855        9    29          NO
+B-3    2856        9    29          NO
+B-3    2866        9    21          NO
+B-3    2866        9    8           SI
+B-3    2867        9    15          SI
+B-3    2867        9    14          NO
+B-3    2921        9    97          MEDIO
+B-3    2921        9    73          BAJO
+B-3    2921        9    57          ALTO
+B-3    2922        9    219         CON FLUOR
+B-3    2922        9    8           SIN FLUOR
+B-3    2933        9    9           DIARIO
+B-3    2933        9    3           OCASIONAL
+B-3    2934        9    11          NORMAL
+B-3    2937        9    212         1- EL MISMO
+B-3    2937        9    13          2- MADRE
+B-3    2938        9    23          OCASIONAL
+B-3    2941        9    13          PRIMERO
+B-3    2941        9    3           SEGUNDO
+B-3    2942        9    227         SI
+B-3    2943        9    227         ALTO
+B-3    2944        9    226         ALTO
+B-3    3167        9    151         NO
+B-3    3167        9    14          SI
+B-3    3169        9    153         NO
+B-3    3169        9    12          SI
+B-3    3172        9    163         NO
+B-3    3173        9    148         NO
+B-3    3173        9    17          SI
+B-3    3180        9    162         NO
+B-3    3180        9    3           SI
+B-3    3183        9    161         NO
+B-3    3183        9    4           SI
+B-3    3184        9    164         NO
+B-3    3187        9    152         NO
+B-3    3187        9    13          SI
+B-3    3191        9    161         NO
+B-3    3191        9    4           SI
+B-3    3192        9    165         NO
+B-3    3196        9    163         NO
+B-3    3197        9    165         NO
+B-3    3201        9    156         NO
+B-3    3201        9    9           SI
+B-3    3203        9    164         NO
+B-3    3213        9    164         NO
+B-3    3215        9    164         NO
+B-3    3217        9    164         NO
+B-3    3220        9    164         NO
+B-3    3222        9    163         NO
+B-3    3223        9    165         NO
+B-3    3225        9    163         NO
+B-3    3227        9    164         NO
+B-3    3229        9    161         NO
+B-3    3229        9    4           SI
+B-3    3231        9    165         NO
+B-3    3234        9    165         NO
+B-3    3235        9    163         DESARROLLO ESPERADO PARA LA EDAD
+B-3    3236        9    162         NO
+B-3    3236        9    3           SI
+B-3    3237        9    165         NO
+B-3    3238        9    161         NO
+B-3    3238        9    4           SI
+B-3    3240        9    162         NO
+B-3    3240        9    3           SI
+B-3    3241        9    163         DESARROLLO ESPERADO PARA LA EDAD
+B-3    3242        9    161         NO
+B-3    3242        9    4           SI
+B-3    3243        9    160         DESARROLLO ESPERADO PARA LA EDAD
+B-3    3243        9    3           RIESGO DE PROBLEMAS DEL DESARROLLO
+B-3    3245        9    162         DESARROLLO ADECUADO PARA LA EDAD
+B-3    3245        9    3           SOSPECHA DE PROBLEMAS DEL DESARROLLO
+B-3    3246        9    155         NO
+B-3    3246        9    10          SI
+B-3    3247        9    162         NO
+B-3    3247        9    3           SI
+B-3    3248        9    164         NO
+B-3    3250        9    22          NO
+B-3    3251        9    160         NO
+B-3    3251        9    5           SI
+B-3    3252        9    162         NO
+B-3    3252        9    3           SI
+B-3    3253        9    164         NO
+B-3    3260        9    126         PESO ADECUADO PARA LA TALLA
+B-3    3260        9    19          RIESGO DE SOBREPESO
+B-3    3260        9    11          RIESGO DE DESNUTRICIÓN AGUDA
+B-3    3260        9    7           SOBREPESO
+B-3    3261        9    131         TALLA ADECUADA PARA LA EDAD
+B-3    3261        9    43          TALLA BAJA PARA LA EDAD
+B-3    3261        9    32          RIESGO DE TALLA BAJA
+B-3    3262        9    164         NORMAL
+B-3    3278        9    201         SIN ALTERACIONES
+B-3    3279        9    35          NO
+B-3    3284        9    163         NO
+B-3    3291        9    31          SI
+B-3    3291        9    5           NO
+B-3    3292        9    34          NO
+B-3    3312        9    164         NO
+B-3    3313        9    162         NO
+B-3    3313        9    3           SI
+B-3    3314        9    160         NO
+B-3    3314        9    5           SI
+B-3    3319        9    35          NO
+B-3    3324        9    34          SI
+B-3    3325        9    34          SI
+B-3    3326        9    35          NO
+B-3    3327        9    35          SI
+B-3    3328        9    34          SI
+B-3    3338        9    32          SI
+B-3    3338        9    4           NO
+B-3    3340        9    33          NO
+B-3    3340        9    3           SI
+B-3    3341        9    36          NO
+B-3    3342        9    36          NO
+B-3    3346        9    27          SI
+B-3    3346        9    9           NO
+B-3    3347        9    20          SI
+B-3    3347        9    16          NO
+B-3    3364        9    35          NO
+B-3    3365        9    36          NO
+B-3    3366        9    36          NO
+B-3    3367        9    36          NO
+B-3    3368        9    35          NO
+B-3    3369        9    36          NO
+B-3    3370        9    34          NO
+B-3    3371        9    34          NO
+B-3    3372        9    36          NO
+B-3    3373        9    36          NO
+B-3    3379        9    35          NO
+B-3    3384        9    31          IMC ADECUADO PARA LA EDAD
+B-3    3384        9    8           SOBREPESO
+B-3    3384        9    3           DELGADEZ
+B-3    3395        9    117         NORMAL
+B-3    3395        9    48          NO APLICA
+B-3    3399        9    11          NO
+B-3    3400        9    10          NO
+B-3    3400        9    3           SI
+B-3    3402        9    13          NO
+B-3    3403        9    11          NO
+B-3    3404        9    3           SI
+B-3    3406        9    13          NO
+B-3    3409        9    10          NO
+B-3    3413        9    12          NO
+B-3    3414        9    10          NO
+B-3    3415        9    10          NO
+B-3    3415        9    3           SI
+B-3    3416        9    8           NO
+B-3    3416        9    3           SI
+B-3    3419        9    13          NO
+B-3    3427        9    7           SI
+B-3    3429        9    11          NO
+B-3    3430        9    12          NO
+B-3    3433        9    12          NO
+B-3    3435        9    3           NO
+B-3    3436        9    11          NO
+B-3    3441        9    9           A VECES
+B-3    3442        9    7           ALGUNAS VECES
+B-3    3442        9    3           CASI SIEMPRE
+B-3    3443        9    4           NO
+B-3    3446        9    10          NO
+B-3    3455        9    3           NO
+B-3    3457        9    11          SIN ALTERACIONES
+B-3    3459        9    10          NO UTILIZA
+B-3    3461        9    10          SIN ALTERACIONES
+B-3    3463        9    10          FUNCIONALES- SIN ALTERACIONES
+B-3    3464        9    11          NO
+B-3    3476        9    5           SI
+B-3    3477        9    5           NO
+B-3    3478        9    3           NO
+B-3    3479        9    5           NO
+B-3    3480        9    3           SI
+B-3    3481        9    4           SI
+B-3    3482        9    8           SI
+B-3    3482        9    3           NO
+B-3    3483        9    7           SI
+B-3    3483        9    4           NO
+B-3    3485        9    6           SI
+B-3    3485        9    5           NO
+B-3    3486        9    6           SI
+B-3    3486        9    5           NO
+B-3    3487        9    8           SI
+B-3    3487        9    3           NO
+B-3    3488        9    7           SI
+B-3    3488        9    4           NO
+B-3    3495        9    12          NO
+B-3    3497        9    12          NO
+B-3    3498        9    6           ADECUADO
+B-3    3498        9    4           BUENO
+B-3    3501        9    11          NO
+B-3    3502        9    11          NO
+B-3    3503        9    8           NO
+B-3    3503        9    3           SI
+B-3    3516        9    16          FEMENINO
+B-3    3516        9    15          MASCULINO
+B-3    3517        9    31          HETEROSEXUAL
+B-3    3617        9    108         NO
+B-3    3617        9    57          SI
+B-3    3621        9    108         NO
+B-3    3621        9    57          SI
+B-3    3642        9    5           NO
+B-3    3643        9    6           NO
+B-3    3644        9    5           NO
+B-3    3645        9    3           NO
+B-3    3645        9    3           SI
+B-3    3648        9    3           OTRO
+B-3    3649        9    6           NO
+B-3    3650        9    6           NO
+B-3    3651        9    5           SI
+B-3    3652        9    6           SATISFECHO
+B-3    3656        9    3           SIN ALTERACIONES
+B-3    3656        9    3           NORMAL
+B-3    3657        9    5           NO
+B-3    3659        9    6           MENOR 10% (RIESGO BAJO)
+B-3    3660        9    5           NO
+B-3    3662        9    5           MENOR 10 (RIESGO BAJO)
+B-3    3664        9    6           NO
+B-3    3666        9    4           SI
+B-3    3667        9    4           SI
+B-3    3668        9    4           SI
+B-3    3669        9    5           NO
+B-3    3670        9    5           NO
+B-3    3671        9    4           SI
+B-3    3672        9    4           SI
+B-3    3673        9    5           NO
+B-3    3674        9    5           SI
+B-3    3675        9    5           NO
+B-3    3676        9    5           NO
+B-3    3679        9    5           NUNCA
+B-3    3680        9    5           NUNCA
+B-3    3685        9    5           MENOR 46 (NO SOBRECARGA)
+B-3    3686        9    4           SI
+B-3    3688        9    4           NO
+B-3    3689        9    5           NO
+B-3    3694        9    6           NO
+B-3    3695        9    5           SI
+B-3    3698        9    5           NO
+B-3    3699        9    6           NO
+B-3    3700        9    4           NO
+B-3    3838        9    12          NO
+B-3    3839        9    13          NO
+B-3    3841        9    13          NO
+B-3    3842        9    11          NO
+B-3    3843        9    13          NO
+B-3    3844        9    12          NO
+B-3    3845        9    12          NO
+B-3    3846        9    12          NO
+B-3    3847        9    175         NO
+B-3    3847        9    39          SI
+B-3    3848        9    12          NO
+B-3    3849        9    12          NO
+B-3    3850        9    13          NO
+B-3    3851        9    13          NO
+B-3    3852        9    13          NO
+B-3    3853        9    13          NO
+B-3    3854        9    13          NO
+B-3    3855        9    21          NO
+B-3    3857        9    15          SI
+B-3    3857        9    6           NO
+B-3    3859        9    20          NO
+B-3    3860        9    9           SI
+B-3    3860        9    4           NO
+B-3    3862        9    10          NO
+B-3    3862        9    3           SI
+B-3    3863        9    9           SI
+B-3    3863        9    4           NO
+B-3    3864        9    13          NO
+B-3    3868        9    19          NO
+B-3    3869        9    19          NO
+B-3    3915        99   7400        Intramural
+B-3    3915        99   241         Extramural jornada de salud
+B-3    3915        99   195         Extramural domiciliaria
+B-3    3915        99   47          Extramural unidad móvil
+B-3    3916        99   4785        Consulta Externa
+B-3    3916        99   3050        Atención Inmediata
+B-3    3916        99   37          Internación
+B-3    3916        99   5           Apoyo diagnóstico y complementación terapéutica
+B-3    3918        99   332         ENFERMEDAD GENERAL
+B-3    3918        99   8           ATENCION DE POBLACION MATERNO PERINATAL
+B-3    3918        99   5           OTRO TIPO DE ACCIDENTE
+B-3    3921        9    109         NO
+B-3    3921        9    39          SI
+B-3    3921        9    17          NO SABE
+B-3    3922        9    106         NO
+B-3    3922        9    39          NO SABE
+B-3    3922        9    20          SI
+B-3    3927        9    6           SI
+B-3    4927        9    16          NO
+B-3    4927        9    11          SI
+B-3    4928        9    5           SI
+B-3    4928        9    3           NO
+B-3    4933        9    7           NO PRESENTA TRASTORNO ALIMENTICIO
+B-3    4933        9    4           OTRO
+B-3    4935        9    8           SI
+B-3    4935        9    5           NO
+B-3    4938        9    12          NO
+B-3    4940        9    8           NO
+B-3    4941        9    5           NO
+B-3    4941        9    3           NA
+B-3    4942        9    6           NO
+B-3    4942        9    3           SI
+B-3    5035        9    80          BUENO
+B-3    5035        9    3           DEFICIENTE
+B-3    5036        9    39          BUENO
+B-3    5036        9    34          REGULAR
+B-3    5036        9    10          MALO
+B-3    5037        9    52          NORMAL
+B-3    5037        9    22          ESTREÑIMIENTO
+B-3    5037        9    9           DIARREA
+B-3    5038        9    44          REGULAR
+B-3    5038        9    27          SEDENTARIO
+B-3    5038        9    11          ACTIVO
+
+bloque clase tipo filas       vacias      en_cero     con_avr     con_vldt    con_riesgo
+------ ----- ---- ----------- ----------- ----------- ----------- ----------- -----------
+B-4    NUME  0    72581       0           13909       0           72581       0
+B-4    NUME  4    41657       0           0           0           41657       0
+B-4    NUME  5    142595      0           125508      0           142595      0
+B-4    TEXT  1    28158       0           0           0           28158       28158
+B-4    TEXT  7    248         0           0           0           248         248
+B-4    TEXT  9    46333       0           0           0           46333       46333
+B-4    TEXT  98   118160      0           0           0           118160      118160
+B-4    TEXT  99   40287       0           0           0           40287       40287
+
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+Advertencia: valor NULL eliminado por el agregado u otra operación SET.
+bloque tabla                orden       columna                        filas       con_dato    distintos   largo_maximo valores
+------ -------------------- ----------- ------------------------------ ----------- ----------- ----------- ------------ ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+B-5    CITAS_MEDICAS        1           CD_CODI_MED_CIT                669         669         14          4            NULL
+B-5    CITAS_MEDICAS        2           CD_CODI_SER_CIT                669         669         2           8            S39141 ×378 · S39141-1 ×291
+B-5    CITAS_MEDICAS        3           NU_HIST_PAC_CIT                669         669         664         10           NULL
+B-5    CITAS_MEDICAS        4           NU_DURA_CIT                    669         669         1           4            20 ×669
+B-5    CITAS_MEDICAS        5           FE_ELAB_CIT                    669         669         632         8            NULL
+B-5    CITAS_MEDICAS        6           FE_FECH_CIT                    669         669         7           8            Dic 17 2026 12:00AM ×122 · Dic 16 2026 12:00AM ×120 · Dic 21 2026 12:00AM ×115 · Dic 19 2026 12:00AM ×106 · Dic 18 2026 12:00AM ×92 · Dic 15 2026 12:00AM ×88 · Dic 22 2026 12:00AM ×26
+B-5    CITAS_MEDICAS        7           NU_DIA_CIT                     669         669         1           1            0 ×669
+B-5    CITAS_MEDICAS        8           NU_NUME_MOVI_CIT               669         669         669         4            NULL
+B-5    CITAS_MEDICAS        9           NU_PRIM_CIT                    669         669         2           1            0 ×478 · 1 ×191
+B-5    CITAS_MEDICAS        10          FE_HORA_CIT                    669         669         338         16           NULL
+B-5    CITAS_MEDICAS        11          NU_ESTA_CIT                    669         669         2           1            1 ×668
+B-5    CITAS_MEDICAS        12          NU_NUME_CONE_CIT               669         584         137         4            NULL
+B-5    CITAS_MEDICAS        13          NU_CONE_CALL_CIT               669         669         1           4            0 ×669
+B-5    CITAS_MEDICAS        14          CD_CODI_ESP_CIT                669         669         1           3            000 ×669
+B-5    CITAS_MEDICAS        15          CD_CODI_CONS_CIT               669         669         9           2            16 ×261 · 26 ×120 · 25 ×115 · 27 ×87 · 24 ×53 · 20 ×15 · 1 ×8 ·  ×7
+B-5    CITAS_MEDICAS        16          NU_NUME_CONV_CIT               669         669         8           4            467 ×211 · 475 ×176 · 473 ×132 · 283 ×101 · 476 ×38 · 549 ×9
+B-5    CITAS_MEDICAS        17          NU_TIPO_CIT                    669         669         2           1            0 ×662 · 1 ×7
+B-5    CITAS_MEDICAS        18          DE_DESC_CIT                    669         669         2           21            ×584 · ASIGNADA POR WHATSAPP ×85
+B-5    CITAS_MEDICAS        19          NU_AUTO_AGRU_CIT               669         0           0           NULL         NULL
+B-5    CITAS_MEDICAS        20          TX_PEND_AGRU_CIT               669         0           0           NULL         NULL
+B-5    CITAS_MEDICAS        21          CD_CODI_EST_CIT                669         0           0           NULL         NULL
+B-5    CITAS_MEDICAS        22          CD_CODI_CAMP_CIT               669         0           0           NULL         NULL
+B-5    CITAS_MEDICAS        23          CD_CODI_CECO_CIT               669         669         1           3            001 ×669
+B-5    CITAS_MEDICAS        24          CD_CODI_LUAT_CIT               669         669         2           2            01 ×668
+B-5    CITAS_MEDICAS        25          FE_SOLI_CIT                    669         669         362         8            NULL
+B-5    CITAS_MEDICAS        26          NU_CODIGO_HSWE_CIT             669         0           0           NULL         NULL
+B-5    CITAS_MEDICAS        27          NU_MOD_CIT                     669         0           0           NULL         NULL
+B-5    DATOS_PLANTILLA      1           NU_NUME_RPET_DAPL              926         926         2           4            525 ×631 · 500 ×295
+B-5    DATOS_PLANTILLA      2           NU_AUTO_DAPL                   926         926         926         4            NULL
+B-5    DATOS_PLANTILLA      3           NU_ESGU_DAPL                   926         926         2           1            1 ×867 · 2 ×59
+B-5    DATOS_PLANTILLA      4           NU_NUME_RPCA_DAPL              926         926         1           4            0 ×926
+B-5    HIST_INCA            1           DE_DESC_HINC                   11          11          NULL        566          (texto largo)
+B-5    HIST_INCA            2           NU_NUME_HINC                   11          11          11          4            NULL
+B-5    HIST_INCA            3           CD_CODI_CAEX_HINC              11          11          1           2            13 ×11
+B-5    HIST_INCA            4           NU_NUME_HICL_HINC              11          11          11          4            NULL
+B-5    HIST_INCA            5           NU_DIAS_HINC                   11          11          5           4            2 ×5
+B-5    HIST_INCA            6           FE_INIC_HINC                   11          11          5           8            NULL
+B-5    HIST_INCA            7           NU_PROR_HINC                   11          11          1           1            0 ×11
+B-5    HIST_INCA            8           TX_TIPO_HINC                   11          11          1           1            1 ×11
+B-5    HIST_INCA            9           TX_MODA_SALU_HINC              11          11          1           2            01 ×11
+B-5    HIST_INCA            10          TX_ORIG_INCA_HINC              11          11          1           1            1 ×11
+B-5    HIST_INCA            11          TX_INCA_RETR_HINC              11          11          1           2            01 ×11
+B-5    HIST_INCA            12          FE_PROB_PART_HINC              11          0           0           NULL         NULL
+B-5    HIST_INCA            13          TX_EMBA_MULT_HINC              11          0           0           NULL         NULL
+B-5    HIST_INCA            14          NU_NACI_VIVO_HINC              11          0           0           NULL         NULL
+B-5    HIST_INCA            15          NU_EDAD_GEST_HINC              11          0           0           NULL         NULL
+B-5    HIST_INCA            16          TX_CERT_VIVO_HINC              11          0           0           NULL         NULL
+B-5    HIST_INCA            17          TX_GRUP_SERV_HINC              11          11          1           2            01 ×11
+B-5    HIST_INDI            1           DE_DESC_HIND                   187         187         NULL        1823         (texto largo)
+B-5    HIST_INDI            2           NU_NUME_HIND                   187         187         187         4            NULL
+B-5    HIST_INDI            3           NU_NUME_HICL_HIND              187         187         183         4            NULL
+B-5    HIST_MEDI            1           NU_AUTO_HORD_HMED              5781        5781        1889        4            NULL
+B-5    HIST_MEDI            2           NU_NUME_HMED                   5781        5781        5781        4            NULL
+B-5    HIST_MEDI            3           CD_CODI_ARTI_HMED              5781        5781        490         16           NULL
+B-5    HIST_MEDI            4           NO_NOMB_ARTI_HMED              5781        5781        783         60           NULL
+B-5    HIST_MEDI            5           DE_UNME_HMED                   5781        5781        119         30           NULL
+B-5    HIST_MEDI            6           DE_CTRA_HMED                   5781        5781        213         30           NULL
+B-5    HIST_MEDI            7           DE_DOSIS_HMED                  5781        5781        NULL        44           (texto largo)
+B-5    HIST_MEDI            8           NU_CANT_HMED                   5781        5781        46          4            NULL
+B-5    HIST_MEDI            9           NU_ESTA_HMED                   5781        5781        2           1            1 ×5275 · 2 ×506
+B-5    HIST_MEDI            10          NU_NUME_FORM_HMED              5781        5781        507         4            NULL
+B-5    HIST_MEDI            12          NU_AUTO_UNVE_HMED              5781        4066        13          4            NULL
+B-5    HIST_MEDI            13          NU_CLAVEHMED_HMED              5781        0           0           NULL         NULL
+B-5    HIST_MEDI            14          TX_FOFA_HMED                   5781        5781        107         30           NULL
+B-5    HIST_MEDI            15          TX_VIAD_HMED                   5781        5781        21          17           NULL
+B-5    HIST_MEDI            16          TX_DURA_HMED                   5781        5781        18          3            NULL
+B-5    HIST_MEDI            17          CD_COMP_HMED                   5781        0           0           NULL         NULL
+B-5    HIST_MEDI            18          TX_SISPRO_HMED                 5781        5781        1           0             ×5781
+B-5    HIST_MEDI            19          TX_CDVIAD_HMED                 5781        5781        22          3            NULL
+B-5    HIST_MEDI            20          NU_CTDSIS_HMED                 5781        5781        69          8            NULL
+B-5    HIST_MEDI            21          TX_UMDSIS_HMED                 5781        5781        11          4            168 ×3333 · 0 ×931 ·  ×872 · 137 ×309 · 214 ×149 · 9000 ×73 · 173 ×41 · 247 ×32 · 172 ×24 · 62 ×14
+B-5    HIST_MEDI            22          NU_CTFREC_HMED                 5781        5781        15          4            NULL
+B-5    HIST_MEDI            23          TX_CDFREC_HMED                 5781        5781        5           1            2 ×5339 · 3 ×412 · 5 ×12 · 4 ×11 · 7 ×7
+B-5    HIST_MEDI            24          TX_INDESP_HMED                 5781        5781        3           2            10 ×5776
+B-5    HIST_MEDI            25          TX_INDDOS_HMED                 5781        5781        871         183          NULL
+B-5    HIST_ORDEN           1           NU_NUME_HICL_HORD              2486        2486        730         4            NULL
+B-5    HIST_ORDEN           2           NU_AUTO_HORD                   2486        2486        2486        4            NULL
+B-5    HIST_ORDEN           3           NU_TIPO_HORD                   2486        2486        3           1            5 ×1895 · 2 ×555 · 4 ×36
+B-5    HIST_ORDEN           4           ME_MATESP_HORD                 2486        0           NULL        NULL         (texto largo)
+B-5    HIST_ORDEN           5           ME_OBSERV_HORD                 2486        0           NULL        NULL         (texto largo)
+B-5    HIST_ORDEN           9           TX_TIAP_HORD                   2486        1895        2           2            AE ×1870 · AI ×25
+B-5    HIST_ORDEN           10          NU_CLAVE_HICL_HORD             2486        0           0           NULL         NULL
+B-5    HIST_ORDEN           11          NU_CLAVE_HEVO_HORD             2486        0           0           NULL         NULL
+B-5    HIST_ORDEN           12          NU_CLAVE_HORD                  2486        0           0           NULL         NULL
+B-5    HIST_ORDEN           13          FE_FECH_HORD                   2486        2486        1179        8            NULL
+B-5    HIST_ORDEN           14          TX_VIGE_HORD                   2486        1895        1           20           Vigente por 72 Horas ×1895
+B-5    HIST_ORDEN           15          FE_POSFECHA                    2486        898         837         8            NULL
+B-5    HIST_ORDEN           16          NU_ORDEN_FECHAPOS              2486        898         387         4            NULL
+B-5    HIST_ORTIAT          1           NU_NUME_HICL_HOTA              3           3           3           4            NULL
+B-5    HIST_ORTIAT          2           NU_NUME_HOTA                   3           3           3           4            NULL
+B-5    HIST_ORTIAT          3           NU_VIA_HOTA                    3           3           1           1            NULL
+B-5    HIST_ORTIAT          4           NU_TIPO_HOTA                   3           3           1           1            NULL
+B-5    HIST_ORTIAT          5           ME_OBSER_HOTA                  3           0           NULL        NULL         (texto largo)
+B-5    HIST_ORTIAT          6           NU_HICL_ORD_HOTA               3           3           3           4            NULL
+B-5    HIST_ORTIAT          7           NU_ESTADO_HOTA                 3           3           1           1            NULL
+B-5    HIST_ORTIAT          8           CD_CODI_ESP_HOTA               3           3           1           3            NULL
+B-5    HIST_PROC            1           NU_AUTO_HORD_HPRO              2571        2571        591         4            NULL
+B-5    HIST_PROC            2           NU_NUME_HPRO                   2571        2571        2571        4            NULL
+B-5    HIST_PROC            3           CD_CODI_SER_HPRO               2571        2571        193         10           NULL
+B-5    HIST_PROC            4           NU_CANT_HPRO                   2571        2571        5           8            1 ×2561
+B-5    HIST_PROC            5           DE_INDI_HPRO                   2571        86          NULL        82           (texto largo)
+B-5    HIST_PROC            6           NU_ESTA_HPRO                   2571        2571        1           1            1 ×2571
+B-5    HIST_PROC            7           NU_NUME_LABO_HPRO              2571        2571        1           4            0 ×2571
+B-5    HIST_PROC            9           NU_NUME_MOVI_HPRO              2571        2571        1           4            0 ×2571
+B-5    HIST_PROC            11          NU_NUME_HICL_HPRO              2571        2571        492         4            NULL
+B-5    HIST_PROC            12          TX_ESTQUI_HPRO                 2571        0           NULL        NULL         (texto largo)
+B-5    HIST_PROC            13          NU_CLAVEHPRO_HPRO              2571        0           0           NULL         NULL
+B-5    HIST_PROC            14          NU_AUTO_ARCO_HPRO              2571        0           0           NULL         NULL
+B-5    HIST_PROC            15          NU_LATER_HPRO                  2571        0           0           NULL         NULL
+B-5    HIST_PROC            16          CD_CODI_TIAN_HPRO              2571        0           0           NULL         NULL
+B-5    HIST_PROC            17          TX_SISPRO_HPRO                 2571        2571        1           0             ×2571
+B-5    HIST_REMI            1           DE_DESC_HREM                   230         230         NULL        120          (texto largo)
+B-5    HIST_REMI            2           NU_NUME_HREM                   230         230         230         4            NULL
+B-5    HIST_REMI            4           NU_NUME_HICL_HREM              230         230         179         4            NULL
+B-5    HIST_REMI            5           TX_REHA_HREM                   230         230         4           29           COLOMBIA* CALDAS*  ANSERMA ×223
+B-5    HIST_REMI            7           TX_FICHA_HREM                  230         153         1           0             ×153
+B-5    HIST_REMI            8           TX_NOMREG_HREM                 230         230         2           12           SUBSIDIADO ×153 · CONTRIBUTIVO ×77
+B-5    HIST_REMI            9           TX_SISBEN_HREM                 230         0           0           NULL         NULL
+B-5    HIST_REMI            10          TX_TIPTRA_HREM                 230         1           1           4            NULL
+B-5    HIST_REMI            11          NU_INST_HREM                   230         230         2           1            1 ×229
+B-5    HIST_REMI            12          TX_TIPREG_HREM                 230         230         2           1            2 ×153 · 1 ×77
+B-5    HIST_REMI            13          TX_ADMIN_HREM                  230         230         3           23           EPS SURAMERICANA S.A ×126 · SALUD TOTAL  EPS-S  S.A ×68 · NUEVA EPS  S.A ×36
+B-5    HIST_REMI            14          CD_CODI_REG_HREM               230         230         4           2            01 ×153 · 07 ×48 · 10 ×22 · 08 ×7
+B-5    HIST_REMI            15          TX_DATACO_HREM                 230         230         144         60           NULL
+B-5    HIST_REMI            16          TX_REAC_HREM                   230         230         8           21           anserma ×107 ·  ×78 · ANSERMA* CALDAS ×40
+B-5    HIST_REMI            18          DE_REMI_HREM                   230         230         10          16           HSVP ANSERMA ×152 · hsvp - anserma ×36 · HSVPA ×29 · Hsvp ×7
+B-5    HIST_REMI            20          TX_SERV_HREM                   230         230         87          57           NULL
+B-5    HIST_REMI            21          TX_PRIO_HREM                   230         230         4           1            3 ×120 · 1 ×69 · 0 ×33 · 2 ×8
+B-5    HIST_REMI            22          TX_CASO_HREM                   230         225         NULL        17526        (texto largo)
+B-5    HIST_REMI            23          NU_SRVREM_HREM                 230         230         2           1            1 ×228
+B-5    HIST_REMI            24          NU_MTVREM_HREM                 230         229         1           4            1 ×229
+B-5    HIST_REMI            25          TX_SRVREM_HREM                 230         0           0           NULL         NULL
+B-5    HIST_REMI            26          FE_FECHA_HREM                  230         230         222         8            NULL
+B-5    HIST_REMI            27          TX_MOTATE_HREM                 230         230         3           2            38 ×227
+B-5    HIST_REMI            28          TX_DESPER_HREM                 230         230         3           2            01 ×130 · 03 ×98
+B-5    HIST_REMI            29          TX_MODTEC_HREM                 230         230         2           2            01 ×229
+B-5    HIST_REMI            30          TX_GRUSER_HREM                 230         230         2           2            01 ×229
+B-5    HIST_REMI            31          TX_CODSER_HREM                 230         230         24          3            NULL
+B-5    HIST_REMI            32          TX_CUPSPR_HREM                 230         230         28          8            NULL
+B-5    HIST_REMI            33          NU_CANTPR_HREM                 230         230         1           4            1 ×230
+B-5    HIST_TEMLABO         1           NU_NUME_HICL_HTLA              926         926         926         4            NULL
+B-5    HIST_TEMLABO         2           NU_DIIN_HTLA                   926         926         1           2            0 ×926
+B-5    HIST_TEMLABO         3           TX_CODI_RRTT_HTLA              926         0           0           NULL         NULL
+B-5    HIST_TEMLABO         4           TX_CODI_RPP_HTLA               926         0           0           NULL         NULL
+B-5    HIST_TEMLABO         5           TX_CODI_RFF_HTLA               926         925         7           2            16 ×406 · 44 ×264 · 15 ×226 · 12 ×22
+B-5    HIST_TEMLABO         6           ID_CODI_TIDI_HTLA              926         925         3           1            3 ×436 · 1 ×384 · 2 ×105
+B-5    HIST_TEMLABO         7           NU_NUME_CONV_HTLA              926         926         10          4            549 ×250 · 467 ×218 · 475 ×180 · 473 ×132 · 283 ×102 · 476 ×39
+B-5    HIST_TEMLABO         8           ID_CODI_CAEX_HTLA              926         925         4           2            38 ×910 · 39 ×7 · 23 ×6
+B-5    HIST_TEMLABO         9           NU_AUTO_HTLA                   926         926         926         4            NULL
+B-5    HIST_TEMLABO         10          NU_AUTO_DGET_HTLA              926         0           0           NULL         NULL
+B-5    HIST_TEMLABO         11          TX_MODA_SERV_HTLA              926         926         4           2            01 ×836 · 03 ×46 · 04 ×42
+B-5    HIST_TEMLABO         12          TX_GRUP_SERV_HTLA              926         926         3           2            01 ×830 · 05 ×95
+B-5    HISTORIACLINICA      1           NU_NUME_LABO_HICL              926         926         926         4            NULL
+B-5    HISTORIACLINICA      2           NU_NUME_HICL                   926         926         926         4            NULL
+B-5    HISTORIACLINICA      3           FE_FECH_HICL                   926         926         926         8            NULL
+B-5    HISTORIACLINICA      4           CD_MED_ASIG_HICL               926         926         18          4            NULL
+B-5    HISTORIACLINICA      5           CD_MED_REAL_HICL               926         926         14          4            NULL
+B-5    HISTORIACLINICA      6           NU_ESTA_HICL                   926         926         2           1            1 ×491 · 0 ×435
+B-5    HISTORIACLINICA      7           NU_AUTO_DAPL_HICL              926         926         926         4            NULL
+B-5    HISTORIACLINICA      8           TX_TIPO_HICL                   926         926         1           3            CON ×926
+B-5    HISTORIACLINICA      9           NU_NUME_PADR_HICL              926         926         1           4            0 ×926
+B-5    HISTORIACLINICA      10          NU_HIST_PAC_HICL               926         926         910         11           NULL
+B-5    HISTORIACLINICA      11          NU_NUME_REG_HICL               926         926         1           4            0 ×926
+B-5    HISTORIACLINICA      14          NU_NUME_CONE_HICL              926         926         137         4            NULL
+B-5    HISTORIACLINICA      15          NU_CLAVEHIST_HICL              926         0           0           NULL         NULL
+B-5    HISTORIACLINICA      16          NU_CLAVEEVOL_HICL              926         0           0           NULL         NULL
+B-5    HISTORIACLINICA      17          TX_ASISTE_HICL                 926         926         2           2             ×925
+B-5    HISTORIACLINICA      18          TX_CODSER_HICL                 926         926         2           8            S39141 ×631 · S39141-1 ×295
+B-5    LABORATORIO          1           NU_NUME_MOVI_LABO              926         926         926         4            NULL
+B-5    LABORATORIO          2           CD_CODI_ESP_LABO               926         926         1           3            000 ×926
+B-5    LABORATORIO          3           CD_CODI_SER_LABO               926         926         2           8            S39141 ×631 · S39141-1 ×295
+B-5    LABORATORIO          4           CT_CANT_LABO                   926         926         1           4            1 ×926
+B-5    LABORATORIO          5           VL_UNID_LABO                   926         926         7           8            32760 ×657 · 21800 ×241 · 32800 ×12 · 21840 ×9
+B-5    LABORATORIO          6           VL_COPA_LABO                   926         926         3           8            0 ×823 · 5000 ×101
+B-5    LABORATORIO          7           CD_CODI_MEDI_LABO              926         926         14          4            NULL
+B-5    LABORATORIO          8           NU_NIVE_LABO                   926         926         1           1            1 ×926
+B-5    LABORATORIO          9           ID_CODI_TIPR_LABO              926         0           0           NULL         NULL
+B-5    LABORATORIO          10          ID_CODI_PRAT_LABO              926         0           0           NULL         NULL
+B-5    LABORATORIO          11          ID_CODI_EMBA_LABO              926         257         1           1            0 ×257
+B-5    LABORATORIO          12          NU_ESTA_LABO                   926         926         1           1            0 ×926
+B-5    LABORATORIO          13          NU_AUTO_LABO                   926         257         2           1             ×255
+B-5    LABORATORIO          14          DE_COND_LABO                   926         0           0           NULL         NULL
+B-5    LABORATORIO          15          ID_CODI_TIDI_LABO              926         925         3           1            3 ×436 · 1 ×384 · 2 ×105
+B-5    LABORATORIO          16          ID_CODI_CAEX_LABO              926         925         4           2            38 ×910 · 39 ×7 · 23 ×6
+B-5    LABORATORIO          17          NU_DIIN_LABO                   926         926         1           2            0 ×926
+B-5    LABORATORIO          18          DE_PRES_LABO                   926         926         1           1            2 ×926
+B-5    LABORATORIO          19          NU_NUME_LABO                   926         926         926         4            NULL
+B-5    LABORATORIO          20          CD_CODI_VIAC_LABO              926         0           0           NULL         NULL
+B-5    LABORATORIO          21          CD_CODI_SALA_LABO              926         0           0           NULL         NULL
+B-5    LABORATORIO          22          CD_CODI_TIAN_LABO              926         0           0           NULL         NULL
+B-5    LABORATORIO          23          NU_ESHI_LABO                   926         926         1           1            2 ×926
+B-5    LABORATORIO          24          NU_EDAD_LABO                   926         926         99          1            NULL
+B-5    LABORATORIO          25          CD_CODI_FICO_LABO              926         0           0           NULL         NULL
+B-5    LABORATORIO          26          ID_ACTO_QUIR_LABO              926         0           0           NULL         NULL
+B-5    LABORATORIO          27          ID_ESTA_ASIS_LABO              926         926         2           1            1 ×925
+B-5    LABORATORIO          28          TX_CODI_RRTT_LABO              926         0           0           NULL         NULL
+B-5    LABORATORIO          29          TX_CODI_RPP_LABO               926         0           0           NULL         NULL
+B-5    LABORATORIO          30          TX_CODI_RFF_LABO               926         925         7           2            16 ×406 · 44 ×264 · 15 ×226 · 12 ×22
+B-5    LABORATORIO          31          TX_NOPOS_LABO                  926         926         1           1            0 ×926
+B-5    MOVI_CARGOS          1           NU_NUME_MOVI                   926         926         926         4            NULL
+B-5    MOVI_CARGOS          2           NU_TIPO_MOVI                   926         926         1           4            4 ×926
+B-5    MOVI_CARGOS          3           VL_UNID_MOVI                   926         926         7           8            32760 ×657 · 21800 ×241 · 32800 ×12 · 21840 ×9
+B-5    MOVI_CARGOS          4           VL_COPA_MOVI                   926         926         3           8            0 ×823 · 5000 ×101
+B-5    MOVI_CARGOS          5           NU_ESTA_MOVI                   926         926         1           1            1 ×926
+B-5    MOVI_CARGOS          6           NU_HIST_PAC_MOVI               926         926         910         11           NULL
+B-5    MOVI_CARGOS          7           NU_NUME_FAC_MOVI               926         926         2           5            0 ×925
+B-5    MOVI_CARGOS          8           FE_FECH_MOVI                   926         926         831         8            NULL
+B-5    MOVI_CARGOS          9           NU_NUME_REG_MOVI               926         926         2           4            0 ×925
+B-5    MOVI_CARGOS          10          NU_NUME_CONV_MOVI              926         926         10          4            549 ×250 · 467 ×218 · 475 ×178 · 473 ×132 · 283 ×103 · 476 ×39
+B-5    MOVI_CARGOS          11          NU_NUME_FACO_MOVI              926         926         924         4            NULL
+B-5    MOVI_CARGOS          12          NU_FACT_TEMP_MOVI              926         1           1           4            NULL
+B-5    MOVI_CARGOS          13          NU_TIAT_MOVI                   926         926         2           1            1 ×925
+B-5    MOVI_CARGOS          14          CD_CODI_CECO_MOVI              926         926         5           3            001 ×827 · 025 ×36 · 023 ×30 · 028 ×20 · 026 ×13
+B-5    MOVI_CARGOS          15          NU_ORDE_MOVI                   926         2           1           1            NULL
+B-5    MOVI_CARGOS          16          NU_NUME_PAQU_MOVI              926         926         1           4            0 ×926
+B-5    MOVI_CARGOS          17          NU_NUME_ORDE_MOVI              926         926         1           4            0 ×926
+B-5    MOVI_CARGOS          18          CD_CODI_MED_MOVI               926         926         18          4            NULL
+B-5    MOVI_CARGOS          19          CD_MEDI_ORDE_MOVI              926         926         16          4            NULL
+B-5    MOVI_CARGOS          20          DE_BONO_MOVI                   926         2           1           1            NULL
+B-5    MOVI_CARGOS          21          NU_NUME_ROTU_MOVI              926         926         2           4            0 ×925
+B-5    MOVI_CARGOS          22          NU_NUME_CONE_MOVI              926         926         111         4            NULL
+B-5    MOVI_CARGOS          23          NU_POSI_FACT_MOVI              926         0           0           NULL         NULL
+B-5    MOVI_CARGOS          24          NU_TIPO_COPA_MOVI              926         926         2           1            1 ×599 · 0 ×327
+B-5    MOVI_CARGOS          25          CD_CODI_LUAT_MOVI              926         926         2           2            01 ×925
+B-5    MOVI_CARGOS          26          CD_ESPORD_MOVI                 926         0           0           NULL         NULL
+B-5    MOVI_CARGOS          27          CD_CODI_GRUF_MOVI              926         926         1           2            05 ×926
+B-5    MOVI_CARGOS          28          FE_AUTO_MEDI_MOVI              926         0           0           NULL         NULL
+B-5    MOVI_CARGOS          29          TX_VIA_INGRESO                 926         926         3           2            01 ×919 · 02 ×6
+B-5    MOVI_CARGOS          30          TX_MODA_TECN_MOVI              926         926         3           2            01 ×678 · 04 ×247
+B-5    MOVI_CARGOS          31          TX_ENT_ATEN_MOVI               926         926         2           2            05 ×687 · 02 ×239
+B-5    MOVI_CARGOS          32          NU_NUMEFC_MOVI                 926         926         103         5            NULL
+B-5    R_LABO_DIAG          1           NU_NUME_LABO_RLAD              1740        1740        925         4            NULL
+B-5    R_LABO_DIAG          2           ID_TIPO_DIAG_RLAD              1740        1740        4           2            PR ×925 · R1 ×457 · R2 ×243 · R3 ×115
+B-5    R_LABO_DIAG          3           ID_TIPO_RLAD                   1740        1740        1           1            1 ×1740
+B-5    R_LABO_DIAG          4           CD_CODI_DIAG_RLAD              1740        1740        347         5            NULL
+B-5    R_LABO_DIAG          5           NU_ID_RVR_RLAD                 1740        0           0           NULL         NULL
+B-5    R_LABO_DIAG          6           NU_RIESGO_RR_RLAD              1740        1740        1           1            0 ×1740
+
+bloque momento                                      quien          consultas
+------ -------------------------------------------- -------------- -----------
+B-6    cargo hasta 4 horas antes                    otro usuario   672
+B-6    cargo mucho antes                            otro usuario   253
+B-6    cargo hasta 4 horas antes                    misma conexion 1
+
+bloque    hora                    consultas_miradas
+--------- ----------------------- -----------------
+B-7 · FIN 2026-12-22 08:40:18.147 926
+
+
+Hora de finalización: 2026-12-22T08:40:19.0419045-05:00
