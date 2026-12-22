@@ -1033,7 +1033,7 @@ Deducidos cruzando cada campo con la tabla donde guardó su valor, sin una sola 
 | 99 | Lista de RIPS (finalidad, causa externa, tipo de diagnóstico, grupo, modalidad) | `_TEXT` | 130 |
 
 - **Vacío no es fila en blanco:** un texto, memo o lista sin llenar no deja fila.
-- ⚠️ **La obligatoriedad SÍ está en la base** (corregido con el script 3): `VALCONC_HIST1` tiene una columna obligatorio (`NU_OBLI_VAHI1`), mínimo, máximo y decimales por campo y plantilla; `VALCONC_HIST2`, largo, fechas límite y valor por defecto. Falta leerlas (script 4). `NU_ESTMAN_COHI` nunca trae 1 y no sirve para esto.
+- **La obligatoriedad está en `VALCONC_HIST1`**, no en `NU_ESTMAN_COHI` (que nunca trae 1). Ver «Reglas de cada campo».
 - **Uso:** la 870 (100 campos) es el 26 % de las atenciones de la semana y la 844 (175 campos) el 12 %.
 
 ### Cómo se escribe ✅
@@ -1058,21 +1058,61 @@ Por eso no basta el `@Resultado`: todo va en una transacción con `XACT_ABORT ON
 
 ### Listas, fórmulas y dependencias (script 3, `ResultadoHI-R3.rpt`, 30 días) ✅
 
-- **Dónde están:** opciones en `VALCONC_CBO` (31.188 filas, por concepto **y plantilla**); reglas en `VALCONC_HIST1` (76.945) y `VALCONC_HIST2` (30.099). El script 3 no listó esas tres porque tenía un tope de 20.000 filas.
-- **Valores usados:** se vieron en 216 de las 225 listas (usados 3 veces o más), entre ellas las 16 de la 870 (3) y la 844 (13). No es la lista completa: falta lo que nadie eligió.
+- **Dónde están:** opciones en `VALCONC_CBO` (31.188 filas, por concepto **y plantilla**); reglas en `VALCONC_HIST1` (76.945) y `VALCONC_HIST2` (30.099). Las trajo el script 4.
+- **Opciones completas:** en [`plantillas-reglas-real.tsv`](plantillas-reglas-real.tsv).
 - **Fórmulas** (`FORMCONC_HIST`, 20). En la 870: IMC = peso ÷ talla². En la 844, además: cintura ÷ cadera, y depuración de creatinina (Cockcroft-Gault) de hombres y mujeres. Las constantes 140, 72, 85 y 100 son campos de la plantilla.
 - **Dependencias** (`REDEP_CONCEPTO`, 41). En la 870: «Sí» (concepto 92) → «Cuál método» y «Otro» → «Cuál». En la 844, ninguna entre campos propios. ❓ Si CNT oculta, limpia u obliga al campo dependiente lo dice la aplicación, no la base.
-- **Columnas auxiliares:** `NU_VALOR_VLDT` va siempre con valor en `_NUME` y `_TEXT`, y `NU_RIESGO_RR` siempre en `_TEXT`; `NU_ID_AVR`, nunca. ❓ Qué valor llevan: script 4, D-7.
+- **Columnas auxiliares:** `NU_VALOR_VLDT` va siempre con valor en `_NUME` y `_TEXT`, y `NU_RIESGO_RR` siempre en `_TEXT`; `NU_ID_AVR`, nunca. Siempre llevan 0.
 
 ### El cobro (926 consultas de 870 y 844, 7 días) ✅
 
 - **El cargo no lo crea el médico.** En 925 de 926 el cargo (`MOVI_CARGOS`) ya existía y lo hizo **otro usuario**: 672 hasta 4 horas antes y 253 más de 4 horas antes. Queda 1, hecho con la misma conexión del médico.
 - ⇒ AgenIA **no crea cargo ni prestación**: guarda la historia sobre la prestación (`LABORATORIO`) existente. Si el paciente no la tiene, no se escribe y se le avisa al médico que falta la admisión.
-- **Probablemente el médico sí modifica esa prestación.** `ID_CODI_TIDI_LABO`, `ID_CODI_CAEX_LABO` y `TX_CODI_RFF_LABO` (tipo de diagnóstico, causa externa, finalidad: los RIPS) reparten igual que en `HIST_TEMLABO`. Falta ver si admisión los deja vacíos (D-5) y con qué sentencia se actualizan (captura).
+- **El médico sí modifica esa prestación** (script 4, ver «Qué cambia en el cargo»).
 - **`HIST_TEMLABO`:** una fila por consulta, con esos tres datos, el convenio, la modalidad y el grupo.
 - **Diagnósticos (`R_LABO_DIAG`):** `PR` el principal, `R1`, `R2`, `R3` los relacionados; `ID_TIPO_RLAD` = 1 y riesgo 0 siempre.
-- **257 de 926 consultas (28 %) no tienen cita enlazada al cargo**, casi todas de `S39141`. Coinciden en número con el convenio 549 (250), la modalidad de cargo 04 (247) y la tarifa 21.800 (241). ❓ Hipótesis: brigadas o jornadas extramurales; lo confirma D-6. ⇒ La pantalla «Atender» no puede partir solo de la agenda: también de los pacientes admitidos sin cita.
-- **⚠️ Para el hospital:** el cargo trae modalidad 04 en 247 consultas, pero en `HIST_TEMLABO` solo 42 dicen 04 y 836 dicen 01 (intramural). El RIPS puede salir distinto según de dónde se tome.
+- **257 de 926 consultas (28 %) no tienen cita enlazada al cargo.** Son casi todas del convenio 549 (`ONGMIGRACI`, por el código, una ONG de migrantes): modalidad de cargo 04, tarifa 21.800, cargadas por **un solo usuario**. La historia se guarda entre 1 y 5,5 días **después** del cargo. Por fuera de ese convenio casi no hay consultas sin cita ⇒ el piloto puede partir de la agenda.
+- **⚠️ Para el hospital:** en ese convenio el cargo dice modalidad 04 y el médico deja 01 (intramural) en 69 de 100 consultas de la muestra (11 dicen 03 y 20 dicen 04). En el resto coinciden. El RIPS puede salir distinto según de dónde se tome.
+
+### Qué cambia en el cargo cuando el médico guarda (script 4, D-5) ✅
+
+824 cargos de `S39141` y `S39141-1` de 7 días: 784 con historia y 40 sin historia todavía. Se compararon los dos grupos; no se vio la sentencia.
+
+| Dato | Antes (admisión) | Después (médico) |
+|---|---|---|
+| `LABORATORIO.NU_ESHI_LABO` | 0 | **2** (784 de 784) |
+| `LABORATORIO.ID_ESTA_ASIS_LABO` | 0 | **1** |
+| `ID_CODI_TIDI_LABO`, `ID_CODI_CAEX_LABO`, `TX_CODI_RFF_LABO` | nulos | tipo de diagnóstico, causa externa y finalidad |
+| `LABORATORIO.CD_CODI_MEDI_LABO` | igual al del cargo | **el médico que atendió**: distinto del cargo en 411 de 784. `MOVI_CARGOS` conserva el original. En la historia son `CD_MED_REAL_HICL` y `CD_MED_ASIG_HICL` |
+| `CITAS_MEDICAS.NU_ESTA_CIT` | 0 | **1** |
+| `R_LABO_DIAG` | sin filas | los diagnósticos |
+
+- **No cambian:** `NU_ESTA_LABO` (0), `DE_PRES_LABO` (2), `NU_DIIN_LABO` (0), `TX_NOPOS_LABO` (0), la modalidad del cargo.
+- `MOVI_CARGOS.NU_ESTA_MOVI` = 2 solo aparece sin historia (13 casos): probablemente cargo anulado. AgenIA no debe escribir sobre un cargo que no esté en 1.
+- ❓ La captura dirá con qué sentencia y en qué orden se hacen, y si algo más cambia.
+
+### Reglas de cada campo (script 4, `ResultadoHI-R5.rpt`) ✅
+
+Datos limpios: [`plantillas-reglas-real.tsv`](plantillas-reglas-real.tsv), 50 plantillas. Se une con `plantillas-campos-real.tsv` por plantilla y concepto. Es **una regla por concepto en cada plantilla**: si un campo se repite (en la 844, «Otros» tres veces; FC y peso, dos), todas las copias comparten la regla.
+
+| Columna | Qué es | Certeza |
+|---|---|---|
+| `NU_OBLI_VAHI1` | Obligatorio | ✅ Contrastado con lo guardado en una semana: los obligatorios sin límite de edad ni sexo tienen fila en el 99,4-100 % de las atenciones; los no obligatorios de texto corto, en el 42 % |
+| `NU_APLI_VAHI1` | Sexo: 0 todos, 1 hombres, 2 mujeres | ✅ Depuración calculada en hombres 101 + de mujeres 194 = las 295 consultas |
+| `DE_TEMIN`, `DE_TEMAX` | Edad mínima y máxima en que aplica | ✅ FUM 8-50, citología 12-70 |
+| `NU_LONG_VAHI2` | Largo máximo | ✅ Ningún texto guardado lo pasa |
+| `NU_VALI`, `DE_TMIN`, `DE_TMAX` | 1 = se valida el rango. ❓ 2 | Pocos: 28 con valor 1 |
+| `DE_VDEF_VAHI2` | Valor por defecto | ✅ 140, 72, 85 y 100 de la depuración |
+| `NU_FORM_VAHI1` | Calculado | ✅ Coincide con `FORMCONC_HIST` en 870 y 844 |
+| `NU_DECI_VAHI1` | Admite decimales | Por el nombre |
+| `NU_ANTE_VAHI1` | ❓ Antecedente: probablemente CNT trae el valor de la historia anterior | Preguntar a un médico |
+| `NU_EPIC_VAHI1`, `NU_ANTOBS_VAHI1` | ❓ Epicrisis y antecedente obstétrico | Por el nombre |
+
+- **Obligatorios:** 36 campos en la 870 (10 solo para mujeres) y 35 conceptos en la 844. Aparte, sin regla en estas tablas pero presentes en el 100 % de las consultas: diagnóstico principal y las cinco listas de RIPS.
+- **Obligatorio no impide el 0:** en la 870, 5 de 630 consultas guardaron peso y FR en 0, e IMC en 0 en 82. AgenIA no debe copiar eso: que pida el dato o deje escrito que no se tomó.
+- **⚠️ Depuración de hombres:** el rango va de 0 a 100, y un hombre joven puede pasar de 100. ❓ Qué hace CNT en ese caso.
+- **Listas:** las 306 de las plantillas en uso tienen sus opciones, y todo lo guardado en 30 días está entre ellas.
+- **Columnas auxiliares:** `NU_VALOR_VLDT` y `NU_RIESGO_RR` van **siempre en 0** (686.243 valores): se escribe 0.
 
 ### Órdenes: lo que CNT deja fijo en consulta externa ✅
 
@@ -1084,5 +1124,5 @@ Por eso no basta el `@Resultado`: todo va en una transacción con `XACT_ABORT ON
 
 ### Lo que falta ❓
 
-- **Reglas y opciones completas:** `sql/ATENCION_CNT_REGLAS_CAMPOS_SOLO_LECTURA.sql` (script 4, `ESEHSVP`, «D-8 · FIN»). También D-5 a D-7.
-- **El orden exacto de lo que escribe CNT:** los 9 casos de la captura en `PRUEBAS`. En `ResultadoHI-R2_v2.rpt` solo está la foto inicial. El cargo de admisión debe estar hecho **antes** de la foto.
+- **Preguntas para un médico del hospital:** qué trae CNT de la consulta anterior, y qué pasa si un valor se sale del rango.
+- **El orden exacto de lo que escribe CNT:** los 9 casos de la captura en `PRUEBAS`. Nadie los ha hecho: las corridas que hay solo tienen la foto inicial, y quien corre los scripts no tiene CNT instalado; hace falta alguien del hospital. El cargo de admisión debe estar hecho **antes** de la foto.

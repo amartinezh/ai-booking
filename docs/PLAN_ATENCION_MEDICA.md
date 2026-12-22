@@ -1,6 +1,6 @@
 # Atención médica completa en AgenIA, en espejo con CNT
 
-> **Estado (2026-12-22):** aprobado para empezar («inicia con el plan»). **Fase 1 construida y apagada**, en commit y sin desplegar (§7.1). Fase 0: el script de estructura llegó completo; llegaron las listas y el cobro; faltan la captura y el script 4 (§3.1). Las decisiones M1-M8 están aprobadas (§6).
+> **Estado (2026-12-22):** aprobado para empezar («inicia con el plan»). **Fase 1 construida y apagada**, en commit y sin desplegar (§7.1). Fase 0: el script de estructura llegó completo; llegaron las listas y el cobro; llegaron también las reglas de los campos; solo falta la captura (§3.1). Las decisiones M1-M8 están aprobadas (§6).
 
 ## 1. Qué se pide
 
@@ -44,11 +44,11 @@ Lo que los scripts no ven y hay que preguntar o fotografiar: cálculos y validac
 | Script | Estado | Qué dio |
 |---|---|---|
 | 1. Estructura | ✅ Completo (2.ª corrida) | Los 2.746 campos de las 31 plantillas en uso, con tipo y posición; el código de los procedimientos; no hay disparadores. Detalle: `MAPEO_HIS.md` §2.10 |
-| 2. Captura, 9 casos | ❌ Solo la foto inicial | Falta hacer un caso en CNT y dar el segundo F5 en la misma ventana |
+| 2. Captura, 9 casos | ❌ Solo la foto inicial | Necesita a alguien del hospital con CNT conectado a `PRUEBAS`; el script lo corre otra persona desde su SSMS |
 | 3. Listas y cobro | ✅ Completo | El cargo lo hace admisión antes, no el médico: AgenIA no lo crea. Fórmulas, dependencias y valores usados de las listas. No trajo las reglas ni las opciones completas (tope de filas mal puesto) |
-| 4. Reglas de los campos · `sql/ATENCION_CNT_REGLAS_CAMPOS_SOLO_LECTURA.sql` | ⏳ Por correr en `ESEHSVP` | Obligatorios, mínimos y máximos, todas las opciones, y qué cambia el médico en la prestación. Termina en «D-8 · FIN» |
+| 4. Reglas de los campos | ✅ Completo | Obligatorios, límites, sexo, edad y todas las opciones de 50 plantillas (`plantillas-reglas-real.tsv`); qué cambia en la prestación y en la cita cuando el médico guarda |
 
-Con lo recibido ya se puede construir el formulario (Fase 2); las opciones completas y los campos obligatorios se cargan con el script 4. Para escribir en CNT (Fase 3) sigue faltando la captura.
+Con esto el formulario (Fase 2) tiene todo lo que necesita de la base. Para escribir en CNT (Fase 3) sigue faltando la captura.
 
 ## 4. El diseño
 
@@ -70,7 +70,7 @@ CNT no tiene un formulario fijo: cada plantilla (870 consulta externa, 844 crón
 1. El médico escribe un borrador; se guarda solo en AgenIA. A CNT no va nada a medias: CNT guarda la historia una sola vez, al terminar.
 2. Al firmar, AgenIA valida lo mismo que CNT y encola la atención completa, con una huella.
 3. El agente la escribe en CNT en **una sola transacción**: entra todo o no entra nada. Usa los procedimientos de CNT donde existan, pero sin confiar en su respuesta: varios dicen «bien» aunque fallen (`MAPEO_HIS.md` §2.10).
-   **El cargo no lo crea AgenIA:** la historia se guarda sobre la prestación que ya hizo admisión. Si no existe, no se escribe y el médico ve que falta la admisión.
+   **El cargo no lo crea AgenIA:** la historia se guarda sobre la prestación que ya hizo admisión. Si no existe o está anulado, no se escribe y el médico ve que falta la admisión. Sí actualiza la prestación y la cita como lo hace CNT (`MAPEO_HIS.md` §2.10).
 4. **Nunca dos veces.** El agente anota la llave de AgenIA en la base `AGENIA_SYNC` dentro de la misma transacción; un reintento encuentra la anotación y no repite.
 5. **Lee de vuelta** lo que escribió y lo compara campo por campo con la huella. Solo entonces la pantalla dice «Guardada en CNT n.º …».
 6. Si falla, el médico lo ve de inmediato y el caso va a la Bandeja con alerta. La pantalla nunca dice que quedó si no quedó.
@@ -82,7 +82,7 @@ Se amplía el lector que ya funciona: toda la plantilla y todas las atenciones d
 
 ### 4.5 La pantalla del médico
 
-El 28 % de las consultas de la semana no tenía cita enlazada: además de la agenda, el médico necesita la lista de admitidos sin cita.
+Las consultas sin cita son casi todas de un convenio de jornadas (549), con cargos hechos en bloque: el piloto parte de la agenda y ese convenio queda para después.
 
 `Mi Agenda` → paciente → **Atender**: a la izquierda sus antecedentes e historias anteriores; al centro la plantilla; a la derecha diagnósticos y órdenes, con buscador en los catálogos de CNT. Al firmar, los documentos en PDF que el médico imprime hoy (historia y remisión). El motor de documentos ya existe.
 
