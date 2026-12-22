@@ -240,6 +240,16 @@ export const unirConO = (partes: string[]): string =>
     : `${partes.slice(0, -1).join(', ')} o ${partes[partes.length - 1]}`;
 
 /**
+ * ⏳ Hasta cuándo se le guarda un cupo de la lista de espera (2026-12-22: «se lo
+ * tengo apartado hasta las 2:48 p. m.» se leyó como la hora de la cita, y el
+ * paciente terminó cancelando la suya, que era a las 6:30 a. m.).
+ */
+const plazoParaContestar = (hasta: string) =>
+  `⏳ Le guardo este cupo mientras me contesta. Tiene plazo para responder hasta las *${hasta}* (esa no es la hora de la cita).`;
+const plazoParaContestarInformal = (hasta: string) =>
+  `⏳ Te guardo este cupo mientras me contestas. Tienes plazo para responder hasta las *${hasta}* (esa no es la hora de la cita).`;
+
+/**
  * 🚪 Cómo salir de la lista de espera (2026-11-26, docs/PLAN_PERMANENCIA_LISTA_ESPERA.md
  * L4): va en la oferta, en la respuesta al NO y al anotarse. Antes nadie sabía cómo
  * salir y quien lo intentaba recibía «usted sigue en la lista».
@@ -1213,10 +1223,10 @@ const FORMAL = {
     pick([
       `🔔 ${nombre}, tengo buenas noticias.\n\n` +
         `Hay un cupo disponible en *${especialidad}* y usted es la siguiente persona en la lista.\n\n` +
-        `📅 *${fecha}*\n👨‍⚕️ ${doctor}\n\nSe lo tengo apartado hasta las *${hasta}*. ¿Le interesa tomarlo?\n\nResponda *SÍ* para confirmarlo o *NO* si ese horario no le sirve. ${COMO_SALIR_DE_LA_LISTA}`,
+        `📅 *${fecha}*\n👨‍⚕️ ${doctor}\n\n¿Le interesa tomarlo? Responda *SÍ* para confirmarlo o *NO* si ese horario no le sirve.\n\n${plazoParaContestar(hasta)} ${COMO_SALIR_DE_LA_LISTA}`,
       `🔔 ${nombre}, le tengo una buena noticia.\n\n` +
         `Se abrió un espacio para *${especialidad}* y le corresponde a usted, que es la primera persona en espera.\n\n` +
-        `📅 *${fecha}*\n👨‍⚕️ ${doctor}\n\nLe aparté el cupo hasta las *${hasta}*. ¿Desea tomarlo?\n\nConfírmeme con *SÍ* o, si ese horario no le sirve, escriba *NO*. ${COMO_SALIR_DE_LA_LISTA}`,
+        `📅 *${fecha}*\n👨‍⚕️ ${doctor}\n\n¿Desea tomarlo? Confírmeme con *SÍ* o, si ese horario no le sirve, escriba *NO*.\n\n${plazoParaContestar(hasta)} ${COMO_SALIR_DE_LA_LISTA}`,
     ]),
 
   // ⏰ Contestó SÍ después de vencer su oferta y ese cupo ya pasó a otra persona, sin
@@ -1249,20 +1259,20 @@ const FORMAL = {
   ) =>
     `Hola, ${nombre}. 👋 Le escribimos porque usted está en la *lista de espera* y se abrió un cupo para *${especialidad}*:\n\n` +
     `📅 *${fecha}*\n👨‍⚕️ ${doctor}\n\n` +
-    `Se lo tengo apartado hasta las *${hasta}*. ¿Lo toma? Responda *SÍ* para agendarlo o *NO* si ese horario no le sirve. ${COMO_SALIR_DE_LA_LISTA}`,
+    `¿Lo toma? Responda *SÍ* para agendarlo o *NO* si ese horario no le sirve.\n\n${plazoParaContestar(hasta)} ${COMO_SALIR_DE_LA_LISTA}`,
 
   // 🗓️ Contestó la oferta nombrando otro día u otra hora (2026-11-05: «Me sirve
   // para mañana viernes» a un cupo del lunes se agendó el lunes). Se le dice cuál es.
   waitlistOfertaOtroMomento: (fecha: string, doctor: string, hasta: string) =>
     `El cupo que le tengo apartado es el *${fecha}*${doctor ? ` con ${doctor}` : ''}; no tengo otro día ni otra hora para ofrecerle por ahora. 🙏\n\n` +
-    `¿Le sirve ese? Responda *SÍ* para agendarlo o *NO* si no le sirve (seguirá en la lista, en su mismo puesto). Se lo guardo hasta las *${hasta}*.`,
+    `¿Le sirve ese? Responda *SÍ* para agendarlo o *NO* si no le sirve (seguirá en la lista, en su mismo puesto).\n\n${plazoParaContestar(hasta)}`,
 
   // 🗓️ Nombró un día, una hora o una jornada que SÍ es la del cupo, sin decir SÍ o
   // NO («Las citas las necesito en la tarde» a un cupo de la 1:30 p. m.,
   // 2026-12-09): se le confirma cuál es y se le pide su SÍ o su NO.
   waitlistOfertaEseMomento: (fecha: string, doctor: string, hasta: string) =>
     `Le cuento: el cupo que le tengo apartado es el *${fecha}*${doctor ? ` con ${doctor}` : ''}.\n\n` +
-    `¿Lo toma? Responda *SÍ* para agendarlo o *NO* si no le sirve (seguirá en la lista, en su mismo puesto). Se lo guardo hasta las *${hasta}*.`,
+    `¿Lo toma? Responda *SÍ* para agendarlo o *NO* si no le sirve (seguirá en la lista, en su mismo puesto).\n\n${plazoParaContestar(hasta)}`,
 
   // 🗓️ A «¿le anoto en la lista de espera?» contestó con un día o una hora («Y para
   // mañana», «a la 1 o 2 de la tarde», 2026-12-09).
@@ -2881,8 +2891,8 @@ const INFORMAL = {
     hasta: string,
   ) =>
     pick([
-      `🔔 ¡Hey ${nombre}, tengo súper buenas noticias! Hay un cupo para *${especialidad}* y tú eres la siguiente persona en la lista. 🌟\n\n📅 *${fecha}*\n👨‍⚕️ ${doctor}\n\nTe lo aparto hasta las *${hasta}*. ¿Lo tomas? Responde *SÍ* para confirmarte o *NO* si ese horario no te sirve. ${COMO_SALIR_DE_LA_LISTA_INFORMAL}`,
-      `🔔 ¡${nombre}, buena noticia! 🌟 Se abrió un espacio para *${especialidad}* y te toca a ti, eres la primera en espera:\n\n📅 *${fecha}*\n👨‍⚕️ ${doctor}\n\nTienes hasta las *${hasta}* para confirmarme. ¿Te lo dejo? *SÍ* o *NO*. ${COMO_SALIR_DE_LA_LISTA_INFORMAL}`,
+      `🔔 ¡Hey ${nombre}, tengo súper buenas noticias! Hay un cupo para *${especialidad}* y tú eres la siguiente persona en la lista. 🌟\n\n📅 *${fecha}*\n👨‍⚕️ ${doctor}\n\n¿Lo tomas? Responde *SÍ* para confirmarte o *NO* si ese horario no te sirve.\n\n${plazoParaContestarInformal(hasta)} ${COMO_SALIR_DE_LA_LISTA_INFORMAL}`,
+      `🔔 ¡${nombre}, buena noticia! 🌟 Se abrió un espacio para *${especialidad}* y te toca a ti, eres la primera en espera:\n\n📅 *${fecha}*\n👨‍⚕️ ${doctor}\n\n¿Te lo dejo? *SÍ* o *NO*.\n\n${plazoParaContestarInformal(hasta)} ${COMO_SALIR_DE_LA_LISTA_INFORMAL}`,
     ]),
 
   waitlistRespuestaTardia: (fecha: string) =>
@@ -2905,15 +2915,15 @@ const INFORMAL = {
   ) =>
     `¡Hola, ${nombre}! 👋 Te escribimos porque estás en la *lista de espera* y se abrió un cupo para *${especialidad}*:\n\n` +
     `📅 *${fecha}*\n👨‍⚕️ ${doctor}\n\n` +
-    `Te lo tengo apartado hasta las *${hasta}*. ¿Lo tomas? Responde *SÍ* o *NO*. 💚 ${COMO_SALIR_DE_LA_LISTA_INFORMAL}`,
+    `¿Lo tomas? Responde *SÍ* o *NO*. 💚\n\n${plazoParaContestarInformal(hasta)} ${COMO_SALIR_DE_LA_LISTA_INFORMAL}`,
 
   waitlistOfertaOtroMomento: (fecha: string, doctor: string, hasta: string) =>
     `El cupo que te tengo apartado es el *${fecha}*${doctor ? ` con ${doctor}` : ''}; por ahora no tengo otro día ni otra hora para ofrecerte. 🙏\n\n` +
-    `¿Te sirve ese? Responde *SÍ* para agendarlo o *NO* si no te sirve (sigues en la lista, en tu mismo puesto). Te lo guardo hasta las *${hasta}*.`,
+    `¿Te sirve ese? Responde *SÍ* para agendarlo o *NO* si no te sirve (sigues en la lista, en tu mismo puesto).\n\n${plazoParaContestarInformal(hasta)}`,
 
   waitlistOfertaEseMomento: (fecha: string, doctor: string, hasta: string) =>
     `Te cuento: el cupo que te tengo apartado es el *${fecha}*${doctor ? ` con ${doctor}` : ''}.\n\n` +
-    `¿Lo tomas? Responde *SÍ* para agendarlo o *NO* si no te sirve (sigues en la lista, en tu mismo puesto). Te lo guardo hasta las *${hasta}*.`,
+    `¿Lo tomas? Responde *SÍ* para agendarlo o *NO* si no te sirve (sigues en la lista, en tu mismo puesto).\n\n${plazoParaContestarInformal(hasta)}`,
 
   waitlistOptinPreferencia: (servicio: string) =>
     `Por ahora no tengo otros cupos de *${servicio}* para ofrecerte por aquí, ni para ese día ni para esa hora. 🙏\n\n` +

@@ -1,4 +1,5 @@
 import {
+  pideControlDeCronicos,
   servicioQueNoSeAgenda,
   tramiteQueNoEsCita,
 } from './servicio-no-agendable';
@@ -126,6 +127,41 @@ describe('servicioQueNoSeAgenda — servicios que no se agendan por el asistente
     ).toBeNull();
     expect(
       servicioQueNoSeAgenda('me hicieron un electrocardiograma', MENU_HOSPITAL),
+    ).toBeNull();
+  });
+});
+
+describe('control de presión y crónicos (2026-12-22)', () => {
+  it.each([
+    'Para ver si puedo sacar un control para la presión arterial',
+    'No es consulta ambulatorio de medicina general es un control de la presión arterial',
+    'Control de hipertensos',
+    'Control de hipertencion',
+    'Cita de crónicos es un coltrol',
+    'control de diabetes',
+  ])('«%s» → no se agenda por aquí', (texto) => {
+    expect(pideControlDeCronicos(texto)).toBe(true);
+    expect(servicioQueNoSeAgenda(texto, MENU_HOSPITAL)).toBe(
+      'control de presión y crónicos',
+    );
+  });
+
+  it.each([
+    'consulta para iniciar controles de presión arterial y diabetes',
+    'tengo la presión alta y necesito una cita',
+    'Necesito un control médico',
+    'Medicina general',
+    '',
+  ])('«%s» sigue el camino de siempre', (texto) => {
+    expect(pideControlDeCronicos(texto)).toBe(false);
+    expect(servicioQueNoSeAgenda(texto, MENU_HOSPITAL)).toBeNull();
+  });
+
+  it('si la clínica sí lo ofrece por el asistente, no es este caso', () => {
+    expect(
+      servicioQueNoSeAgenda('control de presión', [
+        'Consulta ambularoria control hipertensos',
+      ]),
     ).toBeNull();
   });
 });

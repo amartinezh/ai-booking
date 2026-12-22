@@ -210,6 +210,33 @@ export class InteractionLogService {
   }
 
   /**
+   * 📱 Las citas que se agendaron desde este chat en los últimos 180 días, las más
+   * recientes primero: con ellas se sabe si quien escribe es quien agendó, aunque
+   * la ficha del paciente tenga otro celular (2026-12-22).
+   */
+  async citasAgendadasDesdeElChat(
+    organizationId: string,
+    whatsappId: string,
+  ): Promise<string[]> {
+    const filas = await this.prisma.interactionLog.findMany({
+      where: {
+        organizationId,
+        whatsappId,
+        status: InteractionStatus.BOOKING_CONFIRMED,
+        createdAt: { gte: new Date(Date.now() - 180 * 24 * 3_600_000) },
+      },
+      select: { metadata: true },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    return filas.flatMap(({ metadata }) => {
+      const id = (metadata as { appointmentId?: unknown } | null)
+        ?.appointmentId;
+      return typeof id === 'string' && id ? [id] : [];
+    });
+  }
+
+  /**
    * Helper: registrar entrada a waitlist (evento de negocio)
    */
   async logWaitlistJoined(params: {

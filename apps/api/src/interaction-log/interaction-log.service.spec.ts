@@ -35,6 +35,25 @@ describe('InteractionLogService', () => {
     jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
   });
 
+  it('citasAgendadasDesdeElChat: solo las confirmadas en ese chat de esa clínica', async () => {
+    const findMany = jest
+      .fn()
+      .mockResolvedValue([
+        { metadata: { appointmentId: 'apt-1' } },
+        { metadata: null },
+        { metadata: { appointmentId: 7 } },
+      ]);
+    Object.assign(prisma.interactionLog, { findMany });
+    expect(await service.citasAgendadasDesdeElChat('org-1', '57300')).toEqual([
+      'apt-1',
+    ]);
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      organizationId: 'org-1',
+      whatsappId: '57300',
+      status: InteractionStatus.BOOKING_CONFIRMED,
+    });
+  });
+
   describe('log — el camino base', () => {
     it('escribe la fila con lo que se le pasó', async () => {
       await service.log({

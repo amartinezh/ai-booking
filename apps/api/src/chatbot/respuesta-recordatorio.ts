@@ -69,8 +69,9 @@ const sinTildes = (texto: string): string =>
 
 // Solo con «número», «persona» o «nombre» de por medio: «están equivocados, mi cita
 // es el jueves» habla de la cita, no del teléfono.
+// «Está confundido de número» (2026-12-11) dice lo mismo.
 const NUMERO_EQUIVOCADO =
-  /\b(equivoc\w* de (numero|persona|celular|telefono|whatsapp)|(numero|celular|telefono) (esta |es )?equivocad\w*|no conozco a (esa |ese |esta |este |la |el |dicha |dicho )?(persona|senora|senor|senorita|paciente)|no conozco a nadie (con ese nombre|que se llame)|(este|ese) (numero|celular|telefono) no es de|(este|ese) no es el (numero|celular|telefono) de)\b/;
+  /\b((equivoc|confundid)\w* de (numero|persona|celular|telefono|whatsapp)|(numero|celular|telefono) (esta |es )?(equivocad|confundid)\w*|no conozco a (esa |ese |esta |este |la |el |dicha |dicho )?(persona|senora|senor|senorita|paciente)|no conozco a nadie (con ese nombre|que se llame)|(este|ese) (numero|celular|telefono) no es de|(este|ese) no es el (numero|celular|telefono) de)\b/;
 
 // La contestadora automática de un negocio (2026-10-15: «Gracias por comunicarte al
 // restaurante Donde jacky. ¿Cómo podemos ayudarte?🥰»). Frases que un paciente no

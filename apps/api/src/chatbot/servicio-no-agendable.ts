@@ -24,6 +24,18 @@ const normalizar = (texto: string): string =>
     .trim();
 
 /**
+ * Control de presión, de diabetes o de crónicos (2026-12-22: «sacar un control para
+ * la presión arterial» se tomó como medicina general). Son del programa del
+ * hospital. Exige que pida un control, o la cita o el programa de esos pacientes:
+ * «tengo la presión alta» es una consulta de medicina general.
+ */
+const CONTROL_DE_CRONICOS =
+  /\bco[nl]trol(es)?\b(?: \w+){0,3}? (presion|tension|hipertens\w*|hipertenc\w*|diabet\w*|cronic\w*)\b|\b(cita|consulta|programa) (de |para |del )?(los |el |la )?(hipertensos?|cronicos)\b/;
+
+/** Quien va a EMPEZAR los controles pide antes una consulta de medicina general. */
+const APENAS_EMPIEZA = /\b(inici\w*|empezar|comenzar|ingres\w*|primera vez)\b/;
+
+/**
  * En orden: «ecografía obstétrica» es una ecografía, no ginecología, y «lectura
  * de exámenes de sangre» es una lectura, no laboratorio.
  */
@@ -41,6 +53,7 @@ const SERVICIOS: ReadonlyArray<{ etiqueta: string; patron: RegExp }> = [
     patron:
       /\b(lectura|leer|lean|revisar|revision|entrega|entregar)\b(?: \w+){0,3}? (examen\w*|ecsamen\w*|exsamen\w*|resultado\w*|laboratorio\w*|paraclinico\w*)\b|\bpara (el |los |unos |mis |un )?resultados? de (los |unos |mis )?(examen\w*|ecsamen\w*|exsamen\w*|laboratorio\w*|paraclinico\w*)\b|^((consulta|cita) )?(de |para |por )?(el |los |unos |mis )?resultados? (de )?(los |unos |mis )?(examen\w*|ecsamen\w*|exsamen\w*|paraclinico\w*)\b|\b(consulta|cita) (de |para |por )?(el |los |unos |mis )?resultados? (de )?(los |unos |mis )?(examen\w*|ecsamen\w*|exsamen\w*|paraclinico\w*)\b/,
   },
+  { etiqueta: 'control de presión y crónicos', patron: CONTROL_DE_CRONICOS },
   {
     etiqueta: 'odontología',
     patron:
@@ -97,11 +110,21 @@ export function servicioQueNoSeAgenda(
   const menu = serviciosDelMenu.map(normalizar);
   for (const { etiqueta, patron } of SERVICIOS) {
     if (!patron.test(t)) continue;
+    if (patron === CONTROL_DE_CRONICOS && APENAS_EMPIEZA.test(t)) continue;
     // Está en el menú: se agenda por aquí, no es este caso.
     if (menu.some((nombre) => patron.test(nombre))) return null;
     return etiqueta;
   }
   return null;
+}
+
+/** ¿Pide un control de presión, de diabetes o de crónicos? */
+export function pideControlDeCronicos(
+  texto: string | null | undefined,
+): boolean {
+  if (!texto) return false;
+  const t = normalizar(texto);
+  return CONTROL_DE_CRONICOS.test(t) && !APENAS_EMPIEZA.test(t);
 }
 
 /**

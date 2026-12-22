@@ -65,6 +65,7 @@ import {
 } from './nombre-paciente-nuevo';
 import { esPreguntaEnVezDeRespuesta } from './pregunta-al-confirmar';
 import {
+  pideControlDeCronicos,
   servicioQueNoSeAgenda,
   tramiteQueNoEsCita,
 } from './servicio-no-agendable';
@@ -9637,6 +9638,44 @@ export class ChatbotService implements OnModuleInit {
       return;
     }
 
+    // 🫀 «Un control para la presión arterial» (2026-12-22): lo tomaba como
+    // medicina general y, al aclararlo, «esa EPS no aparece». Es del programa de
+    // crónicos: con quién comunicarse y el menú, sin guardar nada de ese mensaje.
+    if (
+      text &&
+      (currentState === ChatState.IDLE ||
+        currentState === ChatState.AWAITING_SPECIALTY ||
+        currentState === ChatState.AWAITING_EPS) &&
+      pideControlDeCronicos(text)
+    ) {
+      const menu = await this.buildServiceMenu(organizationId, senderId);
+      const pedido =
+        menu.count > 0 ? servicioQueNoSeAgenda(text, menu.nombres) : null;
+      if (pedido) {
+        await this.redis.del(
+          `temp_especialidad:${organizationId}:${senderId}`,
+          `temp_especialidad_id:${organizationId}:${senderId}`,
+        );
+        const reply = MSGS.servicioNoSeAgendaPorAqui(
+          pedido,
+          this.contactoDe(MSGS, org),
+          menu.lineas,
+        );
+        await this.smartReply(organizationId, senderId, reply);
+        await this.setUserState(
+          organizationId,
+          senderId,
+          ChatState.AWAITING_SPECIALTY,
+        );
+        await this.auditSuccess(senderId, organizationId, {
+          userMessage: text,
+          botReply: reply,
+          metadata: { step: 'SERVICIO_NO_AGENDABLE', pedido },
+        });
+        return;
+      }
+    }
+
     // ══════════════════════════════════════════════════════════
     // MEMORIA A CORTO PLAZO (cascada de contexto)
     // ══════════════════════════════════════════════════════════
@@ -18056,7 +18095,17 @@ export class ChatbotService implements OnModuleInit {
       return;
     }
 
-    if (!this.perfilEsDelRemitente(patient, senderId)) {
+    // 📱 Desde otro número que el de la ficha, solo las citas que agendó este
+    // mismo chat (2026-12-22); si no hay ninguna, se rechaza como siempre.
+    const esSuNumero = this.perfilEsDelRemitente(patient, senderId);
+    const agendadasAqui = esSuNumero
+      ? []
+      : await this.citasVigentesAgendadasAqui(
+          organizationId,
+          senderId,
+          patient.id,
+        );
+    if (!esSuNumero && agendadasAqui.length === 0) {
       await this.rechazarCitaDeOtroCanal({
         organizationId,
         senderId,
@@ -18092,6 +18141,7 @@ export class ChatbotService implements OnModuleInit {
     const activeAppointments = await this.prisma.appointment.findMany({
       where: {
         patientId: patient.id,
+        ...(esSuNumero ? {} : { id: { in: agendadasAqui } }),
         status: 'SCHEDULED',
         scheduleSlot: { startTime: { gte: new Date() } },
         ...CITA_EN_ALCANCE_DEL_BOT,
@@ -18287,6 +18337,46 @@ export class ChatbotService implements OnModuleInit {
   }
 
   /**
+   * 📱 Las citas próximas de este paciente que agendó ESTE mismo chat
+   * (2026-12-22): una persona agendó por la lista de espera, el hospital tenía otro
+   * celular en su ficha y, al pedir cambiarla desde el mismo chat, recibió «solo
+   * desde el número registrado». Quien la agendó puede cancelarla o cambiarla.
+   * Solo esas: las que puso el hospital, o se agendaron desde otro número, siguen
+   * pidiendo el número de la ficha. Si no se puede saber, ninguna.
+   */
+  private async citasVigentesAgendadasAqui(
+    organizationId: string,
+    senderId: string,
+    patientId: string,
+  ): Promise<string[]> {
+    try {
+      const ids = await this.interactionLog.citasAgendadasDesdeElChat(
+        organizationId,
+        senderId,
+      );
+      if (ids.length === 0) return [];
+      const citas = await this.prisma.appointment.findMany({
+        where: {
+          organizationId,
+          patientId,
+          id: { in: ids },
+          status: 'SCHEDULED',
+          origin: { in: ['WHATSAPP', 'TELEGRAM'] },
+          scheduleSlot: { startTime: { gte: new Date() } },
+          ...CITA_EN_ALCANCE_DEL_BOT,
+        },
+        select: { id: true },
+      });
+      return citas.map((c) => c.id);
+    } catch (error: unknown) {
+      this.logger.error(
+        `No se pudo revisar qué citas agendó este chat (org ${organizationId}): ${getErrorMessage(error)}`,
+      );
+      return [];
+    }
+  }
+
+  /**
    * ¿El paciente tiene citas próximas fuera del bot (médico SIN «WhatsApp ON» o
    * servicio inactivo)?
    */
@@ -18422,7 +18512,17 @@ export class ChatbotService implements OnModuleInit {
       return;
     }
 
-    if (!this.perfilEsDelRemitente(patient, senderId)) {
+    // 📱 Desde otro número que el de la ficha, solo las citas que agendó este
+    // mismo chat (2026-12-22); si no hay ninguna, se rechaza como siempre.
+    const esSuNumero = this.perfilEsDelRemitente(patient, senderId);
+    const agendadasAqui = esSuNumero
+      ? []
+      : await this.citasVigentesAgendadasAqui(
+          organizationId,
+          senderId,
+          patient.id,
+        );
+    if (!esSuNumero && agendadasAqui.length === 0) {
       await this.rechazarCitaDeOtroCanal({
         organizationId,
         senderId,
@@ -18458,6 +18558,7 @@ export class ChatbotService implements OnModuleInit {
     const activeAppointments = await this.prisma.appointment.findMany({
       where: {
         patientId: patient.id,
+        ...(esSuNumero ? {} : { id: { in: agendadasAqui } }),
         status: 'SCHEDULED',
         scheduleSlot: { startTime: { gte: new Date() } },
         ...CITA_EN_ALCANCE_DEL_BOT,

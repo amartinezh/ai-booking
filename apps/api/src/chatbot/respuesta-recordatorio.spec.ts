@@ -163,6 +163,9 @@ describe('clasificarRespuestaAlBot', () => {
 
   it.each([
     'Vicentico está equivocado de número',
+    // 2026-12-11: no se entendió, y un minuto después insistió «no está equivocado…».
+    'hola buenas está confundido de número',
+    'no está equivocado de número',
     'Número equivocado',
     'No conozco a esa persona',
     'Este número no es de ella',

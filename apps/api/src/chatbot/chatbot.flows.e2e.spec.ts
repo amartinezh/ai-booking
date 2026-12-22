@@ -280,7 +280,11 @@ function createPrisma(db: Db) {
       findMany: jest.fn(({ where }: any) =>
         db.appointments
           .filter(
-            (a) => a.patientId === where.patientId && a.status === where.status,
+            (a) =>
+              a.patientId === where.patientId &&
+              a.status === where.status &&
+              (!where.id?.in || where.id.in.includes(a.id)) &&
+              (!where.origin?.in || where.origin.in.includes(a.origin)),
           )
           .map((a) => ({
             ...a,
@@ -2951,6 +2955,81 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       expect([null, ChatState.IDLE]).toContain(await state());
     });
 
+    // 2026-12-22: agendó por la lista de espera, la ficha tenía otro celular y al
+    // pedir cambiarla desde el mismo chat recibió «solo desde el número registrado».
+    describe('🔐📱 2.10b la ficha tiene otro celular, pero la cita la agendó este chat', () => {
+      const CEDULA_OTRO = '1099887766';
+      beforeEach(() => {
+        db.patients.push({
+          id: 'pat-otro',
+          cedula: CEDULA_OTRO,
+          fullName: 'María Gómez',
+          organizationId: ORG_ID,
+          whatsappId: '573009998877',
+        });
+        for (const [id, fecha, medico] of [
+          ['del-chat', FECHA_A, 'Ana Pérez'],
+          ['del-hospital', FECHA_B, 'Luis Rojas'],
+        ] as const) {
+          const s = slotRow(`slot-${id}`, fecha, medico, SVC_MEDICINA);
+          s.isAvailable = false;
+          db.slots.push(s);
+          db.appointments.push({
+            id: `apt-${id}`,
+            patientId: 'pat-otro',
+            scheduleSlotId: s.id,
+            status: 'SCHEDULED',
+            origin: id === 'del-chat' ? 'WHATSAPP' : 'MIRROR',
+            organizationId: ORG_ID,
+          });
+        }
+        interactionLog.citasAgendadasDesdeElChat = jest.fn(async () => [
+          'apt-del-chat',
+        ]);
+      });
+
+      it('la puede cancelar, y solo esa: la del hospital ni se nombra', async () => {
+        await say('cancelar cita');
+        await say(CEDULA_OTRO);
+        expect(lastSent()).toContain('Ana Pérez');
+        expect(sent().join('\n')).not.toContain('Luis Rojas');
+        await say('SI');
+        expect(db.appointments[0].status).toBe('CANCELLED');
+        expect(db.appointments[1].status).toBe('SCHEDULED');
+      });
+
+      it('la puede cambiar: no recibe «desde el número registrado»', async () => {
+        await say('cambiar cita');
+        await say(CEDULA_OTRO);
+        expect(sent().join('\n')).not.toContain('Por seguridad');
+        expect(sent().join('\n')).not.toContain('Luis Rojas');
+        expect(interactionLog.logFailure).not.toHaveBeenCalledWith(
+          expect.objectContaining({ reason: 'PATIENT_CHANNEL_MISMATCH' }),
+        );
+      });
+
+      it.each([
+        ['este chat no agendó nada', async () => []],
+        ['la cita que agendó es de otra persona', async () => ['apt-ajena']],
+        [
+          'no se pudo consultar',
+          async () => {
+            throw new Error('BD caída');
+          },
+        ],
+      ])('🛡️ %s: se rechaza como siempre', async (_caso, consulta) => {
+        interactionLog.citasAgendadasDesdeElChat = jest.fn(consulta as any);
+        await say('cancelar cita');
+        await say(CEDULA_OTRO);
+        expect(lastSent()).toContain(
+          'Por seguridad, solo puedo cancelar una cita',
+        );
+        expect(db.appointments.every((a) => a.status === 'SCHEDULED')).toBe(
+          true,
+        );
+      });
+    });
+
     it('2.5 cédula sin citas → entra al loop de reintento y NO penaliza reintentos', async () => {
       db.patients.push({
         id: 'pat-1',
@@ -4669,7 +4748,9 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
           expect(r).toContain('lista de espera');
           expect(r).toContain('*Medicina General*');
           expect(r).toContain('Ana Pérez');
-          expect(r).toContain('Se lo tengo apartado hasta las');
+          expect(r).toContain('Tiene plazo para responder hasta las');
+          // 2026-12-22: la hora del plazo se leyó como la hora de la cita.
+          expect(r).toContain('esa no es la hora de la cita');
           expect(r).not.toMatch(/¿Qué servicio|servicios/i);
           expect(await state()).toBe(ChatState.AWAITING_WAITLIST_CONFIRM);
           expect(waitlist.confirmFromWaitlist).not.toHaveBeenCalled();
@@ -4689,7 +4770,7 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
         expect(await ofrecer('PLANTILLA')).toBe(true);
         waitlist.ofertaPendiente.mockResolvedValue(null);
         await say('Buenas tardes');
-        expect(lastSent()).not.toContain('Se lo tengo apartado');
+        expect(lastSent()).not.toContain('plazo para responder');
         expect(await state()).not.toBe(ChatState.AWAITING_WAITLIST_CONFIRM);
       });
 
@@ -4886,7 +4967,7 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
           expiresAt: new Date(Date.now() + 60 * 60_000),
         });
         await say('Hola');
-        expect(lastSent()).toContain('Se lo tengo apartado hasta las');
+        expect(lastSent()).toContain('Tiene plazo para responder hasta las');
         expect(await state()).toBe(ChatState.AWAITING_WAITLIST_CONFIRM);
       });
 
@@ -7494,6 +7575,35 @@ describe('ChatbotService — flujos completos de citas (E2E conversacional)', ()
       // Y si necesita medicina general, sigue como siempre.
       await say('A');
       expect(await state()).toBe(ChatState.AWAITING_EPS);
+    });
+
+    // 2026-12-22: «sacar un control para la presión arterial» se tomó como medicina
+    // general, y al aclararlo recibió «esa EPS no aparece».
+    it('12.5a 🫀 control de presión en el primer mensaje, aunque la IA lo lea como medicina general', async () => {
+      provider.extractSchedulingIntent.mockResolvedValueOnce({
+        ...(await provider.extractSchedulingIntent('x')),
+        intent: 'agendar_cita',
+        especialidad: 'Medicina General',
+      });
+      await say('Para ver si puedo sacar un control para la presión arterial');
+      expect(lastSent()).toContain(
+        'no se agendan citas de *control de presión y crónicos*',
+      );
+      expect(lastSent()).toContain('6068538838');
+      expect(sent().join('\n')).not.toContain('ya tomé nota');
+      expect(await state()).toBe(ChatState.AWAITING_SPECIALTY);
+
+      await say('A');
+      expect(await state()).toBe(ChatState.AWAITING_EPS);
+
+      await say(
+        'No es consulta ambulatorio de medicina general es un control de la presión arterial',
+      );
+      expect(lastSent()).toContain('control de presión y crónicos');
+      expect(await state()).toBe(ChatState.AWAITING_SPECIALTY);
+      expect(interactionLog.logFailure).not.toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'EPS_NOT_FOUND' }),
+      );
     });
 
     // 2026-12-02: de 10 a 17 personas por semana pedían «lectura de exámenes» y
