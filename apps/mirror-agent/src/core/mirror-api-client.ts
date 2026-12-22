@@ -19,7 +19,10 @@ import type {
   HisLookupRequestDto,
   HisLookupResultInput,
   HisLookupResultOutput,
+  EstadoHistoriaAgente,
   EstadoResumenesAgente,
+  HistoriaClinicaInput,
+  HistoriaClinicaResult,
   ResumenesAtencionInput,
   ResumenesAtencionResult,
   ZonaRuralEstado,
@@ -61,6 +64,11 @@ export interface MirrorApiClient {
    * hospital» apagado —el estado al desplegar— el estado dice `leer: false`.
    */
   getAttentionSummaryState(): Promise<EstadoResumenesAgente>;
+  /** Historia clínica para el médico (docs/PLAN_ATENCION_MEDICA.md, Fase 1). */
+  getClinicalHistoryState(): Promise<EstadoHistoriaAgente>;
+  pushClinicalHistory(
+    input: HistoriaClinicaInput,
+  ): Promise<HistoriaClinicaResult>;
   pushAttentionSummaries(
     input: ResumenesAtencionInput,
   ): Promise<ResumenesAtencionResult>;
@@ -266,6 +274,16 @@ export class HttpMirrorApiClient implements MirrorApiClient {
 
   getAttentionSummaryState(): Promise<EstadoResumenesAgente> {
     return this.request('GET', '/mirror/attention-summaries/state');
+  }
+
+  getClinicalHistoryState(): Promise<EstadoHistoriaAgente> {
+    return this.request('GET', '/mirror/clinical-history/state');
+  }
+
+  pushClinicalHistory(
+    input: HistoriaClinicaInput,
+  ): Promise<HistoriaClinicaResult> {
+    return this.request('POST', '/mirror/clinical-history', input);
   }
 
   getRuralZoneState(): Promise<ZonaRuralEstado> {

@@ -252,16 +252,19 @@ export async function leerResumenesDeAtencion(
   pool: sql.ConnectionPool,
   timeZone: string,
   numerosTexto: string[],
-  camposPlantilla: CampoPlantillaResumen[] | null,
+  /** `null` = los de por defecto; `NINGUNO` = sin campos (los lee historia-clinica.ts, completos). */
+  camposPlantilla: CampoPlantillaResumen[] | null | 'NINGUNO',
 ): Promise<ResumenAtencionHis[]> {
   const numeros = [
     ...new Set(numerosTexto.filter((x) => /^\d+$/.test(x)).map(Number)),
   ];
   if (numeros.length === 0) return [];
   const campos =
-    camposPlantilla && camposPlantilla.length > 0
-      ? camposPlantilla
-      : CAMPOS_RESUMEN_POR_DEFECTO;
+    camposPlantilla === 'NINGUNO'
+      ? []
+      : camposPlantilla && camposPlantilla.length > 0
+        ? camposPlantilla
+        : CAMPOS_RESUMEN_POR_DEFECTO;
 
   // (a) Cabecera: historia, paciente, médico, plantilla y convenio.
   const rc = pool.request();

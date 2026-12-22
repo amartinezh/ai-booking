@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Bell, Loader2 } from 'lucide-react';
@@ -52,6 +53,7 @@ export default function DashboardClient({
     desdeHoy = false,
     hayMas = false,
     tope,
+    historiaDelHospital = false,
 }: {
     appointments: DashboardAppointment[],
     epsList: { id: string; name: string }[],
@@ -62,6 +64,8 @@ export default function DashboardClient({
     /** Quedaron citas por fuera del tope de filas. */
     hayMas?: boolean,
     tope?: number,
+    /** El médico puede abrir la historia que trae el hospital (docs/PLAN_ATENCION_MEDICA.md). */
+    historiaDelHospital?: boolean,
 }) {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -302,6 +306,16 @@ export default function DashboardClient({
                                         </td>
 
                                         <td className="px-6 py-5 whitespace-nowrap text-right space-y-2">
+                                            {historiaDelHospital && role === 'DOCTOR' && apt.status === 'SCHEDULED' && (
+                                                <Link
+                                                    href={`/dashboard/historia/${apt.id}`}
+                                                    // Entrar queda anotado: no se precarga.
+                                                    prefetch={false}
+                                                    className="block w-full text-center text-xs font-semibold px-3 py-1.5 rounded-md border border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors dark:border-blue-800/40 dark:bg-blue-900/20 dark:text-blue-300"
+                                                >
+                                                    Historia del hospital
+                                                </Link>
+                                            )}
                                             {apt.status === 'SCHEDULED' && apt.attendanceStatus === 'ATTENDED' && role === 'DOCTOR' && (
                                                 <>
                                                     {!apt.clinicalRecord && (

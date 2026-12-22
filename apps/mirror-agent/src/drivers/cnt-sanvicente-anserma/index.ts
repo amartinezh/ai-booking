@@ -18,7 +18,12 @@ import {
   detectarAtencionesTerminadas,
   leerResumenesDeAtencion,
 } from './resumen-atencion';
-import type { CampoPlantillaResumen, ResumenAtencionHis } from '@agenia/shared';
+import { leerHistoriaDelPaciente } from './historia-clinica';
+import type {
+  CampoPlantillaResumen,
+  HistoriaClinicaHis,
+  ResumenAtencionHis,
+} from '@agenia/shared';
 import {
   AnsermaMapping,
   feHoraCitAIsoOrNull,
@@ -1434,6 +1439,15 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
       numeros,
       camposPlantilla,
     );
+  }
+
+  /** Historia clínica para el médico (docs/PLAN_ATENCION_MEDICA.md, Fase 1). */
+  async fetchPatientHistory(p: {
+    documento: string;
+    desde: string | null;
+    limite: number;
+  }): Promise<HistoriaClinicaHis[]> {
+    return leerHistoriaDelPaciente(this.requirePool(), this.timeZone, p);
   }
 
   /**

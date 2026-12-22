@@ -881,6 +881,7 @@ export {
   validarResumenAtencion,
   validarRevision,
 } from './src/resumen-atencion';
+export * from './src/historia-clinica';
 export type {
   CambioLecturaResumen,
   CampoPlantillaResumen,

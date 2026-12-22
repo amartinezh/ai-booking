@@ -94,3 +94,27 @@ describe('DashboardClient — asistencia registrada por el hospital', () => {
         expect(fila('Paciente w2')).toHaveTextContent('ATENDIDA');
     });
 });
+
+describe('Historia del hospital en Mi Agenda (docs/PLAN_ATENCION_MEDICA.md, Fase 1)', () => {
+    const conHistoria = (role: string, historiaDelHospital: boolean) =>
+        render(
+            <DashboardClient
+                role={role}
+                epsList={[]}
+                doctorsList={[]}
+                appointments={[cita('77', 'WHATSAPP', 'PENDING')]}
+                historiaDelHospital={historiaDelHospital}
+            />,
+        );
+
+    it('el médico la ve en su cita, aunque el paciente todavía esté en espera', () => {
+        conHistoria('DOCTOR', true);
+        expect(screen.getByRole('link', { name: 'Historia del hospital' })).toHaveAttribute('href', '/dashboard/historia/77');
+    });
+
+    it('apagada, o para otro rol, no aparece', () => {
+        conHistoria('DOCTOR', false);
+        conHistoria('ORG_ADMIN', true);
+        expect(screen.queryByRole('link', { name: 'Historia del hospital' })).toBeNull();
+    });
+});

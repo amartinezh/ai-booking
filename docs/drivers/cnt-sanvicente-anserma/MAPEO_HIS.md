@@ -1008,3 +1008,13 @@ Misma ventana que la ronda 5 (piloto 2.949 consultas; consulta externa sin urgen
   - ¿Cómo agenda hoy el paciente la cita de la remisión interna (99 % de las remisiones)? ¿Necesita autorización de la EPS?
   - Las 72 horas de vigencia de una fórmula posfechada, ¿cuentan desde su fecha?
   - Avisarle a TI: las trazas del SQL Profiler guardadas como tablas en `ESEHSVP` (`trace`, `_01trazarips`…) dejan sentencias con datos de pacientes a la vista de cualquiera con lectura.
+
+## §2.10 · Atención médica completa — primera corrida (2026-12-22)
+
+Para [`docs/PLAN_ATENCION_MEDICA.md`](../../PLAN_ATENCION_MEDICA.md). Script: `sql/ATENCION_CNT_ESTRUCTURA_SOLO_LECTURA.sql`, corrido en `ESEHSVP`; llegaron solo los bloques A-1 (columnas) y A-2 (llaves).
+
+- **Columnas:** las 807 están en [`atencion-esquema-real.tsv`](atencion-esquema-real.tsv).
+- **Valores de la plantilla:** cada tabla `DATOS_PLANTILLA_*` tiene como llave la plantilla llena y el índice del campo. Hay una quinta que no se conocía, `DATOS_PLANTILLA_GRAF` (gráficos), que el agente no lee.
+- **`R_PLAN_CONC`** guarda la posición de cada campo en la pantalla (`NU_TOP_RPC`, `NU_LEFT_RPC`, `NU_WIDTH_RPC`, `NU_HEIGHT_RPC`) y `CONCEPTO_HIST.NU_TIPO_COHI` su tipo. ❓ Qué significa cada código de tipo: bloque A-5 de la segunda corrida.
+- **Cobro:** la atención cuelga de `LABORATORIO`, y esta de `MOVI_CARGOS`. ❓ Qué llena CNT ahí al guardar: script de captura.
+- ❓ **Falta:** disparadores, código de los procedimientos `PA_Ins/Upd/Del_*`, plantillas con sus campos y listas desplegables (A-3 a A-8), y los 9 casos de captura en `PRUEBAS`.

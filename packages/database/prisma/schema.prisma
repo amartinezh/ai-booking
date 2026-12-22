@@ -54,6 +54,8 @@ model Organization {
   // Resúmenes de la atención leídos del HIS (docs/PLAN_RESUMEN_ATENCION.md).
   attentionSummaries      AttentionSummary[]
   attentionSummaryOptOuts AttentionSummaryOptOut[]
+  clinicalHistoryRecords  ClinicalHistoryRecord[]
+  clinicalHistorySyncs    ClinicalHistorySync[]
 
   // Configuración de voz/audio (TTS) por clínica (1:1) — pitch, rate, voz, codec
   audioConfig OrganizationAudioConfig?
@@ -1133,12 +1135,14 @@ model PatientProfile {
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  appointments       Appointment[]
-  clinicalRecords    ClinicalRecord[]
-  informedConsents   InformedConsent[]
-  waitlistEntries    WaitlistEntry[]
-  chatSurveys        ChatSurvey[]
-  attentionSummaries AttentionSummary[]
+  appointments           Appointment[]
+  clinicalRecords        ClinicalRecord[]
+  informedConsents       InformedConsent[]
+  waitlistEntries        WaitlistEntry[]
+  chatSurveys            ChatSurvey[]
+  attentionSummaries     AttentionSummary[]
+  clinicalHistoryRecords ClinicalHistoryRecord[]
+  clinicalHistorySync    ClinicalHistorySync?
 
   // 🏢 TENANT ISOLATION — obligatorio: todo paciente pertenece a una clínica.
   organizationId String
@@ -1409,6 +1413,63 @@ model AttentionSummary {
   @@index([organizationId, attendedAt])
   @@index([contentExpiresAt])
   @@index([patientProfileId])
+}
+
+// 🩺 Historia clínica del hospital, completa, para el médico que atiende
+// (docs/PLAN_ATENCION_MEDICA.md, Fase 1). La trae el agente para los pacientes
+// con cita cercana. A diferencia de `AttentionSummary`, no se purga y no se le
+// envía a nadie. `content` (`HistoriaClinicaHis`) va CIFRADO; las demás columnas
+// son las que necesita la lista.
+model ClinicalHistoryRecord {
+  id               String         @id @default(uuid())
+  organizationId   String
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  patientProfileId String
+  patientProfile   PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Restrict)
+
+  // Número de la historia en el HIS (en Anserma, `NU_NUME_HICL`).
+  hisKey      String
+  parentKey   String?
+  kind        String // CON, EVC, NEN, PRC…
+  attendedAt  DateTime
+  serviceCode String?
+  serviceName String?
+  doctorName  String?
+
+  content     String @db.Text
+  contentHash String
+  version     Int    @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  revisions ClinicalHistoryRevision[]
+
+  @@unique([organizationId, hisKey])
+  @@index([patientProfileId, attendedAt])
+}
+
+// Lo que decía una historia antes de que cambiara en el HIS: nada se pisa.
+model ClinicalHistoryRevision {
+  id        String                @id @default(uuid())
+  recordId  String
+  record    ClinicalHistoryRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  version   Int
+  content   String                @db.Text
+  createdAt DateTime              @default(now())
+
+  @@unique([recordId, version])
+}
+
+// Cuándo quedó al día la historia de un paciente.
+model ClinicalHistorySync {
+  patientProfileId String         @id
+  patientProfile   PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Cascade)
+  organizationId   String
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  syncedAt         DateTime
+
+  @@index([organizationId])
 }
 
 // 🔗 Enlace a la página del resumen (`/resumen/<token>`, plan §3.5). El token
@@ -2995,6 +3056,11 @@ model HospitalMirrorConfig {
   // (2026-11-19); null = su última vuelta salió bien o el agente no lo informa.
   // Lo lee la alerta «la lectura se detuvo» para decir por qué.
   resumenAtencionError    String?
+
+  // 🩺 HISTORIA CLÍNICA DEL HOSPITAL (docs/PLAN_ATENCION_MEDICA.md, Fase 1).
+  // { leerDelHospital: boolean }. null o cualquier otra cosa = apagada
+  // (`leerHistoriaEncendida` en @agenia/shared).
+  historiaClinica Json?
 
   // 🌾 Lista de pacientes de zona rural (sábados solo para el campo,
   // 2026-11-19): cuándo terminó el agente de mandarla por última vez y cuántos

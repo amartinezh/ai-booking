@@ -7,6 +7,7 @@ import type {
   HisLookupAppointment,
   HisLookupRequestDto,
   HisNoticeCandidate,
+  HistoriaClinicaHis,
   ResumenAtencionHis,
 } from '@agenia/shared';
 
@@ -309,6 +310,29 @@ export function isAttentionSummaryCapable(
   return (
     typeof d.detectFinishedAttentions === 'function' &&
     typeof d.fetchAttentionSummaries === 'function'
+  );
+}
+
+/**
+ * 🩺 Historia clínica para el médico (docs/PLAN_ATENCION_MEDICA.md, Fase 1) —
+ * capacidad OPT-IN. El servidor dice de qué pacientes; el driver trae sus
+ * historias completas, de la más vieja a la más nueva. Lanza si no puede leer.
+ */
+export interface PatientHistoryCapableDriver {
+  fetchPatientHistory(p: {
+    documento: string;
+    /** Solo las de número mayor; `null` = las `limite` más recientes. */
+    desde: string | null;
+    limite: number;
+  }): Promise<HistoriaClinicaHis[]>;
+}
+
+export function isPatientHistoryCapable(
+  driver: HisDriver,
+): driver is HisDriver & PatientHistoryCapableDriver {
+  return (
+    typeof (driver as Partial<PatientHistoryCapableDriver>)
+      .fetchPatientHistory === 'function'
   );
 }
 

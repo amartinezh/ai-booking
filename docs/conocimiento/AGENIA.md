@@ -4,7 +4,7 @@
 >
 > **Regla obligatoria.** Todo ajuste o mejora del sistema actualiza este archivo **en el mismo commit**: lo que cambió en la pantalla o en el comportamiento, y una línea en la [bitácora](#parte-3--bitácora-de-cambios). Lo vigilan el gancho `commit-msg` del repositorio y el CI. Cómo editarlo y el formato de la Parte 1: [README.md](README.md) de esta carpeta.
 
-**Última actualización:** 2026-12-17
+**Última actualización:** 2026-12-22
 
 ## Contenido
 
@@ -2447,7 +2447,7 @@ Pasa cuando le pusieron una clave nueva a la cuenta, le cambiaron el rol, la cl�
 - **Resumen:** El estado de la conexión entre AgenIA y el sistema del hospital (HIS): si el agente está vivo, si las citas llegan y si la agenda coincide.
 - **Disponibilidad:** Solo aparece en el menú si la clínica está conectada al sistema del hospital (HIS). Si no la ves, tu clínica no tiene esa conexión.
 - **Relacionados:** [Bandeja de sincronización](#bandeja), [Rastreo de paciente](#rastreo), [Agendas y cupos](#agenda), [Médicos](#medicos)
-- **Palabras clave:** his, hospital, sincronización, integración, agente, homologación, homologar, auditoría del espejo, cola de salida, outbox, shadow, modo de agenda, resumen de la atención, historia clínica, fórmula, lectura en sombra
+- **Palabras clave:** his, hospital, sincronización, integración, agente, homologación, homologar, auditoría del espejo, cola de salida, outbox, shadow, modo de agenda, resumen de la atención, historia clínica, historia para médicos, fórmula, lectura en sombra
 
 #### Para qué sirve
 
@@ -2529,6 +2529,15 @@ El espejo mantiene sincronizadas las citas entre AgenIA y el sistema del hospita
 4. Compáralos con el papel que imprime el sistema del hospital para la misma consulta.
 
 > 💡 Los documentos llevan la marca de agua «Copia para el paciente» hasta que el hospital los apruebe para reclamar medicamentos y exámenes. Cada documento que se abre queda en la Actividad de usuarios.
+
+##### Encender la historia del hospital para los médicos
+
+1. En «Resumen de la atención», baja hasta «Historia clínica para los médicos» y pulsa «Encender la historia para médicos».
+2. AgenIA empieza a traer la historia completa de los pacientes con cita entre ayer y los próximos tres días. Ahí mismo ves cuántas historias y pacientes van, y la última lectura.
+3. El médico entra con su usuario, y en cada cita de Mi Agenda pulsa «Historia del hospital». A la izquierda están las historias del paciente; al elegir una, se ve completa.
+4. Para dejar de traerla, pulsa «Apagar la historia para médicos». Lo ya guardado no se borra.
+
+> 💡 Solo la ve el médico de esa cita, hasta 30 días después de ella. Tú no la ves. Cada consulta queda en la Actividad de usuarios. Es solo lectura: no escribe nada en el hospital y no le envía nada al paciente.
 
 ##### Probar la página que verá el paciente
 
@@ -2771,7 +2780,7 @@ La zona horaria de referencia es `America/Bogota` (cada clínica puede tener la 
 |---|---|---|
 | `ORG_ADMIN` · Administrador del Hospital | Administra la clínica | Todo el menú de la Parte 1, en los cinco grupos. Con espejo: también Espejo con el HIS y Bandeja de sincronización; con el driver de avisos: Avisos masivos; con el resumen de la atención: Envíos de documentos. Es el único que ve el Centro de ayuda. |
 | `BOOKING_AGENT` · Agente de Reservas | Agenda en ventanilla o por teléfono | Visión General, Agendamiento, Solicitudes de más citas, Caja Negra, Rastreo de paciente y Soporte y ayuda (el Límite de citas es solo del administrador); con espejo, la Bandeja; con el driver de avisos, Avisos masivos; con el resumen de la atención, Envíos de documentos. Puede estar acotado a una EPS o a un médico (`AgentProfile`). |
-| `DOCTOR` · Médico | Atiende | Mi Agenda (sus citas), Rastreo de paciente (solo pacientes con cita suya) y Soporte y ayuda. |
+| `DOCTOR` · Médico | Atiende | Mi Agenda (sus citas; con la historia del hospital encendida, el botón «Historia del hospital» en cada una, §5.9), Rastreo de paciente (solo pacientes con cita suya) y Soporte y ayuda. |
 | `PATIENT` · Paciente | Persona con cuenta en el panel | Mis Citas Programadas y Soporte y ayuda. |
 | `GENERAL_OBSERVER` · Observador general | Gerencia o control | Analíticas, Canales en vivo y Soporte y ayuda. Se asigna en Usuarios. |
 | `SUPER_ADMIN` · Equipo de AgenIA | Opera la plataforma | `/super-admin`: Organizaciones (y sus administradores), Estadísticas Globales, Canales en vivo, Encuestas (CSAT), Facturación Global, Mesa de Ayuda, Asistente de soporte, Monitor de Servicios, Alertas técnicas, Actividad de usuarios (con «Cerrar sesiones» de una persona o de toda una clínica), Auditoría y Logs, Rastreo de paciente; «Cambiar mi clave» al pie del menú (`/super-admin/cuenta`). Las cuentas de super administrador se crean en el servidor (`agenia superadmin`, §9). |
@@ -3122,6 +3131,19 @@ Primera fase de `docs/PLAN_RESUMEN_ATENCION.md`. AgenIA lee del hospital las his
 - **Retención (D11)**: la purga nocturna (`RetentionService`) borra el contenido a los 30 días, y con él la nota de la revisión, que puede nombrar datos clínicos. Si no salió, el estado pasa a `CADUCADO`. La fila, que ya no tiene datos clínicos, se borra al año.
 - **Orden de despliegue**: migraciones `20261101120000_resumen_atencion` y `20261101180000_resumen_atencion_revision` (después `20261111120000_resumen_trazabilidad` y `20261119120000_resumen_relectura`, solo columnas que admiten nulo) → API → agente → web. En cualquier otro orden no se rompe nada: la API vieja no conoce el endpoint, y el agente lo registra como error y sigue con lo demás.
 
+### 5.9 Historia clínica del hospital para el médico (2026-12-22)
+
+Fase 1 de `docs/PLAN_ATENCION_MEDICA.md`: del HIS a AgenIA, solo lectura, driver de Anserma. Es distinta del resumen (§5.8): trae todos los campos de la plantilla y todo tipo de historia, es para el médico y no se borra a los 30 días.
+
+- **Interruptor**: `HospitalMirrorConfig.historiaClinica` (`{ leerDelHospital }`), en Espejo → Resumen de la atención. Nace apagado; lo que falte o no se entienda cuenta como apagado. Apagado, `GET /mirror/clinical-history/state` no pide a nadie y `POST /mirror/clinical-history` responde 403.
+- **A quién lee**: pacientes con cita vigente entre ayer y tres días adelante, hasta 10 por vuelta, primero los que nunca se han leído. Otra vez a las 12 horas y dos horas después de la cita (`tocaLeerPaciente`). Se releen los últimos 7 días (`desdeDondeLeer`). Límites en `LIMITES_HISTORIA_CLINICA` (`packages/shared/src/historia-clinica.ts`).
+- **Agente**: `syncClinicalHistory` en `engine.ts`, capacidad `PatientHistoryCapableDriver`; las consultas están en `historia-clinica.ts` del driver, con columnas ya concedidas. Un paciente que falla no frena a los demás. Sube en envíos de menos de 700 KB, y solo el último marca al paciente al día.
+- **Guardado**: `ClinicalHistoryRecord` (cifrado, único por clínica y número de historia), `ClinicalHistoryRevision` (la versión anterior de una corregida) y `ClinicalHistorySync` (cuándo quedó al día cada paciente). Una historia con el documento de otro paciente se rechaza.
+- **Quién la ve**: el médico (`DOCTOR`) de una cita vigente con ese paciente, hasta 30 días después (`/dashboard/historia/<cita>`, API `/clinical-history/*`). La respuesta es la misma si la cita no existe o es de otro. Queda `CLINICAL_HISTORY_VIEWED` sin contenido; encender o apagar deja `CLINICAL_HISTORY_CONFIG_CHANGED`.
+- **Lo que no trae**: gráficos de la plantilla, medicamentos anulados, resultados de laboratorio ni correcciones a historias de más de 7 días. Un número en 0 se muestra aparte: el HIS guarda igual «no» y «sin llenar».
+- **Prueba contra el HIS falso**: `apps/mirror-agent/local-his-mock/probar-historia.ts`, con los permisos reales por columna.
+- **Orden de despliegue**: migración `20261222120000_historia_clinica_hospital` → API → agente → web.
+
 ## 6. Otras pantallas y páginas públicas
 
 - **Agendamiento** (`/dashboard/agendamiento`, Agente de Reservas): agendar a mano para un paciente, con las mismas barreras de EPS y régimen que el asistente pero sin límite de citas. Respeta el alcance del agente (EPS o médico asignado). Agendar, cambiar la fecha o el médico (aviso), corregir la EPS o el nombre y escribirle al paciente desde aquí queda en la Actividad de usuarios con quién lo hizo y qué cita fue (del mensaje solo el canal y su largo, no el texto: la bitácora no se purga y las conversaciones sí).
@@ -3244,6 +3266,7 @@ Configuración (`/dashboard/configuracion`, solo el administrador) tiene un Resu
 
 ## 13. Limitaciones conocidas y pendientes
 
+- **Historia clínica del médico** (Mi Agenda, citas atendidas, «Iniciar Historia»): lo que se escribe y firma ahí se queda en AgenIA, **no llega a CNT**. Ver `docs/PLAN_ATENCION_MEDICA.md`.
 - **La alerta de posible emergencia necesita la lista y la plantilla** (2026-11-22). Hasta esa fecha iba en texto libre al teléfono de soporte, y en Anserma ninguna llegó (un fijo, guardado sin el 57). Ahora va a la lista de Datos de la clínica con la plantilla `EMERGENCY_ALERT`; mientras la clínica no elija a nadie y no registre la plantilla, sigue sin llegar y el respaldo es la Caja Negra. `staffAlerted` dice que Meta aceptó el envío, no que lo entregó: un rechazo posterior (como el 131026) solo se ve en el estado de cada persona y en `WhatsappMessageLog` por `alertWamids`, y no abre alerta técnica. Los casos delicados que no son una emergencia (por ejemplo, una paciente que cuenta que perdió su embarazo, o una queja de negligencia) no se detectan ni se avisan a nadie: el asistente sigue con el menú. Con la clínica sin teléfono, dos caminos de `chatbot.service.ts` le dan al paciente un número inventado (`(601) 555-0199` y `+10 334 45 66`).
 - **Analíticas**: «Completadas» cuenta citas con estado `COMPLETED`, que el flujo normal no escribe (marcar «Asistió» cambia la asistencia), así que suele quedar en 0.
 - **Agendas y cupos**: no hay botón para borrar cupos.
@@ -3266,6 +3289,7 @@ Configuración (`/dashboard/configuracion`, solo el administrador) tiene un Resu
 | `docs/PLAN_CONSULTA_CITAS.md` | «¿Qué citas tengo?» en el asistente. |
 | `docs/PLAN_TELEGRAM.md` · `docs/ENCENDIDO_TELEGRAM.md` | Canal de Telegram. |
 | `docs/PLAN_AGENDA_HUECOS.md` | Agenda armada con los huecos del HIS. |
+| `docs/PLAN_ATENCION_MEDICA.md` | Que el médico registre en AgenIA la atención completa (plantilla, medicamentos, exámenes, remisión, incapacidad) en espejo con CNT. Construida la Fase 1 (ver la historia del hospital, §5.9); escribir en CNT depende de los dos scripts de solo lectura de la Fase 0 (`docs/drivers/cnt-sanvicente-anserma/sql/ATENCION_CNT_*`) |
 | `docs/PLAN_RESUMEN_ATENCION.md` | Resumen de la atención y sus documentos (fórmula, órdenes de exámenes, remisión, incapacidad) en PDF e imagen para imprimir, por WhatsApp, Telegram y correo, cuando el médico termina la historia clínica en el HIS. Fase 0 con las consultas de solo lectura del driver. Fase 1 (lectura en sombra y revisión contra el HIS), Fase 2 (documentos en PDF e imagen y página del paciente con enlaces de prueba) Fase 3 (correo) y Fase 4 (WhatsApp y Telegram, con la baja escrita), todas en modo prueba y construidas el 2026-11-01 (§5.8); faltan la prueba real, los rebotes del correo y el piloto. |
 | `docs/PLAN_ALERTAS_TECNICAS.md` · `docs/ALERTAS_TECNICAS.md` | Alertas técnicas por Telegram y vigía del servidor. |
 | `docs/PLAN_BOT_SOPORTE.md` · `docs/ASISTENTE_SOPORTE.md` | Asistente de soporte por Telegram para el personal de las clínicas: el plan y su operación (paso a producción, piloto, apagarlo). |
@@ -3312,6 +3336,7 @@ Comunicados de la clínica por WhatsApp (`/dashboard/mensajes-masivos`, solo ORG
 
 Una línea por ajuste o mejora, la más reciente arriba: fecha, qué cambió para quien usa el sistema y el commit si lo hay.
 
+- **2026-12-22** — El médico puede ver en AgenIA la historia completa que tiene el hospital de sus pacientes con cita: botón «Historia del hospital» en Mi Agenda, solo lectura. Nace apagada; la enciende el Administrador en Espejo → Resumen de la atención. Es la primera parte de `docs/PLAN_ATENCION_MEDICA.md` (que el médico atienda en AgenIA en espejo con CNT); registrar la atención y llevarla a CNT todavía no está.
 - **2026-12-17** — Asistente virtual: nunca agenda en las agendas de programa (Gestantes, Hipertensión, Crecimiento y Desarrollo, Planificación Familiar), ni ofrece sus cupos a la lista de espera ni mueve citas hacia ellas, aunque estén en WhatsApp ON. El 17 de diciembre la lista de espera le dio a un señor un cupo de medicina general que el hospital había liberado en la agenda de Gestantes, y el hospital tuvo que cancelarlo. Las citas que el hospital pone en esas agendas siguen recibiendo recordatorio, y el personal sigue agendando en ellas desde Agendamiento.
 - **2026-12-16** — Límite de citas por paciente: solo cuentan las citas del mismo servicio que el paciente pide. Antes contaban todas: una paciente con tres citas de odontología del hospital en diciembre no pudo pedir medicina general por el chat, y quien tenía odontología un día no podía pedir medicina general para ese mismo día (de 25 rechazos por el límite, 17 venían de citas de otros servicios). Los máximos (1 al día y 3 al mes) no cambian.
 - **2026-12-16** — Asistente virtual: quien pregunta la hora o el día de una cita que ya tiene con otras palabras («Hoy tengo una cita de odontología y quiero saber la hora», «Necesito saber la hora de mi cita con psicología») recibe sus citas con la hora. Antes, con el menú de servicios abierto, recibía que por este medio no se agendan citas de ese servicio, aunque la cita estaba en AgenIA (pasó el 15 de diciembre). No cambia para quien pregunta por cupos o pide una cita.

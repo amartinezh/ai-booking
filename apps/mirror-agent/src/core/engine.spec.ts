@@ -92,6 +92,8 @@ describe('MirrorEngine', () => {
       pushLookupResult: jest.fn(),
       getAttentionSummaryState: jest.fn(),
       pushAttentionSummaries: jest.fn(),
+      getClinicalHistoryState: jest.fn(),
+      pushClinicalHistory: jest.fn(),
       getRuralZoneState: jest.fn(),
       pushRuralZoneBatch: jest.fn(),
     };
@@ -1263,6 +1265,8 @@ describe('MirrorEngine — arranque, detección de cambios y latido', () => {
       pushLookupResult: jest.fn(),
       getAttentionSummaryState: jest.fn(),
       pushAttentionSummaries: jest.fn(),
+      getClinicalHistoryState: jest.fn(),
+      pushClinicalHistory: jest.fn(),
       getRuralZoneState: jest.fn(),
       pushRuralZoneBatch: jest.fn(),
     };
@@ -1571,6 +1575,132 @@ describe('MirrorEngine — arranque, detección de cambios y latido', () => {
   // HIS, y que un fallo se le AVISA al servidor (si no, la pantalla espera 30 s
   // igual que si el agente estuviera caído).
   // ══════════════════════════════════════════════════════════════════════
+  // ══════════════════════════════════════════════════════════════════════
+  // `syncClinicalHistory` — historia para el médico (docs/PLAN_ATENCION_MEDICA.md).
+  // Apagada no toca el HIS; un paciente que falla no frena a los demás; solo el
+  // último envío marca al paciente «al día».
+  // ══════════════════════════════════════════════════════════════════════
+  describe('syncClinicalHistory', () => {
+    const historia = (numero: string, tipo = 'CON') => ({
+      version: 1,
+      tipo,
+      padre: null,
+      conIngreso: false,
+      resumen: {
+        version: 1,
+        historia: {
+          numero,
+          guardadaIso: '2026-12-01T14:00:00.000Z',
+          servicio: null,
+          nombreServicio: null,
+          plantilla: null,
+          codigoPlantilla: null,
+          nombrePlantilla: null,
+          especialidad: null,
+          edad: null,
+        },
+        paciente: {
+          documento: '9',
+          tipoDocumento: null,
+          nombre: 'P',
+          fechaNacimientoIso: null,
+          celular: null,
+          correo: null,
+          celularAcompanante: null,
+          correoAcompanante: null,
+        },
+        medico: { codigo: null, nombre: null, documento: null, registro: null },
+        afiliacion: {
+          convenio: null,
+          administradora: null,
+          tipoUsuario: null,
+        },
+        diagnosticos: [],
+        ordenes: [],
+        remisiones: [],
+        incapacidades: [],
+        interconsultas: [],
+        indicaciones: [],
+        campos: [],
+      },
+      campos: [],
+      casosClinicos: [],
+    });
+    let fetchPatientHistory: jest.Mock;
+    const pacientes = [
+      { pacienteId: 'a', documento: '1', desde: null },
+      { pacienteId: 'b', documento: '2', desde: '50' },
+    ];
+
+    beforeEach(() => {
+      fetchPatientHistory = jest.fn(async () => []);
+      (driver as unknown as Record<string, unknown>).fetchPatientHistory =
+        fetchPatientHistory;
+      api.getClinicalHistoryState.mockResolvedValue({ leer: true, pacientes });
+      api.pushClinicalHistory.mockResolvedValue({
+        nuevas: 1,
+        actualizadas: 0,
+        sinCambios: 0,
+        rechazadas: [],
+      });
+    });
+
+    it('un driver SIN la capacidad ni pregunta; apagada no toca el HIS', async () => {
+      api.getClinicalHistoryState.mockResolvedValue({
+        leer: false,
+        pacientes: [],
+      });
+      await engine.syncClinicalHistory();
+      expect(fetchPatientHistory).not.toHaveBeenCalled();
+
+      api.getClinicalHistoryState.mockClear();
+      delete (driver as unknown as Record<string, unknown>).fetchPatientHistory;
+      const r = await engine.syncClinicalHistory();
+      expect(r.skipped).toBe(true);
+      expect(api.getClinicalHistoryState).not.toHaveBeenCalled();
+    });
+
+    it('un paciente que falla no frena al siguiente ni queda al día', async () => {
+      fetchPatientHistory.mockRejectedValueOnce(new Error('HIS ocupado'));
+      const r = await engine.syncClinicalHistory();
+      expect(r).toMatchObject({
+        pacientes: 1,
+        fallidos: 1,
+        primerProblema: 'HIS ocupado',
+      });
+      expect(api.pushClinicalHistory.mock.calls).toEqual([
+        [{ pacienteId: 'b', historias: [], completo: true }],
+      ]);
+    });
+
+    it('parte en envíos, solo el último marca completo, y una inválida no tumba las demás', async () => {
+      api.getClinicalHistoryState.mockResolvedValue({
+        leer: true,
+        pacientes: [pacientes[0]],
+      });
+      fetchPatientHistory.mockResolvedValue([
+        historia('1', 'mal'),
+        ...Array.from({ length: 45 }, (_, i) => historia(String(i + 2))),
+      ]);
+      const r = await engine.syncClinicalHistory();
+      expect(
+        api.pushClinicalHistory.mock.calls.map(
+          ([b]: [{ historias: unknown[]; completo: boolean }]) => [
+            b.historias.length,
+            b.completo,
+          ],
+        ),
+      ).toEqual([
+        [40, false],
+        [5, true],
+      ]);
+      expect(r).toMatchObject({
+        rechazadas: 1,
+        primerProblema: 'historia 1: tipo de historia inválido',
+      });
+    });
+  });
+
   // ══════════════════════════════════════════════════════════════════════
   // `syncAttentionSummaries` — resumen de la atención (docs/PLAN_RESUMEN_ATENCION.md).
   // Lo que se fija: nace apagado y apagado no toca el HIS; encendido detecta con

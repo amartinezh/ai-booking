@@ -19,9 +19,13 @@ import { MirrorCatalogService } from './mirror-catalog.service';
 import { MirrorNoticeService } from './mirror-notice.service';
 import { MirrorLookupService } from './mirror-lookup.service';
 import { MirrorAttentionSummaryService } from './mirror-attention-summary.service';
+import { ClinicalHistoryService } from './clinical-history.service';
 import { MirrorRuralZoneService } from './mirror-rural-zone.service';
 import type {
+  EstadoHistoriaAgente,
   EstadoResumenesAgente,
+  HistoriaClinicaInput,
+  HistoriaClinicaResult,
   ResumenesAtencionInput,
   ResumenesAtencionResult,
 } from '@agenia/shared';
@@ -68,6 +72,7 @@ export class MirrorController {
     private readonly notice: MirrorNoticeService,
     private readonly lookup: MirrorLookupService,
     private readonly resumenes: MirrorAttentionSummaryService,
+    private readonly historias: ClinicalHistoryService,
     private readonly zonaRural: MirrorRuralZoneService,
   ) {}
 
@@ -302,6 +307,26 @@ export class MirrorController {
     @Body() body: ResumenesAtencionInput,
   ): Promise<ResumenesAtencionResult> {
     return this.resumenes.recibirLote(req.mirrorConfig.organizationId, body);
+  }
+
+  /**
+   * GET /mirror/clinical-history/state — historia clínica para el médico
+   * (docs/PLAN_ATENCION_MEDICA.md, Fase 1). Qué pacientes leer; apagada, ninguno.
+   */
+  @Get('clinical-history/state')
+  getClinicalHistoryState(
+    @Req() req: AgentRequest,
+  ): Promise<EstadoHistoriaAgente> {
+    return this.historias.estadoParaElAgente(req.mirrorConfig.organizationId);
+  }
+
+  /** POST /mirror/clinical-history — 403 con la lectura apagada. */
+  @Post('clinical-history')
+  receiveClinicalHistory(
+    @Req() req: AgentRequest,
+    @Body() body: HistoriaClinicaInput,
+  ): Promise<HistoriaClinicaResult> {
+    return this.historias.recibir(req.mirrorConfig.organizationId, body);
   }
 
   @Post('ack')

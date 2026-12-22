@@ -9,7 +9,10 @@ import type {
   ResumenesAtencionResult,
 } from '@agenia/shared';
 import {
+  LIMITES_HISTORIA_CLINICA,
   LIMITES_RESUMEN_ATENCION,
+  lotesDeHistorias,
+  validarHistoriaClinica,
   LIMITES_ZONA_RURAL,
   validarConsultaHis,
 } from '@agenia/shared';
@@ -18,6 +21,7 @@ import type { DriverResult, HisDriver } from './driver.interface';
 import {
   isAppointmentImportCapable,
   isAttentionSummaryCapable,
+  isPatientHistoryCapable,
   isNoticeRosterCapable,
   isPatientLookupCapable,
   isRuralZoneCapable,
@@ -474,6 +478,77 @@ export class MirrorEngine {
         ? `historia ${rechazos[0].numero ?? '?'}: ${rechazos[0].motivo}`
         : undefined,
     };
+  }
+
+  /**
+   * Una vuelta de la historia clínica para el médico (docs/PLAN_ATENCION_MEDICA.md,
+   * Fase 1). El servidor dice de qué pacientes; apagada (así nace), no toca el HIS.
+   *
+   * Un paciente que falla no frena a los demás: queda sin marcar como «al día»
+   * y se reintenta en la vuelta siguiente.
+   */
+  async syncClinicalHistory(): Promise<{
+    skipped: boolean;
+    pacientes: number;
+    nuevas: number;
+    actualizadas: number;
+    rechazadas: number;
+    fallidos: number;
+    /** Sin documento ni contenido: va a la consola del agente. */
+    primerProblema?: string;
+  }> {
+    const r = {
+      skipped: false,
+      pacientes: 0,
+      nuevas: 0,
+      actualizadas: 0,
+      rechazadas: 0,
+      fallidos: 0,
+      primerProblema: undefined as string | undefined,
+    };
+    if (!isPatientHistoryCapable(this.driver)) return { ...r, skipped: true };
+    const estado = await this.api.getClinicalHistoryState();
+    if (!estado.leer) return r;
+
+    for (const p of estado.pacientes) {
+      try {
+        const leidas = await this.driver.fetchPatientHistory({
+          documento: p.documento,
+          desde: p.desde,
+          limite: LIMITES_HISTORIA_CLINICA.maxPorPaciente,
+        });
+        // Una inválida (p. ej. enorme) no puede tumbar el envío entero.
+        const buenas = leidas.filter((h) => {
+          const motivo = validarHistoriaClinica(h);
+          if (motivo) {
+            r.rechazadas++;
+            r.primerProblema ??= `historia ${h.resumen.historia.numero}: ${motivo}`;
+          }
+          return !motivo;
+        });
+        const lotes = lotesDeHistorias(buenas);
+        // Sin historias también se avisa: el paciente queda «al día, sin historias».
+        if (lotes.length === 0) lotes.push([]);
+        for (const [i, historias] of lotes.entries()) {
+          const x = await this.api.pushClinicalHistory({
+            pacienteId: p.pacienteId,
+            historias,
+            completo: i === lotes.length - 1,
+          });
+          r.nuevas += x.nuevas;
+          r.actualizadas += x.actualizadas;
+          r.rechazadas += x.rechazadas.length;
+          if (x.rechazadas[0])
+            r.primerProblema ??= `historia ${x.rechazadas[0].numero ?? '?'}: ${x.rechazadas[0].motivo}`;
+        }
+        r.pacientes++;
+      } catch (error) {
+        r.fallidos++;
+        r.primerProblema ??=
+          error instanceof Error ? error.message : String(error);
+      }
+    }
+    return r;
   }
 
   /**

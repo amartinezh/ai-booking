@@ -377,6 +377,33 @@ async function main() {
     }
   };
 
+  // Historia clínica para el médico (docs/PLAN_ATENCION_MEDICA.md, Fase 1).
+  // Nace apagada: cada vuelta es una pregunta a AgenIA y no toca el HIS.
+  const bucleHistorias = async () => {
+    for (;;) {
+      try {
+        const r = await engine.syncClinicalHistory();
+        if (r.pacientes > 0) {
+          console.log(
+            `[mirror-agent] historia clínica: ${r.pacientes} paciente(s), ` +
+              `${r.nuevas} nueva(s), ${r.actualizadas} actualizada(s).`,
+          );
+        }
+        if (r.fallidos > 0 || r.rechazadas > 0) {
+          reporter.report(
+            'historia clínica',
+            `${r.fallidos} paciente(s) sin leer, ${r.rechazadas} historia(s) rechazada(s). Primer motivo: ${r.primerProblema ?? 'sin detalle'}`,
+          );
+        } else {
+          reporter.reset('historia clínica');
+        }
+      } catch (error) {
+        reporter.report('historia clínica', mensajeDeError(error));
+      }
+      await dormir(config.attentionSummaryIntervalMs);
+    }
+  };
+
   // Capa 5 del plan §6: la única defensa que detecta deriva silenciosa.
   //
   // Estaba a medias: el endpoint del servidor existía y NADIE lo llamaba. Es
@@ -468,6 +495,7 @@ async function main() {
     bucleAvisos(),
     bucleConsultas(),
     bucleResumenes(),
+    bucleHistorias(),
   ]);
 }
 

@@ -22,6 +22,8 @@ import { AltasNoRegistradasService } from './altas-no-registradas.service';
 import { WhatsappConfigModule } from '../whatsapp-config/whatsapp-config.module';
 import { MedicosNuevosService } from './medicos-nuevos.service';
 import { MedicosNuevosController } from './medicos-nuevos.controller';
+import { ClinicalHistoryService } from './clinical-history.service';
+import { ClinicalHistoryController } from './clinical-history.controller';
 import { AttentionSummaryReviewController } from './attention-summary-review.controller';
 import { SyncAlertsController } from './sync-alerts.controller';
 
@@ -44,6 +46,7 @@ import { SyncAlertsController } from './sync-alerts.controller';
     MirrorController,
     MedicosNuevosController,
     AttentionSummaryReviewController,
+    ClinicalHistoryController,
     SyncAlertsController,
   ],
   providers: [
@@ -81,6 +84,8 @@ import { SyncAlertsController } from './sync-alerts.controller';
     // 🩺 Resumen de la atención (docs/PLAN_RESUMEN_ATENCION.md): lo que el agente
     // lee de la historia clínica, guardado cifrado. Nace apagado.
     MirrorAttentionSummaryService,
+    // 🩺 Historia clínica completa para el médico (docs/PLAN_ATENCION_MEDICA.md).
+    ClinicalHistoryService,
   ],
   exports: [
     MirrorApplyService,

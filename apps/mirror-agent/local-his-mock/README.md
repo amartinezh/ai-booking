@@ -105,6 +105,9 @@ el hospital. Así apareció el 2026-11-02 que faltaba `DATOS_PLANTILLA_DATE`.
 # Después del paso 2: el lector del resumen, conectado como agenia_sync
 AGENIA_SYNC_PASSWORD='<la misma>' \
   pnpm --filter @agenia/database exec tsx ../../apps/mirror-agent/local-his-mock/probar-resumen.ts
+# Historia clínica completa para el médico (docs/PLAN_ATENCION_MEDICA.md, Fase 1)
+AGENIA_SYNC_PASSWORD='...' \
+  pnpm --filter @agenia/database exec tsx ../../apps/mirror-agent/local-his-mock/probar-historia.ts
 ```
 
 Termina en «Todo bien.» o dice qué revisión falló.

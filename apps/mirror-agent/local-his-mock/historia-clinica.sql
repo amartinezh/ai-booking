@@ -264,3 +264,13 @@ GO
 
 PRINT 'Historia clínica del mock local: tablas y seis historias de prueba (E1-E6).';
 GO
+GO
+
+-- -----------------------------------------------------------------------------
+-- Columnas reales que faltaban (atencion-esquema-real.tsv, 2026-12-22): las lee
+-- sql/ATENCION_CNT_ESTRUCTURA_SOLO_LECTURA.sql. Van al final para no tocar las
+-- siembras de arriba. El significado de NU_TIPO_COHI está por confirmar.
+-- -----------------------------------------------------------------------------
+ALTER TABLE dbo.CONCEPTO_HIST ADD NU_TIPO_COHI tinyint NULL, NU_ACTIVIDAD_AR_COHI smallint NULL, NU_CODIGO_2175_COHI tinyint NULL, NU_ESTMAN_COHI int NULL;
+ALTER TABLE dbo.R_PLAN_CONC ADD NU_INGR_RPC int NULL, NU_TOP_RPC int NULL, NU_LEFT_RPC int NULL, NU_HEIGHT_RPC int NULL, NU_WIDTH_RPC int NULL;
+GO
