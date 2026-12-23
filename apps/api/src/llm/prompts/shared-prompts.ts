@@ -210,3 +210,10 @@ Devuelve ÚNICAMENTE JSON válido sin bloques de código:
     "isLookup": false,
     "isEmergency": false
 }`;
+
+export const TRANSCRIPCION_MEDICA_PROMPT = `Transcribe este dictado de un médico en Colombia. El audio está en español.
+- Escribe exactamente lo que dice, con puntuación. No resumas, no corrijas el contenido, no agregues nada y no traduzcas.
+- Es lenguaje médico: escribe bien los términos, los medicamentos y las unidades. Las cifras van en números («ciento veinte sobre ochenta» → «120/80»).
+- Si una palabra no se entiende, escribe [no se entiende] en vez de adivinar.
+- Si nadie habla, responde solo: SIN_VOZ
+Responde únicamente la transcripción.`;

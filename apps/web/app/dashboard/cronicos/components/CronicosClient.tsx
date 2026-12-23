@@ -28,6 +28,11 @@ const FILTROS = [
         cumple: (f: FilaCronico) => f.examenes.some((e) => e.estado === 'ORDENADO'),
     },
     {
+        id: 'recibidos',
+        texto: 'Recibidos sin validar',
+        cumple: (f: FilaCronico) => f.examenes.some((e) => e.estado === 'RECIBIDO'),
+    },
+    {
         id: 'revisar',
         texto: 'Revisar primero',
         cumple: (f: FilaCronico) => f.avisos.length > 0,
@@ -41,6 +46,7 @@ const dia = (f: string | null): string => (f ? f.split('-').reverse().join('/') 
 
 const COLOR = {
     AL_DIA: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+    RECIBIDO: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300',
     ORDENADO: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
     VENCIDO: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
     SIN_REGISTRO: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
@@ -235,7 +241,7 @@ export default function CronicosClient({
                         </details>
                     </section>
 
-                    <section className="grid grid-cols-2 md:grid-cols-5 gap-3" aria-label="Filtros">
+                    <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3" aria-label="Filtros">
                         {FILTROS.map((f) => (
                             <button
                                 key={f.id}
@@ -306,6 +312,10 @@ export default function CronicosClient({
                         </nav>
                     )}
                     <p className="text-xs text-zinc-500">
+                        «Recibido, sin validar»: el laboratorio lo registró y no confirmó el resultado. No se cuenta
+                        como pendiente; antes de decirle al paciente que le falta, pregúntele al laboratorio.
+                    </p>
+                    <p className="text-xs text-zinc-500">
                         «Revisar primero» son valores del listado de la EPS (presión de 180/110 o más, glicosilada de 9 o más
                         en diabéticos, filtración renal menor de 60 sin enfermedad renal). No es un diagnóstico: los
                         confirma un médico.
@@ -350,7 +360,7 @@ function Persona({ f }: { f: FilaCronico }) {
                     <li key={e.clave} className={`rounded-lg px-2 py-1 text-xs ${COLOR[e.estado]}`}>
                         <strong>{EXAMENES_CRONICOS.find((x) => x.clave === e.clave)?.nombre}</strong>:{' '}
                         {EXAMEN_EN_TEXTO[e.estado]}
-                        {e.realizado && ` · ${dia(e.realizado)}`}
+                        {e.estado === 'RECIBIDO' ? ` · ${dia(e.recibido)}` : e.realizado && ` · ${dia(e.realizado)}`}
                         {e.estado === 'ORDENADO' && ` · pedido el ${dia(e.ordenado)}`}
                     </li>
                 ))}

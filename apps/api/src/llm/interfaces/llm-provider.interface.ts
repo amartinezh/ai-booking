@@ -245,6 +245,12 @@ export interface LLMProvider {
   generateClinicalRecord(audio: AudioInput): Promise<ClinicalRecordDraft>;
 
   /**
+   * Un dictado médico, palabra por palabra. Texto vacío si no se oye a nadie.
+   * Lanza si el proveedor no recibe audio (Claude) o si falla.
+   */
+  transcribir(audio: AudioInput): Promise<string>;
+
+  /**
    * Extrae intent + entidades de un mensaje de WhatsApp (texto y/o audio).
    * Devuelve la estructura que el ChatbotService usa para enrutar la conversación.
    */

@@ -41,7 +41,8 @@ it('filasParaExcel: una fila por persona, y una fórmula en el nombre queda como
         id: 'p', documento: '0900000001', nombre: '=1+1', celular: null,
         hipertension: true, diabetes: true, enfermedadRenal: false,
         control: { estado: 'VENCIDO', fecha: '2026-05-01', fuente: 'LISTADO' },
-        examenes: [{ clave: 'HDL', estado: 'ORDENADO', ordenado: '2026-12-01', realizado: null }],
+        examenes: [{ clave: 'HDL', estado: 'ORDENADO', ordenado: '2026-12-01', realizado: null },
+            { clave: 'LDL', estado: 'RECIBIDO', ordenado: null, realizado: '2025-01-02', recibido: '2026-08-10' }],
         examenesPendientes: 1, avisos: ['Presión 190/110'],
         proximoControl: null, proximaCita: null, consultadoEn: null, laboratorioLeido: false,
     } as FilaCronico;
@@ -49,6 +50,7 @@ it('filasParaExcel: una fila por persona, y una fórmula en el nombre queda como
     expect(filas).toHaveLength(2);
     expect(filas[1]).toHaveLength(filas[0]!.length);
     expect(filas[1]).toEqual(expect.arrayContaining(['0900000001', 'Hipertensión, Diabetes', 'Vencido', 'Ordenado, sin hacer']));
+    expect(filas[1]![filas[1]!.indexOf('Recibido, sin validar') + 1]).toBe('2026-08-10');
     const celda = XLSX.utils.aoa_to_sheet(filas).B2;
     expect(celda).toMatchObject({ t: 's', v: '=1+1' });
     expect(celda.f).toBeUndefined();

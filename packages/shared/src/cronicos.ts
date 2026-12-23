@@ -343,13 +343,21 @@ export interface EstadoCronicosAgente {
   desde: string;
 }
 
+export interface FechasDeExamen {
+  ordenado: string | null;
+  /** El laboratorio lo validó. */
+  realizado: string | null;
+  /** El laboratorio lo registró y no lo validó. Un agente anterior no lo manda. */
+  recibido?: string | null;
+}
+
 export interface CronicoEnElHospital {
   /** El documento tal como se pidió. */
   documento: string;
   /** Fecha del último control de crónicos escrito por un médico. */
   ultimoControl: string | null;
   examenes: Partial<
-    Record<ExamenCronico, { ordenado: string | null; realizado: string | null }>
+    Record<ExamenCronico, FechasDeExamen>
   >;
 }
 
@@ -374,13 +382,15 @@ export function validarCronicoDelHospital(x: unknown): CronicoEnElHospital | nul
     return null;
   const examenes: CronicoEnElHospital['examenes'] = {};
   for (const [clave, d] of Object.entries(
-    p.examenes as Record<string, { ordenado: unknown; realizado: unknown } | undefined>,
+    p.examenes as Record<string, { ordenado: unknown; realizado: unknown; recibido?: unknown } | undefined>,
   )) {
-    if (!CLAVES.includes(clave) || !d || !fechaONada(d.ordenado) || !fechaONada(d.realizado))
-      return null;
+    if (!CLAVES.includes(clave) || !d) return null;
+    const recibido = d.recibido ?? null;
+    if (!fechaONada(d.ordenado) || !fechaONada(d.realizado) || !fechaONada(recibido)) return null;
     examenes[clave as ExamenCronico] = {
       ordenado: d.ordenado as string | null,
       realizado: d.realizado as string | null,
+      recibido: recibido as string | null,
     };
   }
   return {
@@ -406,14 +416,20 @@ export function haceMeses(hoy: string, meses: number): string {
 }
 
 export type EstadoControl = 'AL_DIA' | 'VENCIDO' | 'SIN_REGISTRO';
-/** ORDENADO: el médico lo pidió hace menos de 6 meses y no figura hecho. */
-export type EstadoExamen = 'AL_DIA' | 'ORDENADO' | 'VENCIDO' | 'SIN_REGISTRO';
+/**
+ * RECIBIDO: el laboratorio lo registró hace menos de 6 meses y no lo ha validado.
+ * No cuenta como pendiente: de junio a septiembre de 2026 el laboratorio del
+ * hospital validó solo 1 de cada 4, y decirle al paciente que le falta sería falso.
+ * ORDENADO: el médico lo pidió hace menos de 6 meses y no figura en el laboratorio.
+ */
+export type EstadoExamen = 'AL_DIA' | 'RECIBIDO' | 'ORDENADO' | 'VENCIDO' | 'SIN_REGISTRO';
 export type FuenteDato = 'HOSPITAL' | 'LISTADO';
 
 export interface ExamenEnSeguimiento {
   clave: ExamenCronico;
   estado: EstadoExamen;
   realizado: string | null;
+  recibido: string | null;
   ordenado: string | null;
   fuente: FuenteDato | null;
 }
@@ -421,7 +437,7 @@ export interface ExamenEnSeguimiento {
 export interface SeguimientoCronico {
   control: { estado: EstadoControl; fecha: string | null; fuente: FuenteDato | null };
   examenes: ExamenEnSeguimiento[];
-  /** Cuántos de los exigidos no están al día. */
+  /** Cuántos de los exigidos faltan: ni al día ni recibidos por el laboratorio. */
   examenesPendientes: number;
   /** Valores del listado que conviene que un médico mire primero. */
   avisos: string[];
@@ -454,15 +470,18 @@ export function seguimientoCronico(
     const h = his?.examenes[clave];
     const { fecha, fuente } = masNueva(h?.realizado ?? null, p.examenes[clave]?.fecha ?? null, hoy);
     const ordenado = h?.ordenado && h.ordenado <= hoy ? h.ordenado : null;
+    const recibido = h?.recibido && h.recibido <= hoy ? h.recibido : null;
     const estado: EstadoExamen =
       fecha && fecha >= corteExamen
         ? 'AL_DIA'
-        : ordenado && ordenado >= corteExamen
-          ? 'ORDENADO'
-          : fecha
-            ? 'VENCIDO'
-            : 'SIN_REGISTRO';
-    return { clave, estado, realizado: fecha, ordenado, fuente };
+        : recibido && recibido >= corteExamen
+          ? 'RECIBIDO'
+          : ordenado && ordenado >= corteExamen
+            ? 'ORDENADO'
+            : fecha
+              ? 'VENCIDO'
+              : 'SIN_REGISTRO';
+    return { clave, estado, realizado: fecha, recibido, ordenado, fuente };
   });
 
   const hba1c = p.examenes.HBA1C?.valor ?? null;
@@ -479,7 +498,7 @@ export function seguimientoCronico(
       estado: !control.fecha ? 'SIN_REGISTRO' : control.fecha >= corteControl ? 'AL_DIA' : 'VENCIDO',
     },
     examenes,
-    examenesPendientes: examenes.filter((e) => e.estado !== 'AL_DIA').length,
+    examenesPendientes: examenes.filter((e) => e.estado !== 'AL_DIA' && e.estado !== 'RECIBIDO').length,
     avisos,
   };
 }

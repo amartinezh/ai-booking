@@ -81,6 +81,10 @@ export class ChatGptProvider implements LLMProvider {
     return JSON.parse(json) as ClinicalRecordDraft;
   }
 
+  transcribir(audio: AudioInput): Promise<string> {
+    return this.transcribe(audio);
+  }
+
   async extractSchedulingIntent(input: {
     text: string | null;
     audio?: AudioInput | null;

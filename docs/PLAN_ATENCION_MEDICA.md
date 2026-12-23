@@ -175,6 +175,17 @@ El usuario aprobó M2-M8 tal como se recomendaron. La M6 (conservación) y la M4
 
 El permiso de las **fechas** ya está escrito para el seguimiento de crónicos (`PLAN_CRONICOS.md` §3). Mostrarle al médico los **valores** necesita otro sobre `LABO_DATOS_RESU` y los nombres de los analitos (`LABO_ANALITO`); no se ha pedido.
 
+### 7.4 Asistente de IA: dictado y análisis (2026-12-23)
+
+**Construido.** El médico dicta o escribe y se llenan los campos de la plantilla, los diagnósticos y las órdenes; y conversa con la IA sobre el caso. La IA propone y el médico decide: no guarda, no firma y no pisa lo escrito. Detalle técnico: `AGENIA.md` §5.10.
+
+**Lo que falta antes de usarlo con pacientes:**
+
+- **La cuenta de IA.** Confirmar que es de pago y que el proveedor no usa los datos para entrenar. Son datos de salud (Ley 1581) y van a un tercero fuera del país: el hospital debe autorizarlo y la política de datos debe nombrarlo.
+- **Probar con la IA de verdad.** Las pruebas usaron respuestas simuladas. Falta ver con dictados inventados qué tan bien transcribe el acento, los medicamentos y las cifras, y si el proveedor recibe bien el audio del navegador.
+- **Que un médico califique los análisis** en casos inventados antes de confiar en ellos.
+- La conversación no queda guardada. Si el hospital quiere rastro de qué sugirió la IA, hay que decidirlo aparte.
+
 ## 8. Riesgos
 
 | Riesgo | Qué lo contiene |

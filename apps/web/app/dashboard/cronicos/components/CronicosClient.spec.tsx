@@ -23,7 +23,7 @@ const fila = (x: Partial<FilaCronico>): FilaCronico =>
         id: x.documento, documento: '1', nombre: 'ANA', celular: '3101112233',
         hipertension: true, diabetes: false, enfermedadRenal: false,
         control: { estado: 'AL_DIA', fecha: '2026-12-01', fuente: 'HOSPITAL' },
-        examenes: [{ clave: 'HDL', estado: 'AL_DIA', ordenado: null, realizado: '2026-12-02', fuente: 'HOSPITAL' }],
+        examenes: [{ clave: 'HDL', estado: 'AL_DIA', ordenado: null, realizado: '2026-12-02', recibido: null, fuente: 'HOSPITAL' }],
         examenesPendientes: 0, avisos: [], proximoControl: null, proximaCita: null,
         consultadoEn: '2026-12-23T12:00:00Z', laboratorioLeido: true,
         ...x,
@@ -37,7 +37,7 @@ const FILAS = [
     }),
     fila({
         documento: '33', nombre: 'DIANA', examenesPendientes: 1,
-        examenes: [{ clave: 'HDL', estado: 'ORDENADO', ordenado: '2026-12-01', realizado: null, fuente: null }],
+        examenes: [{ clave: 'HDL', estado: 'ORDENADO', ordenado: '2026-12-01', realizado: null, recibido: null, fuente: null }],
     }),
 ];
 const pintar = (filas = FILAS, consultadas = filas.length) => {
@@ -50,6 +50,17 @@ const nombres = () => ['BRUNO', 'CARLA', 'DIANA'].filter((n) => screen.queryByTe
 
 describe('Seguimiento de crónicos', () => {
     beforeEach(() => jest.clearAllMocks());
+
+    it('recibido sin validar: tiene su filtro y no sale entre los pendientes', async () => {
+        const u = userEvent.setup();
+        const e = { clave: 'HDL', estado: 'RECIBIDO', ordenado: null, realizado: '2025-01-02', recibido: '2026-08-10', fuente: null } as const;
+        pintar([FILAS[0]!, { ...FILAS[2]!, examenesPendientes: 0, examenes: [e] }]);
+        await u.click(screen.getByRole('button', { name: /Con exámenes pendientes/ }));
+        expect(nombres()).toEqual([]);
+        await u.click(screen.getByRole('button', { name: /^Recibidos sin validar/ }));
+        expect(nombres()).toEqual(['DIANA']);
+        expect(screen.getByText(/Recibido, sin validar · 10\/08\/2026/)).toBeInTheDocument();
+    });
 
     it('abre con quienes no tienen control; los filtros y la búsqueda acotan', async () => {
         const u = userEvent.setup();

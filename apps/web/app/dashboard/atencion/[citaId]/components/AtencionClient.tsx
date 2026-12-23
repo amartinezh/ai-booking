@@ -1,19 +1,26 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Bot } from 'lucide-react';
 import {
+    LIMITES_ATENCION,
     PLANTILLAS_CNT,
+    aplicarPropuesta,
     avisosDeAlergia,
     campoAplica,
     contenidoNuevo,
     edadEnAnios,
     esAutomatico,
+    nombreDeLoLlenado,
     plantillaAtencion,
+    resolverDiferencia,
     revisarAtencion,
     valoresCompletos,
     type AlergiaRegistrada,
     type CampoPlantilla,
     type ContenidoAtencion,
+    type DiagnosticoAtencion,
+    type DiferenciaIa,
     type SexoPaciente,
 } from '@agenia/shared';
 import { formatAppointmentShort, formatDateShort, formatTimeOnly } from '@/lib/date';
@@ -27,7 +34,9 @@ import type { antecedentesDeLaCitaAction } from '@/app/actions/historia-hospital
 import Antecedentes from '../../../historia/[citaId]/components/Antecedentes';
 import CampoCnt, { GrupoDeOpciones } from './CampoCnt';
 import Ordenes, { Diagnosticos } from './Ordenes';
-import { BOTON, CAJA, ETIQUETA, Problemas, Seccion } from './piezas';
+import PanelAsistente, { BotonDictar } from './PanelAsistente';
+import { useAsistente } from './useAsistente';
+import { BOTON, CAJA, ETIQUETA, LlenadoPorIa, Problemas, Seccion } from './piezas';
 import { useAutoguardado } from './useAutoguardado';
 
 const SIN_ALERGIAS: AlergiaRegistrada[] = [];
@@ -44,8 +53,22 @@ function bloques(campos: CampoPlantilla[]): CampoPlantilla[][] {
     return r;
 }
 
+/** Lo que llenó la IA y el médico cambió ya está mirado: se le quita la marca. */
+function sinLoCambiado(antes: ContenidoAtencion, nuevo: ContenidoAtencion): ContenidoAtencion {
+    if (!nuevo.porRevisar?.length || nuevo.porRevisar !== antes.porRevisar) return nuevo;
+    const igual = (donde: string) => {
+        const i = Number(donde.replace('campo-', ''));
+        if (Number.isInteger(i))
+            return antes.valores[i] === nuevo.valores[i] && antes.noTomados.includes(i) === nuevo.noTomados.includes(i);
+        return antes[donde as keyof ContenidoAtencion] === nuevo[donde as keyof ContenidoAtencion];
+    };
+    const porRevisar = nuevo.porRevisar.filter(igual);
+    return porRevisar.length === nuevo.porRevisar.length ? nuevo : { ...nuevo, porRevisar };
+}
+
 function irA(donde: string) {
-    const el = document.getElementById(donde);
+    // Las órdenes se marcan por lista: se va al primer renglón.
+    const el = document.getElementById(donde) ?? document.getElementById(`${donde}-0`);
     el?.scrollIntoView({ block: 'center' });
     el?.focus({ preventScroll: true });
 }
@@ -79,10 +102,13 @@ export default function AtencionClient({
             },
         },
     );
+    // Lo más nuevo, para lo que llega después de esperar a la IA: el médico pudo seguir escribiendo.
+    const ultimo = useRef(contenido);
     const [terminadaIso, setTerminadaIso] = useState(atencion?.estado === 'FINISHED' ? atencion.terminadaIso : null);
     const [reviso, setReviso] = useState(false);
     const [ocupado, setOcupado] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [panelAbierto, setPanelAbierto] = useState(false);
     const guardado = useAutoguardado(citaId, { revision: atencion?.revision ?? 0, iso: atencion?.guardadaIso ?? null });
 
     const plantilla = plantillaCodigo === null ? null : plantillaAtencion(plantillaCodigo);
@@ -102,15 +128,32 @@ export default function AtencionClient({
     const empezar = (codigo: number) => {
         const nuevo = contenidoNuevo({ sexo: paciente.sexo, fechaNacimiento: paciente.fechaNacimiento });
         setPlantillaCodigo(codigo);
+        ultimo.current = nuevo;
         setContenido(nuevo);
         guardado.cambio(codigo, nuevo);
     };
     const cambiar = (parte: Partial<ContenidoAtencion>) => {
-        if (!contenido || plantillaCodigo === null) return;
-        const nuevo = { ...contenido, ...parte };
+        const antes = ultimo.current;
+        if (!antes || plantillaCodigo === null) return;
+        const nuevo = sinLoCambiado(antes, { ...antes, ...parte });
+        ultimo.current = nuevo;
         setContenido(nuevo);
         guardado.cambio(plantillaCodigo, nuevo);
     };
+    // Se lee al llegar la respuesta de la IA, no al pedirla.
+    const cerrada = useRef(atencion?.estado === 'FINISHED');
+    const asistente = useAsistente({
+        citaId,
+        plantilla,
+        guardar: guardado.guardar,
+        aplicar: (propuesta) => {
+            const antes = ultimo.current;
+            if (!plantilla || !antes || cerrada.current) return null;
+            const r = aplicarPropuesta(plantilla, antes, propuesta);
+            if (r.llenados.length > 0) cambiar(r.contenido);
+            return { ...r, contenido: ultimo.current ?? r.contenido, antes };
+        },
+    });
     const enOrden = async (tarea: () => Promise<void>) => {
         setError(null);
         setOcupado(true);
@@ -144,7 +187,41 @@ export default function AtencionClient({
                 )}
             </div>
             {antecedentes && <Antecedentes res={antecedentes} />}
+            {!datos.asistenteIa && (
+                <p className="text-sm text-zinc-600 dark:text-zinc-300">
+                    El dictado por voz y el asistente de IA están apagados. Los enciende el Administrador en Espejo → Resumen de la atención.
+                </p>
+            )}
         </header>
+    );
+    const detenido = terminadaIso !== null || guardado.estado.tipo === 'conflicto';
+    const panel = datos.asistenteIa && (
+        <PanelAsistente
+            asistente={asistente}
+            contenido={plantilla ? contenido : null}
+            soloLectura={detenido}
+            abierto={panelAbierto}
+            onCerrar={() => setPanelAbierto(false)}
+            onIr={(donde) => {
+                setPanelAbierto(false);
+                irA(donde);
+            }}
+            onDeshacer={(item) => {
+                cambiar({ ...item.antes, porRevisar: item.antes.porRevisar ?? [] });
+                asistente.quitar(item.id);
+            }}
+            onResolver={(item, d: DiferenciaIa, como) => {
+                if (como !== 'dejar' && plantilla && ultimo.current && !detenido) cambiar(resolverDiferencia(plantilla, ultimo.current, d, como));
+                asistente.quitarDiferencia(item.id, d.donde);
+            }}
+            onDiagnostico={(d: DiagnosticoAtencion) => {
+                const escritos = (ultimo.current?.diagnosticos ?? []).filter((x) => x.nombre.trim());
+                if (escritos.some((x) => (d.codigo ? x.codigo === d.codigo : x.nombre === d.nombre))) return 'ya';
+                if (escritos.length > LIMITES_ATENCION.diagnosticosRelacionados) return 'lleno';
+                cambiar({ diagnosticos: [...escritos, d] });
+                return 'puesto';
+            }}
+        />
     );
 
     if (!plantilla || !contenido || !calculado)
@@ -160,9 +237,12 @@ export default function AtencionClient({
                         ))}
                     </div>
                 </Seccion>
+                {panel}
             </>
         );
 
+    const porRevisar = contenido.porRevisar ?? [];
+    const revisado = (donde: string[]) => cambiar({ porRevisar: porRevisar.filter((x) => !donde.includes(x)) });
     const { valores, revision, alergias } = calculado;
     const terminada = terminadaIso !== null;
     // Un campo vacío solo se reclama después de pedir la revisión; uno mal escrito, de una vez.
@@ -211,6 +291,7 @@ export default function AtencionClient({
             const r = await terminarAtencionAction(citaId, guardado.leerRevision());
             if (!r.success) return setError(r.revision?.errores[0]?.texto ?? r.error);
             guardado.ponerRevision(r.datos.revision);
+            cerrada.current = true;
             setTerminadaIso(r.datos.terminadaIso);
         });
     const reabrir = () =>
@@ -218,6 +299,7 @@ export default function AtencionClient({
             const r = await reabrirAtencionAction(citaId, guardado.leerRevision());
             if (!r.success) return setError(r.error);
             guardado.ponerRevision(r.datos.revision);
+            cerrada.current = false;
             setTerminadaIso(null);
         });
     const descartar = () =>
@@ -229,6 +311,8 @@ export default function AtencionClient({
             if (!r.success) return setError(r.error);
             guardado.ponerRevision(0);
             setPlantillaCodigo(null);
+            ultimo.current = null;
+            cerrada.current = false;
             setContenido(null);
             setTerminadaIso(null);
             setReviso(false);
@@ -253,6 +337,36 @@ export default function AtencionClient({
                         ))}
                     </ul>
                 </details>
+            )}
+
+            {porRevisar.length > 0 && !terminada && (
+                <div
+                    id="ia-por-revisar"
+                    tabIndex={-1}
+                    className="scroll-mt-6 rounded-lg border border-violet-300 bg-violet-50 p-4 text-sm text-violet-950 dark:border-violet-700 dark:bg-violet-950/40 dark:text-violet-50"
+                >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold">
+                            {porRevisar.length === 1 ? 'La IA llenó 1 dato que falta revisar' : `La IA llenó ${porRevisar.length} datos que falta revisar`}
+                        </p>
+                        <button type="button" disabled={detenido} onClick={() => revisado(porRevisar)} className="font-medium underline disabled:opacity-50">
+                            Ya los revisé todos
+                        </button>
+                    </div>
+                    <ul className="mt-2 flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+                        {porRevisar.map((d) => (
+                            <li key={d}>
+                                <button
+                                    type="button"
+                                    onClick={() => irA(d)}
+                                    className="rounded-full border border-violet-300 bg-white px-2.5 py-1 text-xs hover:border-violet-500 dark:bg-zinc-900"
+                                >
+                                    {nombreDeLoLlenado(plantilla, d)}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             )}
 
             {alergias.length > 0 && (
@@ -334,27 +448,32 @@ export default function AtencionClient({
                                             <Diagnosticos key={c.indice} contenido={contenido} cambiar={cambiar} catalogos={datos.catalogos} hoy={hoy} de={de} />
                                         );
                                     if (c.tipo === 98) return null;
-                                    if (c.tipo === 4)
+                                    if (c.tipo === 4) {
+                                        const marcas = opciones.map((o) => `campo-${o.indice}`).filter((d) => porRevisar.includes(d));
                                         return c === opciones[0] ? (
-                                            <GrupoDeOpciones
-                                                key={c.indice}
-                                                opciones={opciones}
-                                                valores={contenido.valores}
-                                                onElegir={(i) => elegir(opciones, i)}
-                                            />
+                                            <LlenadoPorIa key={c.indice} si={marcas.length > 0} ancho onRevisado={() => revisado(marcas)}>
+                                                <GrupoDeOpciones opciones={opciones} valores={contenido.valores} onElegir={(i) => elegir(opciones, i)} />
+                                            </LlenadoPorIa>
                                         ) : null;
+                                    }
                                     const automatico = esAutomatico(plantilla, c);
                                     return (
-                                        <CampoCnt
+                                        <LlenadoPorIa
                                             key={c.indice}
-                                            campo={c}
-                                            automatico={automatico}
-                                            valor={(automatico ? valores : contenido.valores)[c.indice] ?? ''}
-                                            noTomado={contenido.noTomados.includes(c.indice)}
-                                            onValor={(v) => poner(c.indice, v)}
-                                            onNoTomado={(si) => noTomar(c.indice, si)}
-                                            {...de(`campo-${c.indice}`)}
-                                        />
+                                            si={porRevisar.includes(`campo-${c.indice}`)}
+                                            ancho={c.tipo === 3 || c.tipo === 6}
+                                            onRevisado={() => revisado([`campo-${c.indice}`])}
+                                        >
+                                            <CampoCnt
+                                                campo={c}
+                                                automatico={automatico}
+                                                valor={(automatico ? valores : contenido.valores)[c.indice] ?? ''}
+                                                noTomado={contenido.noTomados.includes(c.indice)}
+                                                onValor={(v) => poner(c.indice, v)}
+                                                onNoTomado={(si) => noTomar(c.indice, si)}
+                                                {...de(`campo-${c.indice}`)}
+                                            />
+                                        </LlenadoPorIa>
                                     );
                                 })}
                             </div>
@@ -365,8 +484,12 @@ export default function AtencionClient({
                 <Ordenes contenido={contenido} cambiar={cambiar} catalogos={datos.catalogos} hoy={hoy} de={de} />
             </fieldset>
 
+            {panel}
+
             {/* Fija abajo: el formulario es largo y el guardado tiene que verse siempre. */}
-            <div className="fixed inset-x-0 bottom-0 z-30 space-y-2 border-t border-zinc-200 bg-white p-3 shadow-lg md:left-72 dark:border-zinc-700 dark:bg-zinc-900">
+            <div
+                className={`fixed inset-x-0 bottom-0 z-30 space-y-2 border-t border-zinc-200 bg-white p-3 shadow-lg md:left-72 dark:border-zinc-700 dark:bg-zinc-900 ${panel ? 'xl:right-96' : ''}`}
+            >
                 {g.tipo === 'conflicto' && (
                     <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
                         <p>{g.texto} Lo último que escribió aquí no se guardó: cópielo antes de recargar.</p>
@@ -417,6 +540,19 @@ export default function AtencionClient({
                         )}
                     </div>
                     <div className="flex flex-wrap gap-2">
+                        {/* En pantallas anchas el panel ya está a la vista, con su propio botón. */}
+                        {panel && (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => setPanelAbierto(true)}
+                                    className={`flex items-center gap-1.5 xl:hidden ${BOTON}`}
+                                >
+                                    <Bot aria-hidden className="h-4 w-4" /> Asistente de IA
+                                </button>
+                                {!detenido && <BotonDictar asistente={asistente} disabled={false} className="xl:hidden" />}
+                            </>
+                        )}
                         <button type="button" disabled={ocupado} onClick={descartar} className={BOTON}>
                             Borrar ensayo
                         </button>

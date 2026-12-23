@@ -99,7 +99,7 @@ export default async function DashboardPage({
 
     const greetingMap: Record<string, string> = {
         'PATIENT': '¡Hola! Aquí puedes ver el listado de tus próximas citas médicas programadas y su estado.',
-        'DOCTOR': '¡Bienvenido, Doctor! Conozca el flujo de atención para el día de hoy.',
+        'DOCTOR': '',
         'ORG_ADMIN': 'Panel Central HIS. Monitoreo, Búsqueda y Liberación de Agendas Clínicas.',
         'BOOKING_AGENT': 'Panel de Gestión de Reservas. Atención prioritaria de Citas y control Omnicanal.',
         'GENERAL_OBSERVER': 'Panel de Inteligencia de Negocios. Visualización y monitoreo de analíticas en tiempo real.'
@@ -109,15 +109,16 @@ export default async function DashboardPage({
 
     return (
         <div className="max-w-7xl mx-auto animate-fade-in">
-            <header className="mb-8">
+            <header className={session.role === 'DOCTOR' ? 'mb-4' : 'mb-8'}>
                 <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-white mb-2">
-                    {session.role === 'PATIENT' ? 'Mis Citas Programadas' : session.role === 'DOCTOR' ? 'Mi Agenda de Pacientes' : 'Visor Avanzado y Operaciones'}
+                    {session.role === 'PATIENT' ? 'Mis Citas Programadas' : session.role === 'DOCTOR' ? 'Mi agenda' : 'Visor Avanzado y Operaciones'}
                 </h1>
-                <p className="text-zinc-500 dark:text-zinc-400 text-lg leading-relaxed max-w-2xl">{greeting}</p>
+                {greeting && <p className="text-zinc-500 dark:text-zinc-400 text-lg leading-relaxed max-w-2xl">{greeting}</p>}
             </header>
 
-            {/* Accesos rápidos: iconos a las opciones del menú, según el rol. */}
-            <QuickAccessGrid role={session.role} conEspejo={conEspejo} conAvisos={conAvisos} conAvisosDriver={conAvisosDriver} conResumen={conResumen} pendientesBandeja={pendientesBandeja} pendientesSolicitudesCitas={pendientesSolicitudesCitas} />
+            {/* Accesos rápidos: iconos a las opciones del menú, según el rol. El médico tiene tres, ya
+                en el menú: aquí le quitaban el sitio a sus pacientes. */}
+            {session.role !== 'DOCTOR' && <QuickAccessGrid role={session.role} conEspejo={conEspejo} conAvisos={conAvisos} conAvisosDriver={conAvisosDriver} conResumen={conResumen} pendientesBandeja={pendientesBandeja} pendientesSolicitudesCitas={pendientesSolicitudesCitas} />}
 
             <Suspense fallback={<PageSkeleton />}>
                 <DashboardClient

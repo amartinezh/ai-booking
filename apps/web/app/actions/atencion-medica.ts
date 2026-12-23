@@ -12,9 +12,13 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import {
     CATALOGOS_CLINICOS,
+    asistenteIaEncendido,
     leerMedicosEnEnsayo,
+    type AnalisisIa,
     type CatalogoClinico,
     type ContenidoAtencion,
+    type MensajeAsistente,
+    type PropuestaIa,
     type RenglonCatalogo,
     type RevisionAtencion,
     type SexoPaciente,
@@ -50,6 +54,8 @@ export interface DatosDeLaAtencion {
         eps: string | null;
     };
     catalogos: Record<CatalogoClinico, number>;
+    /** El Administrador encendió el asistente de IA. */
+    asistenteIa: boolean;
     atencion: AtencionGuardada | null;
 }
 
@@ -119,6 +125,30 @@ export async function descartarAtencionAction(citaId: string): Promise<Respuesta
     return esId(citaId) ? pedir('DELETE', `/appointments/${citaId}`) : NO_EXISTE;
 }
 
+/** La IA puede no estar: se le dice al médico por qué y sigue a mano. */
+type ConIa<T> = ({ disponible: true; proveedor: string } & T) | { disponible: false; motivo: string };
+
+/** De voz a texto. El audio no se guarda en ninguna parte. */
+export async function transcribirAction(
+    citaId: string,
+    audioBase64: string,
+    mimeType: string,
+): Promise<Respuesta<ConIa<{ texto: string }>>> {
+    return esId(citaId) ? pedir('POST', `/appointments/${citaId}/assistant/transcribe`, { audioBase64, mimeType }) : NO_EXISTE;
+}
+
+/** De un texto a los campos: devuelve una propuesta, no guarda. */
+export async function llenarConTextoAction(citaId: string, texto: string): Promise<Respuesta<ConIa<{ propuesta: PropuestaIa }>>> {
+    return esId(citaId) ? pedir('POST', `/appointments/${citaId}/assistant/fill`, { texto }) : NO_EXISTE;
+}
+
+export async function analizarAction(
+    citaId: string,
+    mensajes: MensajeAsistente[],
+): Promise<Respuesta<ConIa<{ analisis: AnalisisIa; conHistoria: boolean }>>> {
+    return esId(citaId) ? pedir('POST', `/appointments/${citaId}/assistant/analyze`, { mensajes }) : NO_EXISTE;
+}
+
 export async function buscarCatalogoClinicoAction(
     catalogo: CatalogoClinico,
     q: string,
@@ -131,6 +161,9 @@ export interface EstadoAtencionMedica {
     medicos: { id: string; nombre: string; servicio: string | null; enEnsayo: boolean }[];
     empezadas: number;
     terminadas: number;
+    asistenteIa: boolean;
+    /** La clínica tiene un proveedor de IA configurado (Configuración → Canales e IA). */
+    proveedorIa: string | null;
     catalogos: { catalogo: CatalogoClinico; renglones: number; leidoIso: string | null }[];
 }
 
@@ -139,7 +172,7 @@ export async function getEstadoAtencionMedicaAction(): Promise<EstadoAtencionMed
     const auth = await adminDelResumen();
     if (!auth) return null;
     const donde = { organizationId: auth.organizationId };
-    const [fila, medicos, porEstado, syncs] = await Promise.all([
+    const [fila, medicos, porEstado, syncs, ia] = await Promise.all([
         prisma.hospitalMirrorConfig.findUnique({ where: donde, select: { atencionMedica: true } }),
         // Una agenda funcional («VACUNACIÓN») no es una persona que atienda.
         prisma.doctorProfile.findMany({
@@ -149,6 +182,7 @@ export async function getEstadoAtencionMedicaAction(): Promise<EstadoAtencionMed
         }),
         prisma.clinicalAttention.groupBy({ by: ['status'], where: donde, _count: { _all: true } }),
         prisma.clinicalCatalogSync.findMany({ where: donde }),
+        prisma.aiProviderConfig.findUnique({ where: donde, select: { activeProvider: true } }),
     ]);
     const enEnsayo = new Set(leerMedicosEnEnsayo(fila?.atencionMedica));
     const cuantas = (s: string) => porEstado.find((x) => x.status === s)?._count._all ?? 0;
@@ -161,11 +195,38 @@ export async function getEstadoAtencionMedicaAction(): Promise<EstadoAtencionMed
         })),
         empezadas: cuantas('DRAFT'),
         terminadas: cuantas('FINISHED'),
+        asistenteIa: asistenteIaEncendido(fila?.atencionMedica),
+        proveedorIa: ia && ia.activeProvider !== 'NONE' ? ia.activeProvider : null,
         catalogos: CATALOGOS_CLINICOS.map((catalogo) => {
             const s = syncs.find((x) => x.kind === catalogo);
             return { catalogo, renglones: s?.count ?? 0, leidoIso: s?.syncedAt.toISOString() ?? null };
         }),
     };
+}
+
+/** Las dos cosas viven en el mismo campo: cambiar una no puede borrar la otra. */
+const ajustes = (medicosEnsayo: string[], asistenteIa: boolean) => ({ medicosEnsayo, ...(asistenteIa && { asistenteIa }) });
+
+/** Enciende o apaga el asistente de IA de los médicos del ensayo. */
+export async function cambiarAsistenteIaAction(encendido: boolean): Promise<{ success: true } | { success: false; error: string }> {
+    const auth = await adminDelResumen();
+    if (!auth) return { success: false, error: 'Acceso denegado.' };
+    if (typeof encendido !== 'boolean') return { success: false, error: 'Valor inválido.' };
+    const donde = { organizationId: auth.organizationId };
+    const fila = await prisma.hospitalMirrorConfig.findUnique({ where: donde, select: { atencionMedica: true } });
+    await prisma.hospitalMirrorConfig.update({
+        where: donde,
+        data: { atencionMedica: ajustes(leerMedicosEnEnsayo(fila?.atencionMedica), encendido) },
+    });
+    await registrarActividad({
+        action: 'CLINICAL_ATTENTION_CONFIG_CHANGED',
+        message: encendido ? 'Encendió el asistente de IA de los médicos' : 'Apagó el asistente de IA de los médicos',
+        actor: { userId: auth.userId, role: auth.role },
+        organizationId: auth.organizationId,
+        metadata: { detalle: `Asistente de IA · ${encendido ? 'encendido' : 'apagado'}` },
+    });
+    revalidatePath('/dashboard/espejo/resumen-atencion');
+    return { success: true };
 }
 
 /** Pone o saca a UN médico del ensayo. Sin ninguno, la función queda apagada. */
@@ -187,7 +248,7 @@ export async function cambiarMedicoEnEnsayoAction(
     if (!medico) return { success: false, error: 'El médico no existe.' };
     const quedan = leerMedicosEnEnsayo(fila?.atencionMedica).filter((x) => x !== medicoId);
     if (entra) quedan.push(medicoId);
-    await prisma.hospitalMirrorConfig.update({ where: donde, data: { atencionMedica: { medicosEnsayo: quedan } } });
+    await prisma.hospitalMirrorConfig.update({ where: donde, data: { atencionMedica: ajustes(quedan, asistenteIaEncendido(fila?.atencionMedica)) } });
     await registrarActividad({
         action: 'CLINICAL_ATTENTION_CONFIG_CHANGED',
         message: entra

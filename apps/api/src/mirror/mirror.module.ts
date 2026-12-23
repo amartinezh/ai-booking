@@ -26,6 +26,8 @@ import { ClinicalHistoryService } from './clinical-history.service';
 import { ClinicalHistoryCompactService } from './clinical-history-compact.service';
 import { ClinicalHistoryController } from './clinical-history.controller';
 import { ClinicalAttentionService } from './clinical-attention.service';
+import { ClinicalAssistantService } from './clinical-assistant.service';
+import { LlmModule } from '../llm/llm.module';
 import { ClinicalAttentionController } from './clinical-attention.controller';
 import { ChronicFollowupController } from './chronic-followup.controller';
 import { ChronicFollowupService } from './chronic-followup.service';
@@ -47,7 +49,12 @@ import { SyncAlertsController } from './sync-alerts.controller';
   // Mirror → Waitlist → Chatbot y el chatbot no conoce al espejo.
   // WhatsappConfigModule: el aviso al agendador sale por una plantilla aprobada
   // (`WhatsappTemplateService`). No crea ciclo: no conoce este módulo.
-  imports: [AppointmentsModule, WaitlistModule, WhatsappConfigModule],
+  imports: [
+    AppointmentsModule,
+    WaitlistModule,
+    WhatsappConfigModule,
+    LlmModule,
+  ],
   controllers: [
     MirrorController,
     MedicosNuevosController,
@@ -96,6 +103,7 @@ import { SyncAlertsController } from './sync-alerts.controller';
     ClinicalHistoryService,
     ClinicalHistoryCompactService,
     ClinicalAttentionService,
+    ClinicalAssistantService,
     ClinicalCatalogService,
     // 🫀 Seguimiento de crónicos (docs/PLAN_CRONICOS.md): solo lee del HIS.
     ChronicFollowupService,

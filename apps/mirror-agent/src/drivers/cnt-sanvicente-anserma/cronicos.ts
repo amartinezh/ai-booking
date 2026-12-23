@@ -8,8 +8,8 @@ import type {
 /**
  * Seguimiento de crónicos — driver de Anserma (docs/PLAN_CRONICOS.md).
  *
- * De cada documento, tres fechas: el último control de crónicos, cuándo le
- * ordenaron cada examen y cuándo se lo hizo. Ningún valor de laboratorio ni
+ * De cada documento, solo fechas: el último control de crónicos y, de cada
+ * examen, cuándo lo ordenaron, lo recibió el laboratorio y lo validó. Ningún valor de laboratorio ni
  * texto de la historia.
  *
  * Mismas defensas sobre la base productiva: solo SELECT, con parámetros y
@@ -72,7 +72,11 @@ const CODIGOS_SQL = [...EXAMEN_POR_CODIGO.keys()]
 interface FilaExamen {
   doc: string;
   codigo: string;
-  fecha: string;
+  fecha: string | null;
+}
+/** `fecha` = la más nueva validada; `recibido` = la más nueva sin validar. */
+interface FilaLaboratorio extends FilaExamen {
+  recibido: string | null;
 }
 
 const sinCeros = (d: string): string => d.trim().replace(/^0+/, '') || d.trim();
@@ -116,23 +120,23 @@ export async function leerCronicos(
         AND pr.CD_CODI_SER_HPRO IN (${CODIGOS_SQL})
       GROUP BY h.NU_HIST_PAC_HICL, pr.CD_CODI_SER_HPRO`,
   );
-  let realizados: FilaExamen[] = [];
+  let laboratorio: FilaLaboratorio[] = [];
   let laboratorioLeido = true;
   try {
-    // Hecho = el laboratorio validó el resultado. Sin validar (NULL o 1900) no
-    // cuenta: pudo quedar solo recibido.
-    const r = await pedir<FilaExamen>(
-      (en) => `/* cronicos:realizados */
+    // Validado y sin validar (NULL o 1900) van por separado: la pantalla no da por
+    // hecho uno solo recibido, pero tampoco lo reclama.
+    const r = await pedir<FilaLaboratorio>(
+      (en) => `/* cronicos:laboratorio */
        SELECT l.NU_HIST_PAC_LADEX AS doc, LTRIM(RTRIM(l.CD_CODI_SER_LADEX)) AS codigo,
-              CONVERT(varchar(10), MAX(l.FE_FECHA_LADEX), 23) AS fecha
+              CONVERT(varchar(10), MAX(CASE WHEN l.FE_VALI_LADEX >= CONVERT(datetime, @desde, 120) THEN l.FE_FECHA_LADEX END), 23) AS fecha,
+              CONVERT(varchar(10), MAX(CASE WHEN l.FE_VALI_LADEX >= CONVERT(datetime, @desde, 120) THEN NULL ELSE l.FE_FECHA_LADEX END), 23) AS recibido
          FROM dbo.LABO_ADMINEXAMEN l WITH (NOLOCK)
         WHERE l.NU_HIST_PAC_LADEX IN (${en})
           AND l.FE_FECHA_LADEX >= CONVERT(datetime, @desde, 120)
-          AND l.FE_VALI_LADEX >= CONVERT(datetime, @desde, 120)
           AND l.CD_CODI_SER_LADEX IN (${CODIGOS_SQL})
         GROUP BY l.NU_HIST_PAC_LADEX, l.CD_CODI_SER_LADEX`,
     );
-    realizados = r.recordset;
+    laboratorio = r.recordset;
   } catch (error) {
     const numero = (error as { number?: unknown }).number;
     if (typeof numero !== 'number' || !SIN_PERMISO.has(numero)) throw error;
@@ -152,17 +156,28 @@ export async function leerCronicos(
     const x = de(f.doc);
     x.ultimoControl = mayor(x.ultimoControl, f.fecha);
   }
-  const anotar = (filas: FilaExamen[], campo: 'ordenado' | 'realizado') => {
+  const anotar = (
+    filas: FilaExamen[],
+    campo: 'ordenado' | 'realizado' | 'recibido',
+  ) => {
     for (const f of filas) {
       const clave = EXAMEN_POR_CODIGO.get(f.codigo.trim().toUpperCase());
       if (!clave || !f.fecha) continue;
       const x = de(f.doc);
-      const e = (x.examenes[clave] ??= { ordenado: null, realizado: null });
-      e[campo] = mayor(e[campo], f.fecha);
+      const e = (x.examenes[clave] ??= {
+        ordenado: null,
+        realizado: null,
+        recibido: null,
+      });
+      e[campo] = mayor(e[campo] ?? null, f.fecha);
     }
   };
   anotar(ordenados.recordset, 'ordenado');
-  anotar(realizados, 'realizado');
+  anotar(laboratorio, 'realizado');
+  anotar(
+    laboratorio.map((f) => ({ ...f, fecha: f.recibido })),
+    'recibido',
+  );
 
   // Todos los pedidos responden, también quien no tiene nada: si no, se volvería
   // a preguntar por él en cada vuelta.

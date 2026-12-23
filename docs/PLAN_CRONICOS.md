@@ -14,7 +14,7 @@ Pedido del hospital (carpeta «Triaje», 2026-12-23): saber qué pacientes con h
 | Etapa | Qué es | Estado |
 |---|---|---|
 | 1 | Pantalla con la lista y descarga en Excel. Solo lee | **Construida** (2026-12-23) |
-| 2 | Permiso de TI para saber qué exámenes se hizo cada uno | Script listo, falta que TI lo corra |
+| 2 | Permiso de TI para saber qué exámenes se hizo cada uno | **Concedido** el 2026-12-23 |
 | 3 | Mensaje al paciente (plantilla aprobada por Meta) y aviso a quien hace el seguimiento | Sin empezar. Depende de §5 |
 
 ## 2. Cómo funciona la etapa 1
@@ -29,9 +29,10 @@ Pedido del hospital (carpeta «Triaje», 2026-12-23): saber qué pacientes con h
 |---|---|
 | Último control | Historia con la plantilla 844 «CONTROL CRÓNICOS». Una consulta externa (870) no cuenta |
 | Examen ordenado | `HIST_ORDEN` + `HIST_PROC` |
-| Examen hecho | `LABO_ADMINEXAMEN`, solo si el laboratorio lo **validó** |
+| Examen hecho | `LABO_ADMINEXAMEN`, validado (`FE_VALI_LADEX`) |
+| Examen recibido | `LABO_ADMINEXAMEN`, sin validar |
 
-**Estados de un examen:** al día (hecho hace menos de 6 meses), ordenado sin hacer, vencido, sin registro.
+**Estados de un examen:** al día (hecho hace menos de 6 meses), recibido sin validar (no cuenta como pendiente), ordenado sin hacer, vencido, sin registro.
 
 **Orden de la lista:** primero los atrasados con un valor preocupante en el listado, después los que llevan más tiempo sin control. No se usa el «riesgo» de la EPS: en el Anexo 5 sale ALTO para casi todo el que no tiene control registrado.
 
@@ -45,9 +46,17 @@ Pedido del hospital (carpeta «Triaje», 2026-12-23): saber qué pacientes con h
 
 `docs/drivers/cnt-sanvicente-anserma/sql/CRONICOS_LABORATORIO_PERMISOS_ESEHSVP.sql`: lectura de 4 columnas de `LABO_ADMINEXAMEN` (documento, código, fecha, validación). No da acceso a los resultados. Reversa: `CRONICOS_LABORATORIO_PERMISOS_REVERSA.sql`.
 
-Mientras no se corra, la pantalla funciona y lo avisa: los exámenes hechos salen solo del listado.
+Sin el permiso, la pantalla funciona y lo avisa: los exámenes hechos salen solo del listado.
 
-El script también devuelve conteos que hay que revisar: qué parte de los exámenes queda validada (C-1, C-2) y con qué códigos los registra el laboratorio (C-3). En 2026 había 102.121 exámenes y 63.773 validados; si el laboratorio no valida algo que sí hace, aquí saldría como no hecho.
+**Corrido el 2026-12-23.** El permiso quedó como se esperaba (C-0). Exámenes validados de 2026:
+
+| Meses | Exámenes | Validados |
+|---|---|---|
+| Enero a mayo | 40.760 | 81 % |
+| Junio a septiembre | 35.575 | 26 % |
+| Octubre a diciembre | 25.951 | 82 % |
+
+Los no validados figuran casi todos como «Recibido» (38.682 en 12 meses). Por eso «recibido sin validar» es un estado aparte. Falta el resultado C-3 (códigos de los exámenes).
 
 ## 4. Orden de despliegue
 
@@ -61,6 +70,7 @@ El script también devuelve conteos que hay que revisar: qué parte de los exám
 - **Si son los mismos para todos.** La glicosilada, por ejemplo, es de diabéticos; hoy se exige a todo el listado.
 - **El Anexo 5 en Excel.** Solo se ha visto en PDF, con los encabezados cortados. El lector se probó con sus 861 filas y los encabezados completados a mano.
 - **Los exámenes que no llegan a CNT.** El hospital dijo que el laboratorio usa «Nobilis» y que algunos exámenes no pasan a CNT. Esos saldrían como no hechos aunque estén hechos. Hay que saber cuáles son.
+- **Qué es «Recibido»** en el laboratorio: ¿la muestra se procesó? ¿Por qué casi no se validó de junio a septiembre?
 - **Quién llama.** Hoy la pantalla es solo del administrador.
 - **Las otras EPS:** si mandan un listado parecido.
 - **Autorización para escribirle al paciente** y qué texto (etapa 3).

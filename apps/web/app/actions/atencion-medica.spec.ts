@@ -18,6 +18,7 @@ import { getSession } from '@/lib/session';
 import { registrarActividad } from '@/lib/actividad/registrar';
 import {
     buscarCatalogoClinicoAction,
+    cambiarAsistenteIaAction,
     cambiarMedicoEnEnsayoAction,
     guardarAtencionAction,
     terminarAtencionAction,
@@ -75,6 +76,23 @@ describe('atención en ensayo', () => {
         expect(registrarActividad).toHaveBeenCalledWith(expect.objectContaining({ action: 'CLINICAL_ATTENTION_CONFIG_CHANGED' }));
         await cambiarMedicoEnEnsayoAction('a', false);
         expect(mockUpdate.mock.calls[1][0].data).toEqual({ atencionMedica: { medicosEnsayo: [] } });
+    });
+
+    it('el asistente de IA y la lista de médicos no se borran entre sí', async () => {
+        mockSession.mockResolvedValue({ userId: 'adm', role: 'ORG_ADMIN', organizationId: 'org-1' });
+        const con = (atencionMedica: object) => mockEspejo.mockResolvedValue({ driverKey: 'cnt-sanvicente-anserma', enabled: true, atencionMedica });
+        con({ medicosEnsayo: ['a'] });
+        expect(await cambiarAsistenteIaAction(true)).toEqual({ success: true });
+        expect(mockUpdate.mock.calls[0][0].data).toEqual({ atencionMedica: { medicosEnsayo: ['a'], asistenteIa: true } });
+        con({ medicosEnsayo: ['a'], asistenteIa: true });
+        mockMedico.mockResolvedValue({ fullName: 'DRA. PRUEBA' });
+        await cambiarMedicoEnEnsayoAction('b', true);
+        expect(mockUpdate.mock.calls[1][0].data).toEqual({ atencionMedica: { medicosEnsayo: ['a', 'b'], asistenteIa: true } });
+        await cambiarAsistenteIaAction(false);
+        expect(mockUpdate.mock.calls[2][0].data).toEqual({ atencionMedica: { medicosEnsayo: ['a'] } });
+        // El médico no se lo enciende solo.
+        mockSession.mockResolvedValue({ userId: 'u', role: 'DOCTOR', organizationId: 'org-1' });
+        expect((await cambiarAsistenteIaAction(true)).success).toBe(false);
     });
 
     it('un médico de otra clínica no entra, ni lo cambia otro rol', async () => {

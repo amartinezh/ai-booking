@@ -61,6 +61,11 @@ export class ClaudeProvider implements LLMProvider {
     });
   }
 
+  transcribir(audio: AudioInput): Promise<string> {
+    void audio;
+    return Promise.reject(new Error('Claude no recibe audio.'));
+  }
+
   async extractSchedulingIntent(input: {
     text: string | null;
     audio?: AudioInput | null;

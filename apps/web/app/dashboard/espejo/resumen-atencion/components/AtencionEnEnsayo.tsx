@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatAppointmentShort } from '@/lib/date';
-import { cambiarMedicoEnEnsayoAction, type EstadoAtencionMedica } from '@/app/actions/atencion-medica';
+import { cambiarAsistenteIaAction, cambiarMedicoEnEnsayoAction, type EstadoAtencionMedica } from '@/app/actions/atencion-medica';
 
 const NOMBRE = {
     DIAGNOSTICO: 'Diagnósticos',
@@ -11,6 +11,7 @@ const NOMBRE = {
     SERVICIO: 'Exámenes y servicios',
     ESPECIALIDAD: 'Especialidades',
 } as const;
+const NOMBRE_IA: Record<string, string> = { GEMINI: 'Gemini, de Google', CHATGPT: 'ChatGPT, de OpenAI', CLAUDE: 'Claude, de Anthropic; no recibe voz' };
 
 /** Qué médicos pueden escribir atenciones de ensayo (docs/PLAN_ATENCION_MEDICA.md, Fase 2). */
 export default function AtencionEnEnsayo({ estado }: { estado: EstadoAtencionMedica }) {
@@ -26,6 +27,15 @@ export default function AtencionEnEnsayo({ estado }: { estado: EstadoAtencionMed
             const r = await cambiarMedicoEnEnsayoAction(id, entra);
             if (!r.success) return setError(r.error);
             setElegido('');
+            router.refresh();
+        });
+    };
+
+    const cambiarAsistente = () => {
+        setError(null);
+        startGuardando(async () => {
+            const r = await cambiarAsistenteIaAction(!estado.asistenteIa);
+            if (!r.success) return setError(r.error);
             router.refresh();
         });
     };
@@ -96,6 +106,33 @@ export default function AtencionEnEnsayo({ estado }: { estado: EstadoAtencionMed
                     {error}
                 </p>
             )}
+            <div className="mt-5 rounded-lg bg-zinc-50 p-4 dark:bg-zinc-800/50">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="font-semibold text-zinc-900 dark:text-white">
+                        Asistente de IA para esos médicos: {estado.asistenteIa ? 'encendido' : 'apagado'}
+                    </h3>
+                    <button
+                        type="button"
+                        disabled={guardando || (!estado.asistenteIa && !estado.proveedorIa)}
+                        onClick={cambiarAsistente}
+                        className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                        {estado.asistenteIa ? 'Apagar el asistente' : 'Encender el asistente'}
+                    </button>
+                </div>
+                <p className="mt-2 max-w-3xl text-sm text-zinc-600 dark:text-zinc-300">
+                    El médico dicta la consulta y se llenan los campos, y puede pedir un análisis del caso. Para eso salen datos de
+                    salud hacia el proveedor de IA de la clínica{estado.proveedorIa ? ` (${NOMBRE_IA[estado.proveedorIa] ?? estado.proveedorIa})` : ''}:
+                    lo dictado, lo escrito en la consulta, la edad, el sexo, y las alergias y exámenes de la historia. El nombre, el
+                    documento y el teléfono se quitan del texto, pero no del audio. Antes de encenderlo, confirme que la cuenta de IA es
+                    de pago y no usa los datos para entrenar, y que la política de datos lo cubre.
+                </p>
+                {!estado.proveedorIa && (
+                    <p className="mt-2 text-sm font-medium text-amber-800 dark:text-amber-300">
+                        Falta configurar la IA en Configuración → Canales e IA.
+                    </p>
+                )}
+            </div>
             <p className="mt-4 text-sm text-zinc-700 dark:text-zinc-200">
                 Atenciones de ensayo: {estado.empezadas} sin terminar · {estado.terminadas} terminadas
             </p>

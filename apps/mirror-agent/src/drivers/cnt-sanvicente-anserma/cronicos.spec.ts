@@ -45,7 +45,7 @@ describe('leerCronicos', () => {
     expect(consultas.map((c) => c.etiqueta)).toEqual([
       'cronicos:controles',
       'cronicos:ordenados',
-      'cronicos:realizados',
+      'cronicos:laboratorio',
     ]);
     for (const c of consultas) {
       expect(c.params).toEqual({
@@ -69,9 +69,15 @@ describe('leerCronicos', () => {
       'cronicos:ordenados': [
         { doc: '12', codigo: '903815', fecha: '2026-11-24' },
       ],
-      'cronicos:realizados': [
+      'cronicos:laboratorio': [
         { doc: '12', codigo: '903815HD', fecha: '2026-11-28' },
-        { doc: '12', codigo: 'I903815', fecha: '2026-03-01' },
+        {
+          doc: '12',
+          codigo: 'I903815',
+          fecha: '2026-03-01',
+          recibido: '2026-12-02',
+        },
+        { doc: '12', codigo: '903816', fecha: null, recibido: '2026-08-10' },
         { doc: '12', codigo: '999999', fecha: '2026-12-01' },
       ],
     });
@@ -84,7 +90,12 @@ describe('leerCronicos', () => {
           documento: '0012',
           ultimoControl: '2026-11-24',
           examenes: {
-            HDL: { ordenado: '2026-11-24', realizado: '2026-11-28' },
+            HDL: {
+              ordenado: '2026-11-24',
+              realizado: '2026-11-28',
+              recibido: '2026-12-02',
+            },
+            LDL: { ordenado: null, realizado: null, recibido: '2026-08-10' },
           },
         },
         // Sin nada en el hospital también responde: si no, se preguntaría siempre.
@@ -97,7 +108,7 @@ describe('leerCronicos', () => {
     const sinPermiso = Object.assign(new Error('denied'), { number: 230 });
     const { pool } = conPool({
       'cronicos:controles': [{ doc: '12', fecha: '2026-11-24' }],
-      'cronicos:realizados': sinPermiso,
+      'cronicos:laboratorio': sinPermiso,
     });
     await expect(
       leerCronicos(pool, { documentos: ['12'], desde: DESDE }),
@@ -105,7 +116,7 @@ describe('leerCronicos', () => {
       laboratorioLeido: false,
       pacientes: [{ ultimoControl: '2026-11-24' }],
     });
-    const otra = conPool({ 'cronicos:realizados': new Error('timeout') });
+    const otra = conPool({ 'cronicos:laboratorio': new Error('timeout') });
     await expect(
       leerCronicos(otra.pool, { documentos: ['12'], desde: DESDE }),
     ).rejects.toThrow('timeout');

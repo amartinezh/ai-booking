@@ -137,6 +137,26 @@ describe('seguimientoCronico', () => {
     expect(r.examenesPendientes).toBe(3);
   });
 
+  it('recibido sin validar: no es pendiente, pero tampoco está al día', () => {
+    const estado = (d: { ordenado?: string; realizado?: string; recibido?: string }) => {
+      const r = seguimientoCronico(
+        persona({}),
+        his({ examenes: { HDL: { ordenado: null, realizado: null, ...d } } }),
+        ['HDL'],
+        HOY,
+      );
+      return [r.examenes[0]!.estado, r.examenesPendientes];
+    };
+    expect(estado({ recibido: '2026-08-10' })).toEqual(['RECIBIDO', 0]);
+    expect(estado({ recibido: '2026-08-10', ordenado: '2026-08-01' })).toEqual(['RECIBIDO', 0]);
+    expect(estado({ recibido: '2026-08-10', realizado: '2025-01-10' })).toEqual(['RECIBIDO', 0]);
+    // Uno validado manda; uno recibido hace más de 6 meses, o con fecha futura, no sirve.
+    expect(estado({ recibido: '2026-08-10', realizado: '2026-07-10' })).toEqual(['AL_DIA', 0]);
+    expect(estado({ recibido: '2026-01-10', ordenado: '2026-12-01' })).toEqual(['ORDENADO', 1]);
+    expect(estado({ recibido: '2026-01-10' })).toEqual(['SIN_REGISTRO', 1]);
+    expect(estado({ recibido: '2027-01-10' })).toEqual(['SIN_REGISTRO', 1]);
+  });
+
   it('avisa los valores para mirar primero, sin repetir lo ya sabido', () => {
     const p = persona({
       presion: { sistolica: 150, diastolica: 110 }, filtracion: 42, diabetes: true,
@@ -171,11 +191,20 @@ describe('lo que llega de afuera', () => {
       expect(validarPacienteDelListado(malo)).toBeNull();
   });
   it('la respuesta del hospital: solo fechas de exámenes conocidos', () => {
-    const c = { documento: '9', ultimoControl: null, examenes: { HDL: { ordenado: null, realizado: '2026-01-01' } } };
+    const c = { documento: '9', ultimoControl: null, examenes: { HDL: { ordenado: null, realizado: '2026-01-01', recibido: null } } };
     expect(validarCronicoDelHospital({ ...c, texto: 'x' })).toEqual(c);
     for (const malo of [null, { ...c, documento: '' }, { ...c, ultimoControl: '2026' }, { ...c, examenes: { X: { ordenado: null, realizado: null } } }])
       expect(validarCronicoDelHospital(malo)).toBeNull();
   });
+  it('un agente anterior no manda «recibido»: vale, y uno mal escrito no', () => {
+    const c = (recibido?: unknown) => ({
+      documento: '9', ultimoControl: null, examenes: { HDL: { ordenado: null, realizado: null, recibido } },
+    });
+    expect(validarCronicoDelHospital(c())?.examenes.HDL?.recibido).toBeNull();
+    expect(validarCronicoDelHospital(c('2026-08-10'))?.examenes.HDL?.recibido).toBe('2026-08-10');
+    expect(validarCronicoDelHospital(c('ayer'))).toBeNull();
+  });
+
   it('exámenes exigidos: vacío o inválido son todos', () => {
     expect(leerExamenesExigidos(null)).toHaveLength(8);
     expect(leerExamenesExigidos(['X'])).toHaveLength(8);

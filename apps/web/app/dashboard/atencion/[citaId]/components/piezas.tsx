@@ -33,3 +33,32 @@ export function Problemas({ errores, avisos = [] }: { errores: ProblemaAtencion[
         </ul>
     );
 }
+
+/** Marca lo que llenó la IA hasta que el médico lo mire o lo cambie. */
+export function LlenadoPorIa({
+    si,
+    ancho = false,
+    onRevisado,
+    children,
+}: {
+    si: boolean;
+    /** Ocupa el renglón completo del formulario. */
+    ancho?: boolean;
+    onRevisado: () => void;
+    children: React.ReactNode;
+}) {
+    // Siempre el mismo elemento: si cambiara al quitar la marca, se perdería el cursor del campo.
+    return (
+        <div className={`${ancho ? 'sm:col-span-full' : ''} ${si ? 'rounded-lg bg-violet-50 p-2 ring-1 ring-violet-300 dark:bg-violet-950/40 dark:ring-violet-700' : ''}`}>
+            {children}
+            {si && (
+                <p className="mt-1 flex items-center justify-between gap-2 text-xs text-violet-900 dark:text-violet-200">
+                    Lo llenó la IA
+                    <button type="button" onClick={onRevisado} className="font-medium underline">
+                        Está bien
+                    </button>
+                </p>
+            )}
+        </div>
+    );
+}

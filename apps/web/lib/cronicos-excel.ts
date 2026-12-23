@@ -72,6 +72,7 @@ export async function leerArchivoDeCronicos(archivo: File): Promise<LecturaDelLi
 export const CONTROL_EN_TEXTO = { AL_DIA: 'Al día', VENCIDO: 'Vencido', SIN_REGISTRO: 'Sin registro' } as const;
 export const EXAMEN_EN_TEXTO = {
     AL_DIA: 'Al día',
+    RECIBIDO: 'Recibido, sin validar',
     ORDENADO: 'Ordenado, sin hacer',
     VENCIDO: 'Vencido',
     SIN_REGISTRO: 'Sin registro',
@@ -108,7 +109,10 @@ export function filasParaExcel(filas: readonly FilaCronico[]): string[][] {
             CONTROL_EN_TEXTO[f.control.estado],
             f.control.fecha ?? '',
             String(f.examenesPendientes),
-            ...f.examenes.flatMap((e) => [EXAMEN_EN_TEXTO[e.estado], e.realizado ?? '']),
+            ...f.examenes.flatMap((e) => [
+                EXAMEN_EN_TEXTO[e.estado],
+                (e.estado === 'RECIBIDO' ? e.recibido : e.realizado) ?? '',
+            ]),
             f.proximaCita ? `${formatAppointmentCompact(f.proximaCita.fechaIso)} · ${f.proximaCita.servicio}` : '',
             f.avisos.join('; '),
         ]),

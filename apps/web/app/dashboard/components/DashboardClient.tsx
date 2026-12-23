@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Bell, Loader2 } from 'lucide-react';
@@ -10,6 +9,7 @@ import {
     updateAttendance,
     sendManualReminder,
 } from '@/app/actions/dashboard';
+import AgendaMedico from './AgendaMedico';
 import ClinicalRecordDrawer from './ClinicalRecordDrawer';
 import { formatDateShort, formatTimeOnly, formatAppointmentShort } from '@/lib/date';
 import { canalDelRecordatorio } from '@/lib/canal-recordatorio';
@@ -34,7 +34,7 @@ function estadoDeLaCita(apt: { status: string; attendanceStatus: string }) {
         return { texto: 'NO ASISTIÓ', clase: 'bg-red-50 text-red-700 border-red-200' };
     }
     if (apt.status === 'SCHEDULED') {
-        return { texto: apt.status, clase: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+        return { texto: 'PROGRAMADA', clase: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
     }
     return { texto: apt.status, clase: 'bg-zinc-50 text-zinc-600 border-zinc-200' };
 }
@@ -130,15 +130,31 @@ export default function DashboardClient({
 
     const [ehrAppointment, setEhrAppointment] = useState<DashboardAppointment | null>(null);
 
+    // El médico tiene su propia agenda: la tabla ancha es del personal que gestiona citas.
+    if (role === 'DOCTOR')
+        return (
+            <>
+                {ehrAppointment && <ClinicalRecordDrawer appointment={ehrAppointment} onClose={() => setEhrAppointment(null)} />}
+                <AgendaMedico
+                    citas={appointments}
+                    epsList={epsList}
+                    desdeHoy={desdeHoy}
+                    hayMas={hayMas}
+                    tope={tope}
+                    historiaDelHospital={historiaDelHospital}
+                    atencionEnsayo={atencionEnsayo}
+                    ocupada={loadingId ?? reminderLoadingId}
+                    recordatorios={localReminderSentAt}
+                    onAsistencia={handleAttendance}
+                    onRecordar={handleManualReminder}
+                    onAnular={handleCancelAndFree}
+                    onHistoriaPropia={setEhrAppointment}
+                />
+            </>
+        );
+
     return (
         <>
-            {ehrAppointment && (
-                <ClinicalRecordDrawer
-                    appointment={ehrAppointment}
-                    onClose={() => setEhrAppointment(null)}
-                />
-            )}
-
             <div className="mb-6 flex flex-col md:flex-row gap-4 items-center bg-white dark:bg-zinc-900 p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-sm">
                 <div className="flex items-center gap-2 w-full md:w-auto">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5 text-zinc-500">
@@ -165,7 +181,7 @@ export default function DashboardClient({
                     />
                 </div>
 
-                {role !== 'DOCTOR' && role !== 'PATIENT' && (
+                {role !== 'PATIENT' && (
                     <select
                         onChange={(e) => handleFilterChange('doctor', e.target.value)}
                         defaultValue={searchParams.get('doctor') || 'all'}
@@ -206,10 +222,10 @@ export default function DashboardClient({
                     <table className="min-w-full divide-y divide-zinc-200 dark:divide-zinc-800">
                         <thead className="bg-zinc-50/50 dark:bg-zinc-800/20">
                             <tr>
-                                <th className="px-6 py-4 text-left text-xs font-bold text-zinc-500 uppercase">Horario Slot</th>
+                                <th className="px-6 py-4 text-left text-xs font-bold text-zinc-500 uppercase">Horario</th>
                                 <th className="px-6 py-4 text-left text-xs font-bold text-zinc-500 uppercase">Estudio/EPS</th>
                                 {role !== 'PATIENT' && <th className="px-6 py-4 text-left text-xs font-bold text-zinc-500 uppercase">Paciente</th>}
-                                {role !== 'DOCTOR' && <th className="px-6 py-4 text-left text-xs font-bold text-zinc-500 uppercase">Médico</th>}
+                                <th className="px-6 py-4 text-left text-xs font-bold text-zinc-500 uppercase">Médico</th>
                                 <th className="px-6 py-4 text-center text-xs font-bold text-zinc-500 uppercase">Estado y Asistencia</th>
                                 <th className="px-6 py-4 text-right text-xs font-bold text-zinc-500 uppercase">Acción</th>
                             </tr>
@@ -249,15 +265,13 @@ export default function DashboardClient({
                                         {role !== 'PATIENT' && (
                                             <td className="px-6 py-5 whitespace-nowrap">
                                                 <div className="text-sm font-bold text-zinc-900 dark:text-white">{apt.patient.fullName}</div>
-                                                <div className="text-xs text-zinc-500">DNI: {apt.patient.cedula}</div>
+                                                <div className="text-xs text-zinc-500">Documento: {apt.patient.cedula}</div>
                                             </td>
                                         )}
 
-                                        {role !== 'DOCTOR' && (
-                                            <td className="px-6 py-5 whitespace-nowrap">
-                                                <div className="text-sm font-bold text-zinc-900 dark:text-white">Dr. {apt.scheduleSlot.doctor.fullName}</div>
-                                            </td>
-                                        )}
+                                        <td className="px-6 py-5 whitespace-nowrap">
+                                            <div className="text-sm font-bold text-zinc-900 dark:text-white">Dr. {apt.scheduleSlot.doctor.fullName}</div>
+                                        </td>
 
                                         <td className="px-6 py-5 whitespace-nowrap text-center">
                                             <div className="mb-2">
@@ -309,55 +323,6 @@ export default function DashboardClient({
                                         </td>
 
                                         <td className="px-6 py-5 whitespace-nowrap text-right space-y-2">
-                                            {atencionEnsayo && role === 'DOCTOR' && apt.status === 'SCHEDULED' && (
-                                                <Link
-                                                    href={`/dashboard/atencion/${apt.id}`}
-                                                    prefetch={false}
-                                                    className="block w-full text-center text-xs font-semibold px-3 py-1.5 rounded-md border border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 transition-colors dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-200"
-                                                >
-                                                    Atender (ensayo)
-                                                </Link>
-                                            )}
-                                            {historiaDelHospital && role === 'DOCTOR' && apt.status === 'SCHEDULED' && (
-                                                <Link
-                                                    href={`/dashboard/historia/${apt.id}`}
-                                                    // Entrar queda anotado: no se precarga.
-                                                    prefetch={false}
-                                                    className="block w-full text-center text-xs font-semibold px-3 py-1.5 rounded-md border border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors dark:border-blue-800/40 dark:bg-blue-900/20 dark:text-blue-300"
-                                                >
-                                                    Historia del hospital
-                                                </Link>
-                                            )}
-                                            {apt.status === 'SCHEDULED' && apt.attendanceStatus === 'ATTENDED' && role === 'DOCTOR' && (
-                                                <>
-                                                    {!apt.clinicalRecord && (
-                                                        <button
-                                                            onClick={() => setEhrAppointment(apt)}
-                                                            className="w-full text-xs font-semibold px-3 py-1.5 rounded-md text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm"
-                                                        >
-                                                            ✅ Iniciar Historia
-                                                        </button>
-                                                    )}
-                                                    {apt.clinicalRecord?.status === 'DRAFT' && (
-                                                        <button
-                                                            onClick={() => setEhrAppointment(apt)}
-                                                            className="w-full text-xs font-semibold px-3 py-1.5 rounded-md text-white bg-amber-500 hover:bg-amber-600 transition-colors shadow-sm"
-                                                        >
-                                                            📝 Continuar Borrador
-                                                        </button>
-                                                    )}
-                                                    {apt.clinicalRecord?.status === 'SIGNED' && (
-                                                        <button
-                                                            onClick={() => setEhrAppointment(apt)}
-                                                            className="w-full text-xs font-semibold px-3 py-1.5 rounded-md text-white bg-slate-800 hover:bg-slate-900 transition-colors shadow-sm flex items-center justify-center gap-1"
-                                                        >
-                                                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                                                            Ver Historia
-                                                        </button>
-                                                    )}
-                                                </>
-                                            )}
-
                                             {apt.status === 'SCHEDULED' && apt.attendanceStatus !== 'ATTENDED' && role !== 'PATIENT' && (() => {
                                                 const reminderSentAt =
                                                     localReminderSentAt[apt.id] ?? apt.reminderSentAt ?? null;

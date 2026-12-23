@@ -276,6 +276,8 @@ export function revisarAtencion(
 
   revisarDiagnosticos(contenido, mal, ojo);
   revisarOrdenes(contenido, mal, ojo);
+  const porRevisar = contenido.porRevisar?.length ?? 0;
+  if (porRevisar > 0) mal('ia-por-revisar', `Falta que revise lo que llenó la IA (${porRevisar}).`);
   return { errores, avisos };
 }
 
@@ -408,6 +410,11 @@ export function validarContenidoAtencion(plantilla: PlantillaAtencion, x: unknow
   )
     return 'incapacidad inválida';
   if (typeof x.indicaciones !== 'string') return 'indicaciones inválidas';
+  if (
+    x.porRevisar !== undefined &&
+    !(Array.isArray(x.porRevisar) && x.porRevisar.length <= 400 && x.porRevisar.every((d) => typeof d === 'string' && d.length <= 40))
+  )
+    return 'marcas de revisión inválidas';
   if (JSON.stringify(x).length > LIMITES_ATENCION.caracteres) return 'la atención es demasiado grande';
   return null;
 }

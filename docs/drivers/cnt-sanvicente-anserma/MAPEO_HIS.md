@@ -1144,6 +1144,8 @@ Para [`docs/PLAN_CRONICOS.md`](../../PLAN_CRONICOS.md). Fuente: `ResultadoHI-R7.
 - **Un mismo examen tiene varios códigos**: el CUPS solo, con prefijo `I` y con sufijos `AD` (atención del adulto) o `HD` (programa HTA-DM), más los propios `S…`. La lista está en `cronicos.ts` del driver.
 - **Control de crónicos** = `HISTORIACLINICA` con la plantilla 844. Comprobado en producción con las atenciones del servicio `S39141-1`.
 
-**Permiso por pedir a TI:** `sql/CRONICOS_LABORATORIO_PERMISOS_ESEHSVP.sql` (4 columnas de `LABO_ADMINEXAMEN`); reversa: `sql/CRONICOS_LABORATORIO_PERMISOS_REVERSA.sql`.
+**Permiso concedido el 2026-12-23:** `sql/CRONICOS_LABORATORIO_PERMISOS_ESEHSVP.sql` (4 columnas de `LABO_ADMINEXAMEN`); reversa: `sql/CRONICOS_LABORATORIO_PERMISOS_REVERSA.sql`.
 
-❓ Qué significa cada `TX_ESTA_LADEX` y por qué más de un tercio de los exámenes de 2026 no figura validado: lo contestan los conteos C-1 y C-2 del script.
+`TX_ESTA_LADEX` (12 meses): `Validado` 64.323, `Recibido` 38.755, `Leido` 1; coincide con `FE_VALI_LADEX`. De junio a septiembre de 2026 solo se validó el 26 % (el resto del año, cerca del 80 %).
+
+❓ Si «Recibido» quiere decir que la muestra se procesó, y qué pasó en esos meses.

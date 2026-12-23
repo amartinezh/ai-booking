@@ -33,8 +33,11 @@ async function main() {
     assert.ok(cronico.ultimoControl, 'E3 es un control de crónicos');
     assert.ok(cronico.examenes.CREATININA?.ordenado, 'la creatinina está ordenada');
     assert.strictEqual(cronico.examenes.CREATININA?.realizado, null, 'sin validar no cuenta como hecha');
-    if (conPermiso) assert.ok(cronico.examenes.HDL!.realizado! >= haceDias(21), 'gana el HDL más reciente');
-    else assert.strictEqual(cronico.examenes.HDL, undefined);
+    if (conPermiso) {
+      assert.ok(cronico.examenes.CREATININA!.recibido! >= haceDias(21), 'sale como recibida');
+      assert.strictEqual(cronico.examenes.HDL!.recibido, null, 'el HDL está validado');
+      assert.ok(cronico.examenes.HDL!.realizado! >= haceDias(21), 'gana el HDL más reciente');
+    } else assert.strictEqual(cronico.examenes.HDL, undefined);
     assert.strictEqual(consulta.ultimoControl, null, 'una consulta externa no es un control de crónicos');
     assert.deepStrictEqual(nadie, { documento: 'NO-EXISTE', ultimoControl: null, examenes: {} });
   } finally {

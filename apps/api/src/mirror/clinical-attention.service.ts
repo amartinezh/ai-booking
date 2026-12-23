@@ -12,6 +12,7 @@ import {
   CATALOGOS_CLINICOS,
   LIMITES_CATALOGO,
   LIMITES_HISTORIA_CLINICA,
+  asistenteIaEncendido,
   diaLocal,
   esCatalogoClinico,
   leerMedicosEnEnsayo,
@@ -23,6 +24,7 @@ import {
 import type {
   CatalogoClinico,
   ContenidoAtencion,
+  PlantillaAtencion,
   RenglonCatalogo,
   SexoPaciente,
 } from '@agenia/shared';
@@ -55,6 +57,8 @@ export interface AtencionDeLaCita {
   };
   /** Cuántos renglones hay para buscar; 0 = el agente no lo ha traído. */
   catalogos: Record<CatalogoClinico, number>;
+  /** El Administrador encendió el asistente de IA. */
+  asistenteIa: boolean;
   atencion: AtencionGuardada | null;
 }
 
@@ -175,10 +179,16 @@ export class ClinicalAttentionService {
     appointmentId: string,
   ): Promise<AtencionDeLaCita> {
     const cita = await this.abrir(organizationId, userId, appointmentId);
-    const syncs = await this.prisma.clinicalCatalogSync.findMany({
-      where: { organizationId },
-      select: { kind: true, count: true },
-    });
+    const [syncs, config] = await Promise.all([
+      this.prisma.clinicalCatalogSync.findMany({
+        where: { organizationId },
+        select: { kind: true, count: true },
+      }),
+      this.prisma.hospitalMirrorConfig.findUnique({
+        where: { organizationId },
+        select: { atencionMedica: true },
+      }),
+    ]);
     const a = cita.clinicalAttention;
     if (a)
       await this.anotar(
@@ -210,6 +220,7 @@ export class ClinicalAttentionService {
           syncs.find((s) => s.kind === k)?.count ?? 0,
         ]),
       ) as Record<CatalogoClinico, number>,
+      asistenteIa: asistenteIaEncendido(config?.atencionMedica),
       atencion: a && {
         plantilla: a.templateCode,
         estado: a.status === 'FINISHED' ? 'FINISHED' : 'DRAFT',
@@ -219,6 +230,41 @@ export class ClinicalAttentionService {
         contenido: JSON.parse(
           this.crypto.decrypt(a.content),
         ) as ContenidoAtencion,
+      },
+    };
+  }
+
+  /**
+   * Lo que el asistente de IA necesita de la atención GUARDADA. Es la misma
+   * puerta de siempre: ensayo encendido y cita propia. No anota: lo hace él.
+   */
+  async contextoDelAsistente(
+    organizationId: string,
+    userId: string,
+    appointmentId: string,
+  ): Promise<{
+    hoy: string;
+    plantilla: PlantillaAtencion;
+    contenido: ContenidoAtencion;
+    paciente: { nombre: string; documento: string; telefono: string | null };
+  }> {
+    const cita = await this.abrir(organizationId, userId, appointmentId);
+    const a = cita.clinicalAttention;
+    const plantilla = a && plantillaAtencion(a.templateCode);
+    if (!a || !plantilla)
+      throw new BadRequestException(
+        'Primero elija qué consulta es: el asistente trabaja sobre esa plantilla.',
+      );
+    return {
+      hoy: diaLocal(new Date(), cita.organization?.timezone ?? undefined),
+      plantilla,
+      contenido: JSON.parse(
+        this.crypto.decrypt(a.content),
+      ) as ContenidoAtencion,
+      paciente: {
+        nombre: cita.patient.fullName,
+        documento: cita.patient.cedula,
+        telefono: cita.patient.whatsappId,
       },
     };
   }

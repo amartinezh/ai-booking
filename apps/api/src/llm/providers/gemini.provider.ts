@@ -18,6 +18,7 @@ import {
 import {
   CLINICAL_RECORD_PROMPT,
   SCHEDULING_EXTRACTION_PROMPT,
+  TRANSCRIPCION_MEDICA_PROMPT,
   buildCatalogMappingPrompt,
   buildVocabularyAnchor,
   parseCatalogMappingResponse,
@@ -97,6 +98,19 @@ export class GeminiProvider implements LLMProvider {
       ]);
     });
     return JSON.parse(result.response.text()) as ClinicalRecordDraft;
+  }
+
+  async transcribir(audio: AudioInput): Promise<string> {
+    const result = await this.withModelFallback((modelName) =>
+      this.client
+        .getGenerativeModel({ model: modelName }, { timeout: 75_000 })
+        .generateContent([
+          TRANSCRIPCION_MEDICA_PROMPT,
+          { inlineData: { data: audio.base64, mimeType: audio.mimeType } },
+        ]),
+    );
+    const texto = result.response.text().trim();
+    return texto.startsWith('SIN_VOZ') ? '' : texto;
   }
 
   async extractSchedulingIntent(input: {

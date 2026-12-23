@@ -122,6 +122,8 @@ export interface ContenidoAtencion {
   interconsultas: InterconsultaAtencion[];
   incapacidad: IncapacidadAtencion | null;
   indicaciones: string;
+  /** Lo que llenó la IA y el médico no ha mirado: «campo-<índice>», «medicamentos»… No se termina con algo aquí. */
+  porRevisar?: string[];
 }
 
 /** Los catálogos del hospital que busca el médico. */

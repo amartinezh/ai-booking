@@ -20,6 +20,7 @@ import {
   type JwtUserPayload,
 } from '../common/current-user.decorator';
 import { ClinicalAttentionService } from './clinical-attention.service';
+import { ClinicalAssistantService } from './clinical-assistant.service';
 
 type Clinica = string | null | undefined;
 
@@ -38,7 +39,10 @@ function exigir(organizationId: Clinica): string {
 @UseGuards(RolesGuard)
 @Roles('DOCTOR')
 export class ClinicalAttentionController {
-  constructor(private readonly atenciones: ClinicalAttentionService) {}
+  constructor(
+    private readonly atenciones: ClinicalAttentionService,
+    private readonly asistente: ClinicalAssistantService,
+  ) {}
 
   @Get('catalogs/:kind')
   buscar(
@@ -110,5 +114,38 @@ export class ClinicalAttentionController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.atenciones.descartar(exigir(org), user.userId, id);
+  }
+
+  @Post('appointments/:id/assistant/transcribe')
+  @HttpCode(200)
+  transcribir(
+    @CurrentTenant() org: Clinica,
+    @CurrentUser() user: JwtUserPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: { audioBase64?: unknown; mimeType?: unknown },
+  ) {
+    return this.asistente.transcribir(exigir(org), user.userId, id, body);
+  }
+
+  @Post('appointments/:id/assistant/fill')
+  @HttpCode(200)
+  llenar(
+    @CurrentTenant() org: Clinica,
+    @CurrentUser() user: JwtUserPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: { texto?: unknown },
+  ) {
+    return this.asistente.llenar(exigir(org), user.userId, id, body);
+  }
+
+  @Post('appointments/:id/assistant/analyze')
+  @HttpCode(200)
+  analizar(
+    @CurrentTenant() org: Clinica,
+    @CurrentUser() user: JwtUserPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: { mensajes?: unknown },
+  ) {
+    return this.asistente.analizar(exigir(org), user.userId, id, body);
   }
 }

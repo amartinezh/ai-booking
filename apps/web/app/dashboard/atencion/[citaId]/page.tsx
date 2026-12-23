@@ -22,7 +22,8 @@ export default async function AtencionPage({ params }: { params: Promise<{ citaI
     ]);
     const antecedentes = res.success && conHistoria ? await antecedentesDeLaCitaAction(citaId) : null;
     return (
-        <div className="mx-auto w-full max-w-5xl space-y-4 p-4 md:p-8">
+        // Con el asistente, el panel queda fijo a la derecha: el formulario le deja el sitio.
+        <div className={`mx-auto w-full space-y-4 ${res.success && res.datos.asistenteIa ? 'max-w-5xl xl:mx-0 xl:max-w-none xl:pr-[23rem]' : 'max-w-5xl'}`}>
             <Link href="/dashboard" className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300">
                 ← Volver a mis citas
             </Link>
