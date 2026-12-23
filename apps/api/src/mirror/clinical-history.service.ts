@@ -9,6 +9,8 @@ import {
 import { createHash } from 'crypto';
 import {
   LIMITES_HISTORIA_CLINICA as L,
+  LIMITES_ANTECEDENTES,
+  antecedentesDe,
   contenidoClinicoDeLaHistoria,
   desdeDondeLeer,
   documentoSinCerosIniciales,
@@ -17,6 +19,7 @@ import {
   validarHistoriaClinica,
 } from '@agenia/shared';
 import type {
+  AntecedentesDelPaciente,
   EstadoHistoriaAgente,
   HistoriaClinicaHis,
   HistoriaClinicaInput,
@@ -416,6 +419,55 @@ export class ClinicalHistoryService {
       { appointmentId, recordId, hisKey: fila.hisKey },
     );
     return historia;
+  }
+
+  /**
+   * GET /clinical-history/appointments/:id/background — las alergias y los
+   * exámenes que el hospital ya tiene escritos. Se sacan al pedirlos: nada de
+   * esto se guarda aparte. Sin las notas de enfermería, que no los traen.
+   */
+  async antecedentesDeLaCita(
+    organizationId: string,
+    userId: string,
+    appointmentId: string,
+  ): Promise<AntecedentesDelPaciente & { alDiaDesde: string | null }> {
+    const cita = await this.citaDelMedico(
+      organizationId,
+      userId,
+      appointmentId,
+    );
+    const filas = await this.prisma.clinicalHistoryRecord.findMany({
+      where: {
+        organizationId,
+        patientProfileId: cita.patient.id,
+        kind: { not: 'NEN' },
+      },
+      orderBy: { attendedAt: 'desc' },
+      take: LIMITES_ANTECEDENTES.atenciones,
+      select: { attendedAt: true, doctorName: true, content: true },
+    });
+    const antecedentes = antecedentesDe(
+      filas.map((f) => ({
+        fechaIso: f.attendedAt.toISOString(),
+        medico: f.doctorName,
+        campos: (
+          JSON.parse(
+            this.crypto.decryptCompressed(f.content),
+          ) as HistoriaClinicaHis
+        ).campos,
+      })),
+    );
+    await this.anotar(
+      organizationId,
+      userId,
+      `Vio las alergias y los exámenes del hospital desde la cita ${appointmentId}.`,
+      { appointmentId },
+    );
+    return {
+      ...antecedentes,
+      alDiaDesde:
+        cita.patient.clinicalHistorySync?.syncedAt.toISOString() ?? null,
+    };
   }
 
   private async anotar(

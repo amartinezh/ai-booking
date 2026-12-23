@@ -137,7 +137,7 @@ El usuario aprobó M2-M8 tal como se recomendaron. La M6 (conservación) y la M4
 **Lo que esta fase NO trae** (no es todavía el 100 %):
 
 - Los gráficos de la plantilla (`DATOS_PLANTILLA_GRAF`) y las columnas auxiliares de los campos (`NU_ID_AVR`, `NU_VALOR_VLDT`, `NU_RIESGO_RR`). Faltan permiso y saber qué significan.
-- Los medicamentos anulados y los resultados de laboratorio.
+- Los medicamentos anulados y los informes del laboratorio (§7.3).
 - Las casillas como casillas. Ya se sabe que en una casilla 0 es «sin marcar» y que en un número puede ser «sin llenar», pero la pantalla todavía los muestra juntos y aparte: el agente no lee el tipo del campo (`CONCEPTO_HIST.NU_TIPO_COHI`, sin permiso).
 
 **Orden de despliegue:** migración `20261222120000_historia_clinica_hospital` → API → agente → web. Después se enciende.
@@ -156,12 +156,22 @@ El usuario aprobó M2-M8 tal como se recomendaron. La M6 (conservación) y la M4
 - Un valor fuera del rango del hospital es solo un aviso. Falta saber qué hace CNT.
 - La prioridad de la remisión se guarda en palabras: falta confirmar qué significa cada código de CNT.
 - Los buscadores muestran también lo que el hospital tenga inactivo: falta confirmar qué valor lo marca.
-- La alergia del paciente no se cruza con los medicamentos.
+- La lista de familias del cruce de alergias (§7.3) no la ha revisado un médico ni un químico farmacéutico.
 - No imprime: los documentos salen de CNT.
 
 **Qué probar con el médico:** que haga en AgenIA la misma consulta que acaba de hacer en CNT, y anote qué campo falta, sobra o cambia de sitio, y cuánto se demora.
 
 **Orden de despliegue:** migración `20261222180000_atencion_medica_ensayo` → API → agente → web. Después se elige al médico.
+
+### 7.3 Alergias y resultados de exámenes (2026-12-22)
+
+**Construido, sin permisos nuevos ni cambios en el agente:** salen de la historia que ya se trae. El médico ve lo escrito sobre alergias y los exámenes que copiaron en consultas anteriores, y un aviso al formular algo que choque. Detalle: `AGENIA.md` §5.10.
+
+**Lo que falta, y de qué depende:** el informe del laboratorio. En CNT casi no hay resultados (`RESULTADOS1`, 4.762 filas al 2026-10-28); el laboratorio usa otro sistema. Lo que sí hay es la interpretación del médico sobre cada examen (`HIST_PROCINTER`, 164.000 filas), sin permiso de lectura.
+
+`sql/LABORATORIO_RESULTADOS_SOLO_LECTURA.sql` (`ESEHSVP`) dice, sin mostrar pacientes ni resultados: qué tablas de resultados se usan todavía, sus columnas, si hay una estructura de alergias y qué procedimientos las leen. Con eso se decide el permiso.
+
+**Hay que preguntarle al hospital:** qué programa usa el laboratorio, cómo ve hoy el médico el resultado (pantalla, PDF o papel) y si ese programa puede entregarlos.
 
 ## 8. Riesgos
 

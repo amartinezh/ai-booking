@@ -196,4 +196,24 @@ describe('AtencionClient', () => {
         expect(screen.getByLabelText(/TFG \(Mujeres\)/)).toBeInTheDocument();
         expect(screen.queryByLabelText(/TFG \(Hombres\)/)).toBeNull();
     });
+
+    it('avisa la alergia que está en la historia o que se escribe hoy, y no impide seguir', () => {
+        const c = completa();
+        const m = { codigo: null, indicacion: 'X', via: 'ORAL', cadaCuanto: '8', cadaUnidad: 'HORAS', duracionDias: '5', cantidad: '15', farmacia: 'AI' as const, entregas: '1' };
+        c.medicamentos = [{ ...m, nombre: 'AMOXICILINA 500 MG' }, { ...m, nombre: 'DIPIRONA 500 MG' }];
+        const alergia = { texto: 'PENICILINA', niega: false, fechaIso: '2026-06-01T14:00:00.000Z', medico: null, veces: 1 };
+        render(
+            <AtencionClient
+                citaId="c1"
+                datos={datos({ atencion: guardada(c) }) as never}
+                conHistoria
+                antecedentes={{ success: true, datos: { alergias: [alergia], examenes: [], revisadas: 1, alDiaDesde: null } }}
+            />,
+        );
+        expect(screen.getByRole('button', { name: /Posible alergia \(1\)/ })).toBeInTheDocument();
+        expect(within(screen.getByRole('group', { name: 'Medicamento 1' })).getByText(/misma familia: penicilinas/)).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText(/Alergicos/), { target: { value: 'dipirona' } });
+        expect(within(screen.getByRole('group', { name: 'Medicamento 2' })).getByText(/escrita hoy/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Revisar y terminar' })).toBeEnabled();
+    });
 });

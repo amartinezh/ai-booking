@@ -10,7 +10,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { leerHistoriaEncendida, type HistoriaClinicaHis } from '@agenia/shared';
+import { leerHistoriaEncendida, type AntecedentesDelPaciente, type HistoriaClinicaHis } from '@agenia/shared';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { adminDelResumen } from '@/lib/resumen/acceso';
@@ -63,6 +63,17 @@ export async function listarHistoriasDeLaCitaAction(citaId: string): Promise<Res
     const noExiste = 'Esta cita no es suya, se canceló o pasó hace más de 30 días.';
     if (typeof citaId !== 'string' || !UUID.test(citaId)) return { success: false, error: noExiste };
     return pedir(`/appointments/${citaId}`, noExiste);
+}
+
+export type AntecedentesDeLaCita = AntecedentesDelPaciente & { alDiaDesde: string | null };
+
+/** Las alergias y los exámenes que el hospital ya tiene escritos. */
+export async function antecedentesDeLaCitaAction(citaId: string): Promise<Respuesta<AntecedentesDeLaCita>> {
+    const session = await getSession();
+    if (session?.role !== 'DOCTOR') return { success: false, error: 'Acceso denegado.' };
+    const noExiste = 'Esta cita no es suya, se canceló o pasó hace más de 30 días.';
+    if (typeof citaId !== 'string' || !UUID.test(citaId)) return { success: false, error: noExiste };
+    return pedir(`/appointments/${citaId}/background`, noExiste);
 }
 
 /** Una historia completa. La API anota que se abrió. */

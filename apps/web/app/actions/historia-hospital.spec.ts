@@ -14,6 +14,7 @@ import { getSession } from '@/lib/session';
 import { registrarActividad } from '@/lib/actividad/registrar';
 import {
     abrirHistoriaDelHospitalAction,
+    antecedentesDeLaCitaAction,
     cambiarHistoriaHospitalAction,
     listarHistoriasDeLaCitaAction,
 } from './historia-hospital';
@@ -43,6 +44,7 @@ describe('historia del hospital', () => {
     it('🔒 quien no es médico, o un id raro, no llega a la API', async () => {
         mockSession.mockResolvedValue({ role: 'ORG_ADMIN', organizationId: 'o', userId: 'u' });
         await expect(listarHistoriasDeLaCitaAction(CITA)).resolves.toMatchObject({ success: false });
+        await expect(antecedentesDeLaCitaAction(CITA)).resolves.toMatchObject({ success: false });
         await expect(abrirHistoriaDelHospitalAction(CITA, HISTORIA)).resolves.toMatchObject({ success: false });
         mockSession.mockResolvedValue({ role: 'DOCTOR', organizationId: 'o', userId: 'u' });
         await expect(abrirHistoriaDelHospitalAction(CITA, '../x')).resolves.toMatchObject({ success: false });

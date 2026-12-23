@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import {
     PLANTILLAS_CNT,
+    avisosDeAlergia,
     campoAplica,
     contenidoNuevo,
     edadEnAnios,
@@ -10,22 +11,26 @@ import {
     plantillaAtencion,
     revisarAtencion,
     valoresCompletos,
+    type AlergiaRegistrada,
     type CampoPlantilla,
     type ContenidoAtencion,
     type SexoPaciente,
 } from '@agenia/shared';
-import { formatAppointmentShort, formatTimeOnly } from '@/lib/date';
+import { formatAppointmentShort, formatDateShort, formatTimeOnly } from '@/lib/date';
 import {
     descartarAtencionAction,
     reabrirAtencionAction,
     terminarAtencionAction,
     type DatosDeLaAtencion,
 } from '@/app/actions/atencion-medica';
+import type { antecedentesDeLaCitaAction } from '@/app/actions/historia-hospital';
+import Antecedentes from '../../../historia/[citaId]/components/Antecedentes';
 import CampoCnt, { GrupoDeOpciones } from './CampoCnt';
 import Ordenes, { Diagnosticos } from './Ordenes';
 import { BOTON, CAJA, ETIQUETA, Problemas, Seccion } from './piezas';
 import { useAutoguardado } from './useAutoguardado';
 
+const SIN_ALERGIAS: AlergiaRegistrada[] = [];
 const DX_PRINCIPAL = 12;
 const DX = new Set([12, 13, 14, 15]);
 
@@ -49,10 +54,13 @@ export default function AtencionClient({
     citaId,
     datos,
     conHistoria,
+    antecedentes = null,
 }: {
     citaId: string;
     datos: DatosDeLaAtencion;
     conHistoria: boolean;
+    /** `null` = la historia del hospital está apagada. */
+    antecedentes?: Awaited<ReturnType<typeof antecedentesDeLaCitaAction>> | null;
 }) {
     const { hoy, atencion } = datos;
     const paciente = {
@@ -78,14 +86,18 @@ export default function AtencionClient({
     const guardado = useAutoguardado(citaId, { revision: atencion?.revision ?? 0, iso: atencion?.guardadaIso ?? null });
 
     const plantilla = plantillaCodigo === null ? null : plantillaAtencion(plantillaCodigo);
+    const registradas = antecedentes?.success ? antecedentes.datos.alergias : SIN_ALERGIAS;
     const calculado = useMemo(() => {
         if (!plantilla || !contenido) return null;
+        const alergias = avisosDeAlergia(plantilla, contenido, registradas, formatDateShort);
+        const revision = revisarAtencion(plantilla, contenido, hoy);
         return {
             valores: valoresCompletos(plantilla, contenido, hoy),
-            revision: revisarAtencion(plantilla, contenido, hoy),
+            alergias,
+            revision: { ...revision, avisos: [...alergias, ...revision.avisos] },
             bloques: bloques(plantilla.campos.filter((c) => campoAplica(plantilla, c, contenido, hoy))),
         };
-    }, [plantilla, contenido, hoy]);
+    }, [plantilla, contenido, hoy, registradas]);
 
     const empezar = (codigo: number) => {
         const nuevo = contenidoNuevo({ sexo: paciente.sexo, fechaNacimiento: paciente.fechaNacimiento });
@@ -131,6 +143,7 @@ export default function AtencionClient({
                     </a>
                 )}
             </div>
+            {antecedentes && <Antecedentes res={antecedentes} />}
         </header>
     );
 
@@ -150,7 +163,7 @@ export default function AtencionClient({
             </>
         );
 
-    const { valores, revision } = calculado;
+    const { valores, revision, alergias } = calculado;
     const terminada = terminadaIso !== null;
     // Un campo vacío solo se reclama después de pedir la revisión; uno mal escrito, de una vez.
     const de = (donde: string) => ({
@@ -240,6 +253,21 @@ export default function AtencionClient({
                         ))}
                     </ul>
                 </details>
+            )}
+
+            {alergias.length > 0 && (
+                <div role="alert" className="rounded-lg border-2 border-red-400 bg-red-50 p-4 text-sm text-red-900">
+                    <p className="font-semibold">Revise las alergias antes de formular</p>
+                    <ul className="mt-1 space-y-1">
+                        {alergias.map((p) => (
+                            <li key={p.donde}>
+                                <button type="button" onClick={() => irA(p.donde)} className="text-left underline">
+                                    {p.texto}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             )}
 
             {/* Terminada o en conflicto, todo queda solo para leer. */}
@@ -368,6 +396,16 @@ export default function AtencionClient({
                                       ? `No se ha guardado: ${g.texto} Se reintenta solo; no cierre esta ventana.`
                                       : 'Guardado detenido'}
                         </p>
+                        {/* El aviso de arriba no se ve mientras se formula: el formulario es largo. */}
+                        {alergias.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => irA(alergias[0].donde)}
+                                className="block text-sm font-semibold text-red-700 underline dark:text-red-300"
+                            >
+                                ⚠️ Posible alergia ({alergias.length})
+                            </button>
+                        )}
                         {!terminada && reviso && revision.errores.length > 0 && (
                             <button
                                 type="button"

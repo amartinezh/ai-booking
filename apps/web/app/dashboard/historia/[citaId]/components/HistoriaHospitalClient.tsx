@@ -7,7 +7,15 @@ import { abrirHistoriaDelHospitalAction, type HistoriasDeLaCita } from '@/app/ac
 import HistoriaCompleta from './HistoriaCompleta';
 
 /** La lista de historias del hospital a la izquierda y la que se abre a la derecha. */
-export default function HistoriaHospitalClient({ citaId, datos }: { citaId: string; datos: HistoriasDeLaCita }) {
+export default function HistoriaHospitalClient({
+    citaId,
+    datos,
+    antecedentes,
+}: {
+    citaId: string;
+    datos: HistoriasDeLaCita;
+    antecedentes?: React.ReactNode;
+}) {
     const [elegida, setElegida] = useState<string | null>(null);
     const [abierta, setAbierta] = useState<{ id: string; historia: HistoriaClinicaHis } | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -49,6 +57,7 @@ export default function HistoriaHospitalClient({ citaId, datos }: { citaId: stri
                 )}
             </header>
 
+            {datos.historias.length > 0 && antecedentes}
             {datos.historias.length === 0 ? (
                 <p className="rounded-lg border border-zinc-200 p-6 text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
                     {sinLeer

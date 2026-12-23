@@ -252,4 +252,37 @@ describe('ClinicalHistoryService', () => {
     });
     expect(JSON.stringify(evento)).not.toContain('CEFALEA');
   });
+
+  it('saca las alergias y los exámenes del paciente de la cita, y queda anotado sin contenido', async () => {
+    const { servicio, prisma, bitacora, guardadas } = armar();
+    await expect(
+      servicio.antecedentesDeLaCita(ORG, 'medico-1', 'cita-1'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.clinicalHistoryRecord.findMany).not.toHaveBeenCalled();
+
+    const h = historia('100', '900000001', 'PENICILINA');
+    h.campos[0].campo = 'Alergicos';
+    await servicio.recibir(ORG, lote(h));
+    prisma.appointment.findFirst.mockResolvedValue({
+      id: 'cita-1',
+      patient: { id: PAC, fullName: 'P', cedula: '9' },
+    });
+    prisma.clinicalHistoryRecord.findMany.mockResolvedValue([
+      guardadas.get('100'),
+    ]);
+    await expect(
+      servicio.antecedentesDeLaCita(ORG, 'medico-1', 'cita-1'),
+    ).resolves.toMatchObject({
+      alDiaDesde: null,
+      revisadas: 1,
+      examenes: [],
+      alergias: [{ texto: 'PENICILINA', niega: false }],
+    });
+    expect(prisma.clinicalHistoryRecord.findMany.mock.calls[0]).toMatchObject([
+      { where: { organizationId: ORG, patientProfileId: PAC } },
+    ]);
+    expect(JSON.stringify(bitacora.event.mock.calls)).not.toContain(
+      'PENICILINA',
+    );
+  });
 });

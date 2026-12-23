@@ -36,6 +36,17 @@ export class ClinicalHistoryController {
     return this.historias.listarPorCita(organizationId, user.userId, id);
   }
 
+  @Get('appointments/:id/background')
+  @Roles('DOCTOR')
+  antecedentes(
+    @CurrentTenant() organizationId: string | null | undefined,
+    @CurrentUser() user: JwtUserPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    if (!organizationId) throw new ForbiddenException('Sin clínica.');
+    return this.historias.antecedentesDeLaCita(organizationId, user.userId, id);
+  }
+
   @Get('appointments/:id/records/:recordId')
   @Roles('DOCTOR')
   abrir(
