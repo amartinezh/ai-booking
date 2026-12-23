@@ -67,7 +67,7 @@ import Ordenes, { Diagnosticos } from './Ordenes';
 import PanelAsistente, { BotonDictar } from './PanelAsistente';
 import SeccionCnt, { bloquesDe } from './SeccionCnt';
 import { useAsistente } from './useAsistente';
-import { CAJA, ETIQUETA, Problemas, Seccion, irA } from './piezas';
+import { CAJA, ETIQUETA, Problemas, Seccion, irA, irALoQueFalta } from './piezas';
 import { useAutoguardado } from './useAutoguardado';
 
 const SIN_ALERGIAS: AlergiaRegistrada[] = [];
@@ -417,7 +417,7 @@ export default function AtencionClient({
         if (revision.errores.length > 0) {
             // Uno solo, a su sitio; varios, a la lista, que apenas se va a pintar.
             const uno = revision.errores.length === 1;
-            requestAnimationFrame(() => irA(uno ? revision.errores[0].donde : ID_FALTANTES, uno ? 'center' : 'start'));
+            requestAnimationFrame(() => (uno ? irALoQueFalta(revision.errores[0].donde) : irA(ID_FALTANTES, 'start')));
             return;
         }
         // Avisa y no impide: lo decide el médico.
@@ -658,7 +658,7 @@ export default function AtencionClient({
                             </button>
                         )}
                         {!terminada && reviso && sinLlenar.length > 0 && (
-                            <button type="button" onClick={() => irA(sinLlenar[0].donde)} className={`${ATAJO} bg-red-50 text-red-800 hover:bg-red-100`}>
+                            <button type="button" onClick={() => irALoQueFalta(sinLlenar[0].donde)} className={`${ATAJO} bg-red-50 text-red-800 hover:bg-red-100`}>
                                 <CircleAlert aria-hidden className="h-4 w-4" /> Ir a lo que falta ({sinLlenar.length})
                             </button>
                         )}

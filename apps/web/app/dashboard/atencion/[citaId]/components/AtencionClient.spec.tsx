@@ -121,7 +121,9 @@ describe('AtencionClient', () => {
         pintar(datos({ atencion: guardada(c) }));
         fireEvent.click(screen.getByRole('button', { name: 'Revisar y terminar' }));
         await pasar(0);
-        expect(screen.getByRole('button', { name: 'LOSARTAN 50 MG · falta la vía · falta la cantidad' })).toBeInTheDocument();
+        // Y lleva al primer dato vacío del renglón, no al renglón.
+        fireEvent.click(screen.getByRole('button', { name: 'LOSARTAN 50 MG · falta la vía · falta la cantidad' }));
+        expect(within(screen.getByRole('group', { name: 'Medicamento 1' })).getByLabelText('Vía')).toHaveFocus();
     });
 
     it('la cantidad total sale calculada, a un toque', () => {

@@ -321,7 +321,7 @@ export default function Ordenes(p: PropsOrdenes) {
                                 onChange={(v) => exa.editar(i, v)}
                             />
                         </div>
-                        <label className={ETIQUETA}>
+                        <label className={`${ETIQUETA} col-span-2`}>
                             Tipo
                             <select value={e.tipo} onChange={(x) => exa.editar(i, { tipo: x.target.value as typeof e.tipo })} className={CAJA}>
                                 <option value="LABORATORIO">Laboratorio</option>

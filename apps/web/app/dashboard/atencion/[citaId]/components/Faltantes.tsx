@@ -3,7 +3,7 @@ import type { ProblemaAtencion } from '@agenia/shared';
 import { medidaDe } from '../../../components/medico/iconos';
 import { Cuadro, TONOS, dicenLoMismo, rotuloLegible } from '../../../components/medico/piezas';
 import { listaDe, type Paso } from './Camino';
-import { irA, nombreCorto } from './piezas';
+import { irALoQueFalta, nombreCorto } from './piezas';
 
 export const ID_FALTANTES = 'lo-que-falta';
 
@@ -84,7 +84,7 @@ export default function Faltantes({ pasos, errores, porRevisar }: { pasos: Paso[
                                     <button
                                         key={f.donde + f.nombre}
                                         type="button"
-                                        onClick={() => irA(f.donde)}
+                                        onClick={() => irALoQueFalta(f.donde)}
                                         className="rounded-2xl bg-white px-3 py-1 text-left text-sm font-medium text-zinc-900 ring-1 ring-zinc-300 transition-colors hover:bg-red-50 hover:ring-red-400"
                                     >
                                         {f.nombre}

@@ -24,6 +24,13 @@ export function irA(donde: string, block: ScrollLogicalPosition = 'center') {
     el?.focus({ preventScroll: true });
 }
 
+/** En un renglón de órdenes, al primer dato vacío (los opcionales van de últimos). */
+export function irALoQueFalta(donde: string) {
+    irA(donde);
+    const datos = document.querySelectorAll<HTMLInputElement>(`#${donde}[role=group] :is(input, select, textarea)`);
+    [...datos].find((x) => !x.value.trim())?.focus({ preventScroll: true });
+}
+
 /** Los campos de texto largo llegan sin su sección, y estos en el hospital son solo iniciales. */
 const INICIALES: Record<string, string> = { EA: 'Enfermedad actual', AF: 'Antecedentes familiares' };
 /** Un nombre de tres palabras o más se entiende sin su sección. */
