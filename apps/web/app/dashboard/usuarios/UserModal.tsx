@@ -85,7 +85,7 @@ export default function UserModal({ user, epsList, doctorList, onClose }: { user
                             className="w-full bg-zinc-50 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 rounded-xl px-4 py-3 text-zinc-900 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
                         >
                             <option value="ORG_ADMIN">Administrador</option>
-                            <option value="DOCTOR">Médico Especialista</option>
+                            <option value="DOCTOR">Médico</option>
                             <option value="PATIENT">Paciente</option>
                             <option value="BOOKING_AGENT">Agente Reservas</option>
                             <option value="GENERAL_OBSERVER">Observador general</option>

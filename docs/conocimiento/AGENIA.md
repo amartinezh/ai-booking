@@ -2463,7 +2463,7 @@ Cada persona que entra al panel tiene un usuario con un rol que decide qué ve. 
 
 1. Pulsa «+ Nuevo Usuario».
 2. Escribe el correo y una contraseña: al menos 10 caracteres, con letras y números, sin el usuario del correo y que no sea una de las que vienen de fábrica (como `temporal123`). Es obligatoria: ya no se pone una por defecto.
-3. Elige el «Rol de Acceso»: Administrador, Médico Especialista, Paciente, Agente Reservas u Observador general.
+3. Elige el «Rol de Acceso»: Administrador, Médico, Paciente, Agente Reservas u Observador general.
 4. Si es «Agente Reservas», escribe su nombre completo y, si quieres, limítalo a una EPS o a un médico.
 5. Pulsa «Guardar Credencial».
 
@@ -2482,7 +2482,7 @@ Cada persona que entra al panel tiene un usuario con un rol que decide qué ve. 
 
 #### Qué ves en la pantalla
 
-- **Rol Asignado:** Administrador, Médico Especialista, Paciente, Agente de Reservas u Observador general.
+- **Rol Asignado:** Administrador, Médico, Paciente, Agente de Reservas u Observador general.
 - **Perfiles Vinculados:** 🏥 Paciente, 🩺 Médico o 🎧 Agente. En los agentes se ve su límite (una EPS, un médico) o 🌐 GLOBAL. «Solo Credenciales» = cuenta sin perfil.
 - **🗑️ Eliminar:** Borra la cuenta y sus perfiles. No se puede deshacer. No puedes eliminar tu propia cuenta ni cambiar tu propio rol: pídeselo a otro administrador.
 
@@ -3488,7 +3488,7 @@ Comunicados de la clínica por WhatsApp (`/dashboard/mensajes-masivos`, solo ORG
 
 Una línea por ajuste o mejora, la más reciente arriba: fecha, qué cambió para quien usa el sistema y el commit si lo hay.
 
-- **2026-12-23** — La entrada al panel, Rastreo de paciente, Soporte y ayuda y Cambiar mi clave quedaron con iconos, como las pantallas del médico; al entrar, un botón deja ver la clave que se escribe. Y dos arreglos. Rastreo le decía al médico que la clínica no estaba conectada al hospital y que no había registro de la confirmación, cuando es su perfil el que no ve esos datos: ahora lo dice así. Y al volver a la agenda desde una historia larga, la pantalla quedaba bajada hasta el final: ahora empieza arriba.
+- **2026-12-23** — La entrada al panel, Rastreo de paciente, Soporte y ayuda y Cambiar mi clave quedaron con iconos, como las pantallas del médico; al entrar, un botón deja ver la clave que se escribe. Y dos arreglos. Rastreo le decía al médico que la clínica no estaba conectada al hospital y que no había registro de la confirmación, cuando es su perfil el que no ve esos datos: ahora lo dice así. Y al volver a la agenda desde una historia larga, la pantalla quedaba bajada hasta el final: ahora empieza arriba. El rol «Médico Especialista» ahora se llama «Médico».
 - **2026-12-23** — El médico digita menos: la cantidad total de cada medicamento sale calculada (1 tableta cada 12 horas por 30 días son 60), también al formular a mano, con un botón. Después de dictar, «Revisar lo que llené» lleva al primer dato de la IA. En los signos vitales ya no queda tapado el botón «Está bien». La pantalla «Seguimiento de crónicos» quedó con iconos, los exámenes de cada persona siempre en el mismo sitio y los días que lleva sin control.
 - **2026-12-23** — Pantallas del médico más gráficas. Mi Agenda dice de un vistazo cuántos pacientes lleva, cuántos faltan y quién sigue. En la atención, una barra con las partes de la consulta muestra cuáles están listas y cuántos datos de la IA faltan por revisar, y «Está bien» lleva al siguiente; lo que falta para terminar sale por partes, y una posible alergia, en rojo dentro del medicamento. Al dictar se ve la onda de la voz, y la IA propone también los datos administrativos de la consulta. En la historia del hospital, los signos y exámenes salen como cifras y las casillas marcadas con su chulo. El menú se recoge al atender, y se corrigió el servicio que se veía en la atención: ahora es el de la cita.
 - **2026-12-23** — Aviso de paciente crónico para el médico: al abrir la atención (y en «Historia del hospital») ve la enfermedad, si se pasó de 3 meses sin control, qué exámenes tiene, cuáles faltan y el tratamiento que trae formulado, con la fecha hasta la que alcanza. Con un botón pasa los que faltan a las órdenes, y al terminar AgenIA le pregunta si algo quedó pendiente. El agente ahora también consulta las fechas de laboratorio de los pacientes con cita cercana.

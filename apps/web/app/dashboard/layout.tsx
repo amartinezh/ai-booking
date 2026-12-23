@@ -40,7 +40,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
     const roleMap: Record<string, string> = {
         'PATIENT': 'Paciente',
-        'DOCTOR': 'Médico Especialista',
+        'DOCTOR': 'Médico',
         'ORG_ADMIN': 'Administrador del Hospital',
         'SUPER_ADMIN': 'Súper Administrador',
         'BOOKING_AGENT': 'Agente de Reservas',
