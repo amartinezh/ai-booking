@@ -30,10 +30,10 @@ export function textoLegible(texto: string): string {
 /** Las palabras que en los formularios y servicios del hospital están sin tilde o mal escritas. */
 const BIEN_ESCRITAS = new Map(
     (
-        'ácido alcohólicas alérgicos ambulatoria análisis atención citología clínica clínicas clínico clínicos condón crónicos diagnóstico dirección ' +
-        'disminución educación enfermería estrés exámenes farmacológicos físico física ginecoobstétricos inyección médica médico neurológico nutrición ' +
-        'ocupación odontología odontológica órganos patológicos planificación próximo psicología quirúrgicos realización remisión retinopatía revisión ' +
-        'sintomático tecnología teléfono termoalgésica tórax tóxicos última vacunación valoración vasectomía'
+        'ácido alcohólicas alérgicos ambulatoria análisis atención citología clínica clínicas clínico clínicos común condón crónicos cutánea diagnóstico dirección ' +
+        'disminución educación enfermería estrés exámenes farmacológicos físico física ginecoobstétricos inhalación intradérmica inyección médica médico neurológico nutrición ' +
+        'ocupación odontología odontológica oftálmica órganos ótica patológicos planificación próximo psicología quirúrgicos realización remisión retinopatía revisión ' +
+        'sintomático subcutánea tecnología teléfono termoalgésica tópica tórax tóxicos transdérmica última vacunación valoración vasectomía'
     )
         .split(' ')
         .map((p): [string, string] => [p.normalize('NFD').replace(/\p{M}/gu, ''), p]),

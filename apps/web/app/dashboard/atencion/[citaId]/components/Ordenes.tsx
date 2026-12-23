@@ -14,7 +14,7 @@ import {
     type ProblemaAtencion,
 } from '@agenia/shared';
 import BuscadorCatalogo from './BuscadorCatalogo';
-import { BOTON_ICONO } from '../../../components/medico/piezas';
+import { BOTON_ICONO, rotuloLegible } from '../../../components/medico/piezas';
 import { CAJA, ETIQUETA, Graves, LlenadoPorIa, Problemas, Seccion, TEXTO } from './piezas';
 
 export interface PropsOrdenes {
@@ -57,20 +57,22 @@ function Opcion({
     valor,
     onChange,
     opciones,
+    ancha,
 }: {
     etiqueta: string;
     valor: string;
     onChange: (v: string) => void;
     opciones: readonly { codigo: string; texto: string }[];
+    ancha?: boolean;
 }) {
     return (
-        <label className={ETIQUETA}>
+        <label className={`${ETIQUETA} ${ancha ? 'col-span-2' : ''}`}>
             {etiqueta}
             <select value={valor} onChange={(e) => onChange(e.target.value)} className={CAJA}>
                 <option value="">Elija…</option>
                 {opciones.map((o) => (
                     <option key={o.codigo} value={o.codigo}>
-                        {o.texto}
+                        {rotuloLegible(o.texto)}
                     </option>
                 ))}
             </select>
@@ -396,9 +398,9 @@ export default function Ordenes(p: PropsOrdenes) {
                     <Renglon id="incapacidad" titulo="Incapacidad" icono={BedDouble} onQuitar={() => cambiar({ incapacidad: null })} problemas={de('incapacidad')}>
                         <Texto etiqueta="Días" inputMode="numeric" valor={inc.dias} onChange={(dias) => editarInc({ dias })} />
                         <Texto etiqueta="Desde" type="date" valor={inc.inicio} onChange={(inicio) => editarInc({ inicio })} />
-                        <Opcion etiqueta="Tipo" valor={inc.tipo} opciones={TIPOS_INCAPACIDAD} onChange={(tipo) => editarInc({ tipo })} />
+                        <Opcion ancha etiqueta="Tipo" valor={inc.tipo} opciones={TIPOS_INCAPACIDAD} onChange={(tipo) => editarInc({ tipo })} />
                         <Opcion etiqueta="Origen" valor={inc.origen} opciones={ORIGENES_INCAPACIDAD} onChange={(origen) => editarInc({ origen })} />
-                        <label className="col-span-full flex items-center gap-2 text-sm text-zinc-800">
+                        <label className="col-span-full flex items-center gap-2 text-sm text-zinc-800 sm:col-span-3 sm:mt-5">
                             <input type="checkbox" checked={inc.prorroga} onChange={(e) => editarInc({ prorroga: e.target.checked })} />
                             Es prórroga
                         </label>
