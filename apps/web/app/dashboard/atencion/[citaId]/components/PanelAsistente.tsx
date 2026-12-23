@@ -97,7 +97,7 @@ function Onda({ oir }: { oir: () => AnalyserNode | null }) {
             [...caja.current.children].forEach((b, i) => {
                 // Los tonos de la voz, del centro hacia los lados.
                 const fuerza = datos[2 + Math.abs(i - (BARRAS - 1) / 2)] / 255;
-                (b as HTMLElement).style.transform = `scaleY(${Math.max(0.08, fuerza)})`;
+                (b as HTMLElement).style.scale = `1 ${Math.max(0.08, fuerza)}`;
             });
         };
         pintar();
