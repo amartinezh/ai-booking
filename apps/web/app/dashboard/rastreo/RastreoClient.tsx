@@ -2,6 +2,20 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useState, useTransition } from 'react';
+import {
+    CalendarDays,
+    ChevronDown,
+    FolderOpen,
+    History,
+    Hospital,
+    IdCard,
+    MessageCircle,
+    MessageCircleQuestionMark,
+    ScanSearch,
+    Search,
+    ShieldCheck,
+    Smartphone,
+} from 'lucide-react';
 import { MOTIVOS_CONSULTA, MAX_NOTA_MOTIVO } from '@agenia/shared';
 import {
     abrirExpedienteAction,
@@ -18,6 +32,7 @@ import type {
     OpcionMedico,
     ResultadoBusqueda,
 } from '@/lib/rastreo/tipos';
+import { Avatar, BOTON_LLENO, BOTON_SUAVE, Dato, Encabezado, Marca } from '../components/medico/piezas';
 import ExpedienteVista from './components/ExpedienteVista';
 import ExpedienteBVista from './components/ExpedienteBVista';
 
@@ -48,10 +63,11 @@ interface Props {
 }
 
 const CAMPO =
-    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white';
-const ETIQUETA = 'mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-300';
-const BOTON =
-    'rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 dark:bg-indigo-500 dark:hover:bg-indigo-400';
+    'h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-sm text-zinc-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white';
+const ETIQUETA = 'mb-1 block text-sm font-semibold text-zinc-900 dark:text-zinc-100';
+const PESTANA = 'inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors';
+const PESTANA_ELEGIDA = 'bg-blue-700 text-white shadow-sm';
+const PESTANA_LIBRE = 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800';
 
 type Vista = 'FORMULARIO' | 'CANDIDATOS' | 'EXPEDIENTE_A' | 'EXPEDIENTE_B';
 type Modo = 'A' | 'B';
@@ -272,8 +288,9 @@ function Pantalla({
                             type="button"
                             aria-selected={modo === 'A'}
                             onClick={() => cambiarModo('A')}
-                            className={`rounded-lg border px-3 py-2 text-sm font-medium ${modo === 'A' ? 'border-indigo-600 bg-indigo-50 text-indigo-800 dark:border-indigo-400 dark:bg-indigo-950/40 dark:text-indigo-200' : 'border-zinc-300 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900'}`}
+                            className={`${PESTANA} ${modo === 'A' ? PESTANA_ELEGIDA : PESTANA_LIBRE}`}
                         >
+                            <MessageCircleQuestionMark aria-hidden className="h-4 w-4" />
                             Dice que agendó
                         </button>
                         {hayModoB && (
@@ -282,24 +299,31 @@ function Pantalla({
                                 type="button"
                                 aria-selected={modo === 'B'}
                                 onClick={() => cambiarModo('B')}
-                                className={`rounded-lg border px-3 py-2 text-sm font-medium ${modo === 'B' ? 'border-indigo-600 bg-indigo-50 text-indigo-800 dark:border-indigo-400 dark:bg-indigo-950/40 dark:text-indigo-200' : 'border-zinc-300 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900'}`}
+                                className={`${PESTANA} ${modo === 'B' ? PESTANA_ELEGIDA : PESTANA_LIBRE}`}
                             >
+                                <Hospital aria-hidden className="h-4 w-4" />
                                 Lo agendaron en el HIS
                             </button>
                         )}
                     </div>
 
-                    <form onSubmit={modo === 'A' ? buscar : investigar} className="space-y-4 rounded-xl border border-zinc-200 bg-white p-4 md:p-5 dark:border-zinc-800 dark:bg-zinc-900">
+                    <form onSubmit={modo === 'A' ? buscar : investigar} className="space-y-5 rounded-2xl bg-white p-5 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
                         {modo === 'A' ? (
                             <>
-                                <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                                    El paciente dice que agendó por WhatsApp y la cita no aparece en el hospital. Busca por cédula, teléfono, BSUID o nombre y apellido.
-                                </p>
                                 <div>
                                     <label htmlFor={`${id}-q`} className={ETIQUETA}>
                                         Cédula, teléfono, BSUID o nombre y apellido
                                     </label>
-                                    <input id={`${id}-q`} className={CAMPO} value={consulta} onChange={(e) => setConsulta(e.target.value)} autoComplete="off" />
+                                    <div className="relative">
+                                        <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-500" />
+                                        <input
+                                            id={`${id}-q`}
+                                            className={`${CAMPO} h-12 pl-11 text-base`}
+                                            value={consulta}
+                                            onChange={(e) => setConsulta(e.target.value)}
+                                            autoComplete="off"
+                                        />
+                                    </div>
                                 </div>
                             </>
                         ) : (
@@ -367,8 +391,10 @@ function Pantalla({
                         </div>
 
                         {modo === 'A' && (
-                            <details className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-                                <summary className="cursor-pointer text-sm font-medium text-zinc-700 dark:text-zinc-200">
+                            <details className="group rounded-xl bg-zinc-50 p-3 ring-1 ring-zinc-200 dark:bg-zinc-950 dark:ring-zinc-800">
+                                <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                                    <Smartphone aria-hidden className="h-4 w-4 text-zinc-500" />
+                                    <ChevronDown aria-hidden className="order-last ml-auto h-4 w-4 transition-transform group-open:rotate-180" />
                                     Datos de la captura de pantalla (opcional)
                                 </summary>
                                 <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
@@ -397,7 +423,8 @@ function Pantalla({
                             </details>
                         )}
 
-                        <button type="submit" className={BOTON} disabled={pendiente}>
+                        <button type="submit" className={`${BOTON_LLENO} h-11 px-6`} disabled={pendiente}>
+                            <Search aria-hidden className="h-4 w-4" />
                             {pendiente ? 'Consultando…' : modo === 'A' ? 'Buscar' : 'Investigar'}
                         </button>
                     </form>
@@ -442,20 +469,19 @@ export default function RastreoClient(props: Props) {
 
     return (
         <div className="mx-auto w-full max-w-5xl space-y-6">
-            <header className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Rastreo de paciente</h1>
-                    <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-                        Averigua qué pasó con la cita de un paciente. El resultado nunca dice que alguien miente: dice qué consta en AgenIA, qué no se sabe y qué hacer.
-                        Cada consulta queda registrada con su motivo.
-                    </p>
-                </div>
-                {hrefConsultas && (
-                    <Link href={hrefConsultas} className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
-                        Ver las consultas registradas →
-                    </Link>
-                )}
-            </header>
+            <Encabezado
+                icono={ScanSearch}
+                titulo="Rastreo de paciente"
+                accion={
+                    hrefConsultas && (
+                        <Link href={hrefConsultas} className={BOTON_SUAVE}>
+                            <History aria-hidden className="h-4 w-4" /> Ver las consultas registradas
+                        </Link>
+                    )
+                }
+            >
+                Cuando el paciente dice que pidió la cita y no aparece: qué consta, qué no se sabe y qué hacer. Cada consulta queda registrada.
+            </Encabezado>
 
             {esSuperAdmin && (
                 <div>
@@ -497,7 +523,7 @@ function Candidatos({
             <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
                 {candidatos.length === 0
                     ? 'No se encontró a nadie'
-                    : `${candidatos.length} resultado(s)${hayMas ? ' — hay más, afina la búsqueda' : ''}`}
+                    : `${candidatos.length} ${candidatos.length === 1 ? 'resultado' : 'resultados'}${hayMas ? ' — hay más, afina la búsqueda' : ''}`}
             </h2>
             {candidatos.length === 0 && (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -506,21 +532,24 @@ function Candidatos({
             )}
             <ul className="space-y-2">
                 {candidatos.map((c) => (
-                    <li key={`${c.tipo}-${c.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
-                        <div className="min-w-0">
-                            <p className="font-semibold text-zinc-900 dark:text-white">
-                                {c.tipo === 'REMITENTE' ? 'Número sin perfil' : c.nombre}
+                    <li key={`${c.tipo}-${c.id}`} className="flex flex-wrap items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+                        <Avatar nombre={c.tipo === 'REMITENTE' ? '#' : (c.nombre ?? '')} />
+                        <div className="min-w-0 flex-1">
+                            <p className="flex flex-wrap items-center gap-2 font-semibold text-zinc-900 dark:text-white">
+                                <span>{c.tipo === 'REMITENTE' ? 'Número sin perfil' : c.nombre}</span>
+                                <Marca tono="azul">{COINCIDE_POR[c.coincidePor]}</Marca>
                             </p>
-                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                                {[c.documento && `Doc. ${c.documento}`, c.contacto && `WhatsApp ${c.contacto}`, c.eps, c.tipo === 'PACIENTE' ? `${c.citas} cita(s)` : 'solo aparece en las conversaciones']
-                                    .filter(Boolean)
-                                    .join(' · ')}
+                            <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
+                                {c.documento && <Dato icono={IdCard} etiqueta="Documento">{c.documento}</Dato>}
+                                {c.contacto && <Dato icono={MessageCircle} etiqueta="WhatsApp">{c.contacto}</Dato>}
+                                {c.eps && <Dato icono={ShieldCheck} etiqueta="EPS">{c.eps}</Dato>}
+                                <Dato icono={CalendarDays} etiqueta="Citas">
+                                    {c.tipo === 'PACIENTE' ? `${c.citas} ${c.citas === 1 ? 'cita' : 'citas'}` : 'solo aparece en las conversaciones'}
+                                </Dato>
                             </p>
-                            <span className="mt-1 inline-block rounded-md bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                                {COINCIDE_POR[c.coincidePor]}
-                            </span>
                         </div>
-                        <button type="button" onClick={() => onAbrir(c)} disabled={pendiente} className={BOTON}>
+                        <button type="button" onClick={() => onAbrir(c)} disabled={pendiente} className={BOTON_LLENO}>
+                            <FolderOpen aria-hidden className="h-4 w-4" />
                             Abrir expediente
                         </button>
                     </li>

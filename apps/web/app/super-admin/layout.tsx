@@ -3,6 +3,7 @@ import { getSession } from '../../lib/session';
 import { redirect } from 'next/navigation';
 import { logoutUser } from '../actions/auth';
 import { SUPER_ADMIN_MENUS } from '../../lib/super-admin-menus';
+import EmpezarArriba from '../components/EmpezarArriba';
 import RegistroDePantallas from '../components/RegistroDePantallas';
 
 export default async function SuperAdminLayout({ children }: { children: React.ReactNode }) {
@@ -97,6 +98,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
                         </Link>
                     ))}
                 </div>
+                <EmpezarArriba />
                 <RegistroDePantallas />
                 {children}
             </main>

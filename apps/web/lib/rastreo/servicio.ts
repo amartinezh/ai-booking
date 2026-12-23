@@ -841,7 +841,7 @@ export async function armarExpedienteA(
     };
     return {
       ...evidencia,
-      lineaDeVida: construirLineaDeVida(evidencia, { espejo, his: evidenciaHis }),
+      lineaDeVida: construirLineaDeVida(evidencia, { espejo, his: evidenciaHis, conEspejo }),
       eventosSync: permisos.verInternos ? eventos.map(aVistaDeEvento) : null,
       recordatorioIso: a.reminderSentAt ? a.reminderSentAt.toISOString() : null,
     };

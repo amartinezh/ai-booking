@@ -1,12 +1,14 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { ArrowLeft, CircleHelp, Eye, History, IdCard, MessagesSquare, type LucideIcon } from 'lucide-react';
 import type { Veredicto } from '@agenia/shared';
 import { formatAppointmentCompact, formatAppointmentShort } from '@/lib/date';
 import { EXPERIENCIA_LABEL, GESTION_LABEL } from '@/lib/encuestas/etiquetas';
 import { revelarIdentidadAction } from '@/app/actions/rastreo';
 import { reprocesarEvento } from '@/app/actions/espejo';
 import type { CitaExpediente, ExpedienteA } from '@/lib/rastreo/tipos';
+import { BOTON_SUAVE, Cuadro, nombreLegible } from '../../components/medico/piezas';
 import { LineaDeVida, VeredictoCard } from './Veredicto';
 import ConsultaHis, { type ConsultaHisProps } from './ConsultaHis';
 
@@ -22,12 +24,17 @@ const ASISTENCIA = { PENDING: 'Sin desenlace', ATTENDED: 'Asistió', NO_SHOW: 'N
 const ORIGEN = { WHATSAPP: 'WhatsApp', MANUAL: 'Manual', MIRROR: 'Hospital (HIS)', TELEGRAM: 'Telegram' } as const;
 const CHIP = 'inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300';
 
-function Seccion({ titulo, ayuda, children }: { titulo: string; ayuda?: string; children: React.ReactNode }) {
+function Seccion({ icono, titulo, ayuda, children }: { icono: LucideIcon; titulo: string; ayuda?: string; children: React.ReactNode }) {
     return (
-        <section className="rounded-xl border border-zinc-200 bg-white p-4 md:p-5 dark:border-zinc-800 dark:bg-zinc-900">
-            <h3 className="text-base font-semibold text-zinc-900 dark:text-white">{titulo}</h3>
-            {ayuda && <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{ayuda}</p>}
-            <div className="mt-3">{children}</div>
+        <section className="rounded-2xl bg-white p-4 ring-1 ring-zinc-200 md:p-5 dark:bg-zinc-900 dark:ring-zinc-800">
+            <div className="flex items-center gap-3">
+                <Cuadro icono={icono} />
+                <div>
+                    <h3 className="text-base font-semibold text-zinc-900 dark:text-white">{titulo}</h3>
+                    {ayuda && <p className="text-xs text-zinc-600 dark:text-zinc-400">{ayuda}</p>}
+                </div>
+            </div>
+            <div className="mt-4">{children}</div>
         </section>
     );
 }
@@ -84,11 +91,11 @@ export default function ExpedienteVista({
         <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <button type="button" onClick={onVolver} className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
-                        ← Volver a los resultados
+                    <button type="button" onClick={onVolver} className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:text-blue-900 dark:text-blue-400">
+                        <ArrowLeft aria-hidden className="h-4 w-4" /> Volver a los resultados
                     </button>
-                    <h2 className="mt-1 text-xl font-bold text-zinc-900 dark:text-white">
-                        {data.identidad ? data.identidad.nombre : `Remitente ${data.remitente ?? ''}`}
+                    <h2 className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">
+                        {data.identidad ? nombreLegible(data.identidad.nombre) : `Remitente ${data.remitente ?? ''}`}
                     </h2>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
                         Consulta registrada · {formatAppointmentShort(data.generadoIso, { timeZone: tz })}
@@ -147,11 +154,11 @@ export default function ExpedienteVista({
             )}
 
             {data.identidad && (
-                <Seccion titulo="Identidad y canales" ayuda="Enmascarada por defecto. Mostrar los datos completos queda registrado.">
+                <Seccion icono={IdCard} titulo="Identidad y canales" ayuda="Enmascarada por defecto. Mostrar los datos completos queda registrado.">
                     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                         <Dato etiqueta="Documento" valor={revelado?.documento ?? data.identidad.documento} />
                         <Dato etiqueta="WhatsApp" valor={revelado ? revelado.whatsapp : data.identidad.whatsapp} />
-                        <Dato etiqueta="BSUID" valor={revelado ? revelado.bsuid : data.identidad.bsuid} />
+                        {data.identidad.bsuid && <Dato etiqueta="BSUID" valor={revelado ? revelado.bsuid : data.identidad.bsuid} />}
                         {data.identidad.telegram && (
                             <Dato
                                 etiqueta="Telegram"
@@ -169,8 +176,9 @@ export default function ExpedienteVista({
                             type="button"
                             onClick={revelar}
                             disabled={pendiente}
-                            className="mt-3 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            className={`${BOTON_SUAVE} mt-4`}
                         >
+                            <Eye aria-hidden className="h-4 w-4" />
                             Mostrar datos completos
                         </button>
                     )}
@@ -178,7 +186,7 @@ export default function ExpedienteVista({
             )}
 
             {data.remitente && (
-                <Seccion titulo="Remitente sin perfil">
+                <Seccion icono={CircleHelp} titulo="Remitente sin perfil">
                     <p className="text-sm text-zinc-600 dark:text-zinc-300">
                         El número <span className="font-mono">{data.remitente}</span> escribió al bot pero nunca terminó de identificarse: no existe un perfil de paciente con ese dato.
                     </p>
@@ -222,7 +230,7 @@ function VeredictoConCita({
         <div className="space-y-3">
             <VeredictoCard veredicto={veredicto} principal={principal} />
             {cita && (
-                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="rounded-2xl bg-white p-4 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
                     <p className="text-sm font-semibold text-zinc-900 dark:text-white">
                         {formatAppointmentCompact(cita.startIso, { timeZone: tz })} · {cita.doctor}
                     </p>
@@ -320,6 +328,7 @@ function Conversacion({ data }: { data: ExpedienteA }) {
 
     return (
         <Seccion
+            icono={MessagesSquare}
             titulo="Conversación con el bot"
             ayuda={
                 nivel === 'TEXTO'
@@ -383,7 +392,7 @@ function Historial({ data }: { data: ExpedienteA }) {
     if (!hayAlgo) return null;
 
     return (
-        <Seccion titulo="Historial" ayuda="Todas las citas que ve tu perfil, no solo las de los últimos 30 días.">
+        <Seccion icono={History} titulo="Historial" ayuda="Todas las citas que ve tu perfil, no solo las de los últimos 30 días.">
             {citas.length > 0 && (
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm">

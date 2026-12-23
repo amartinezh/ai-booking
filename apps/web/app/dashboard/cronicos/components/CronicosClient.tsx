@@ -39,7 +39,7 @@ import {
 import { CONTROL_EN_TEXTO, EXAMEN_EN_TEXTO, descargarCronicos } from '@/lib/cronicos-excel';
 import { formatAppointmentCompact } from '@/lib/date';
 import { ICONO_EXAMEN } from '../../components/medico/iconos';
-import { Avatar, BOTON_LLENO, BOTON_SUAVE, Cuadro, Dato, Icono, Marca, TONOS, nombreLegible, servicioCorto, type Tono } from '../../components/medico/piezas';
+import { Avatar, BOTON_LLENO, BOTON_SUAVE, Cuadro, Dato, Encabezado, Icono, Marca, TONOS, nombreLegible, servicioCorto, type Tono } from '../../components/medico/piezas';
 import CargarListado from './CargarListado';
 
 const POR_PAGINA = 50;
@@ -181,22 +181,19 @@ export default function CronicosClient({
 
     return (
         <div className="max-w-7xl mx-auto animate-fade-in space-y-4">
-            <header className="flex flex-wrap items-center gap-4">
-                <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-700 text-white">
-                    <HeartPulse className="h-7 w-7" />
-                </span>
-                <div className="min-w-0 flex-1">
-                    <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white">Seguimiento de crónicos</h1>
-                    <p className="text-zinc-600 dark:text-zinc-400">
-                        A quién llamar: más de 3 meses sin control o exámenes que faltan en los últimos 6. No le escribe a ningún paciente.
-                    </p>
-                </div>
-                {!cargando && (
-                    <button type="button" className={BOTON_LLENO} onClick={() => setCargando(true)}>
-                        <Upload aria-hidden className="h-4 w-4" /> Cargar un listado
-                    </button>
-                )}
-            </header>
+            <Encabezado
+                icono={HeartPulse}
+                titulo="Seguimiento de crónicos"
+                accion={
+                    !cargando && (
+                        <button type="button" className={BOTON_LLENO} onClick={() => setCargando(true)}>
+                            <Upload aria-hidden className="h-4 w-4" /> Cargar un listado
+                        </button>
+                    )
+                }
+            >
+                A quién llamar: más de 3 meses sin control o exámenes que faltan en los últimos 6. No le escribe a ningún paciente.
+            </Encabezado>
 
             {(error || aviso) && (
                 <p role="alert" className="rounded-xl bg-rose-50 dark:bg-rose-950/40 p-4 text-sm text-rose-800 dark:text-rose-200">

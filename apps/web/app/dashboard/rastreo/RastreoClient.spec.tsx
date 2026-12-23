@@ -261,7 +261,7 @@ describe('RastreoClient — resultados de la búsqueda', () => {
         await buscar(user);
 
         expect(await screen.findByText('María L••• N•••')).toBeInTheDocument();
-        expect(screen.getByText(/Doc\. •••3456/)).toBeInTheDocument();
+        expect(screen.getByText('•••3456')).toBeInTheDocument();
         expect(screen.getByText('por cédula')).toBeInTheDocument();
         expect(container.textContent).not.toContain('1088123456');
     });

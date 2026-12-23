@@ -2,11 +2,18 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, CircleCheck, Inbox, LifeBuoy, Plus, Wrench } from 'lucide-react';
 import type { EstadoAsistente } from '@/app/actions/support-bot.types';
+import { BOTON_LLENO, BOTON_SUAVE, Cuadro, Encabezado, TARJETA, TONOS } from '../../components/medico/piezas';
 import NewTicketModal from './NewTicketModal';
 import TicketCard, { type CasoConNotas } from './TicketCard';
 import AsistenteTelegramCard from './AsistenteTelegramCard';
+
+const CUENTAS = [
+    { estado: 'OPEN', texto: 'Abiertas', icono: Inbox, tono: 'azul' },
+    { estado: 'IN_PROGRESS', texto: 'En atención', icono: Wrench, tono: 'ojo' },
+    { estado: 'RESOLVED', texto: 'Solucionadas', icono: CircleCheck, tono: 'bien' },
+] as const;
 
 export default function SupportClient({
     tickets,
@@ -33,64 +40,51 @@ export default function SupportClient({
 
     return (
         <div className="space-y-6">
-            <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Soporte / Ayuda</h1>
-                    <p className="text-sm text-zinc-500 mt-1">
-                        Reporta una falla o solicítale algo al equipo técnico. Aquí verás el estado de cada solicitud.
-                    </p>
-                </div>
+            <Encabezado
+                icono={LifeBuoy}
+                titulo="Soporte y ayuda"
+                accion={
                 <div className="flex flex-wrap items-center gap-2">
                     {mostrarAyuda && (
                         <Link
                             href="/dashboard/soporte/ayuda"
                             title="Guías de cada opción del menú, con buscador"
-                            className="inline-flex items-center gap-2 bg-white hover:bg-zinc-50 text-zinc-800 ring-1 ring-zinc-200 px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition-colors"
+                            className={BOTON_SUAVE}
                         >
-                            <BookOpen className="w-4 h-4 text-blue-600" />
+                            <BookOpen aria-hidden className="h-4 w-4" />
                             Ayuda
                         </Link>
                     )}
-                    <button
-                        onClick={() => setIsOpen(true)}
-                        className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition-colors"
-                    >
-                        <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            strokeWidth={2}
-                            stroke="currentColor"
-                            className="w-4 h-4"
-                        >
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
+                    <button type="button" onClick={() => setIsOpen(true)} className={BOTON_LLENO}>
+                        <Plus aria-hidden className="h-4 w-4" />
                         Reportar Falla / Nueva Solicitud
                     </button>
                 </div>
-            </header>
+                }
+            >
+                Reporta una falla o pídele algo al equipo técnico, y mira en qué va.
+            </Encabezado>
 
             {asistente?.disponible && <AsistenteTelegramCard estadoInicial={asistente} />}
 
             <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="bg-white rounded-xl ring-1 ring-zinc-200 p-4">
-                    <p className="text-xs font-medium text-zinc-500">Abiertas</p>
-                    <p className="text-2xl font-bold text-slate-700 mt-1">{counts.OPEN}</p>
-                </div>
-                <div className="bg-white rounded-xl ring-1 ring-yellow-200 p-4">
-                    <p className="text-xs font-medium text-yellow-700">En atención</p>
-                    <p className="text-2xl font-bold text-yellow-800 mt-1">{counts.IN_PROGRESS}</p>
-                </div>
-                <div className="bg-white rounded-xl ring-1 ring-green-200 p-4">
-                    <p className="text-xs font-medium text-green-700">Solucionadas</p>
-                    <p className="text-2xl font-bold text-green-800 mt-1">{counts.RESOLVED}</p>
-                </div>
+                {CUENTAS.map(({ estado, texto, icono, tono }) => (
+                    <div key={estado} className={`${TARJETA} flex items-center gap-4 p-4`}>
+                        <Cuadro icono={icono} className={TONOS[tono]} />
+                        <div>
+                            <p className="text-2xl font-bold leading-tight tabular-nums text-zinc-900">{counts[estado]}</p>
+                            <p className="text-sm text-zinc-600">{texto}</p>
+                        </div>
+                    </div>
+                ))}
             </section>
 
             <section>
                 {tickets.length === 0 ? (
-                    <div className="bg-white rounded-2xl ring-1 ring-zinc-200 p-10 text-center">
-                        <div className="text-4xl mb-3">🛟</div>
+                    <div className={`${TARJETA} flex flex-col items-center p-10 text-center`}>
+                        <span aria-hidden className={`mb-3 flex h-16 w-16 items-center justify-center rounded-full ${TONOS.azul}`}>
+                            <LifeBuoy className="h-8 w-8" />
+                        </span>
                         <h3 className="text-base font-semibold text-zinc-900">Aún no has reportado nada</h3>
                         <p className="text-sm text-zinc-500 mt-1 max-w-md mx-auto">
                             Si algo no funciona como esperas o necesitas apoyo del equipo técnico, abre tu primera

@@ -1,7 +1,9 @@
 'use client';
 
+import { BadgeCheck, Check, CircleHelp, CircleX, Hourglass, Info, Minus, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import type { PasoLinea, Severidad, Veredicto } from '@agenia/shared';
 import { formatAppointmentShort } from '@/lib/date';
+import { Icono } from '../../components/medico/piezas';
 
 /**
  * Presentación de un veredicto del rastreo (docs/PLAN_RASTREO_PACIENTE.md §3.3)
@@ -12,25 +14,29 @@ import { formatAppointmentShort } from '@/lib/date';
  * "AgenIA no tiene registro" se lea como "el paciente no agendó".
  */
 
-const ESTILOS: Record<Severidad, { caja: string; icono: string; nombre: string }> = {
+const ESTILOS: Record<Severidad, { caja: string; icono: LucideIcon; cuadro: string; nombre: string }> = {
     ok: {
         caja: 'bg-emerald-50 border-emerald-200 text-emerald-950 dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-100',
-        icono: '✓',
+        icono: BadgeCheck,
+        cuadro: 'bg-emerald-600',
         nombre: 'Todo en orden',
     },
     info: {
         caja: 'bg-sky-50 border-sky-200 text-sky-950 dark:bg-sky-950/40 dark:border-sky-900 dark:text-sky-100',
-        icono: 'i',
+        icono: Info,
+        cuadro: 'bg-sky-600',
         nombre: 'Información',
     },
     warn: {
         caja: 'bg-amber-50 border-amber-200 text-amber-950 dark:bg-amber-950/40 dark:border-amber-900 dark:text-amber-100',
-        icono: '!',
+        icono: TriangleAlert,
+        cuadro: 'bg-amber-600',
         nombre: 'Requiere atención',
     },
     bad: {
         caja: 'bg-rose-50 border-rose-200 text-rose-950 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-100',
-        icono: '✕',
+        icono: CircleX,
+        cuadro: 'bg-rose-600',
         nombre: 'Problema',
     },
 };
@@ -52,23 +58,20 @@ export function VeredictoCard({
     return (
         <section
             aria-label={`Veredicto: ${v.titulo}`}
-            className={`rounded-xl border p-4 md:p-5 ${estilo.caja}`}
+            className={`rounded-2xl border p-4 md:p-5 ${estilo.caja}`}
             data-codigo={v.codigo}
             data-severidad={v.severidad}
         >
-            <div className="flex items-start gap-3">
-                <span
-                    aria-hidden
-                    className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-current text-sm font-bold"
-                >
-                    {estilo.icono}
+            <div className="flex items-start gap-4">
+                <span aria-hidden className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white ${estilo.cuadro}`}>
+                    <Icono de={estilo.icono} className="h-6 w-6" />
                 </span>
                 <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium uppercase tracking-wide opacity-70">
                         <span className="sr-only">{estilo.nombre}. </span>
                         {principal ? 'Veredicto' : 'Otra lectura'} · {FUENTE[v.fuente]}
                     </p>
-                    <h3 className={`${principal ? 'text-lg' : 'text-base'} mt-1 font-semibold leading-snug`}>
+                    <h3 className={`${principal ? 'text-xl' : 'text-base'} mt-0.5 font-bold leading-snug`}>
                         {v.titulo}
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed">{v.resumen}</p>
@@ -111,12 +114,12 @@ export function VeredictoCard({
 // Línea de vida
 // ─────────────────────────────────────────────────────────────
 
-const PASO: Record<PasoLinea['estado'], { simbolo: string; texto: string; clase: string }> = {
-    ok: { simbolo: '✓', texto: 'Hecho', clase: 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
-    fail: { simbolo: '✕', texto: 'Falló', clase: 'border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300' },
-    pending: { simbolo: '⏳', texto: 'Pendiente', clase: 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
-    unknown: { simbolo: '?', texto: 'Sin registro', clase: 'border-zinc-400 bg-zinc-50 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400' },
-    na: { simbolo: '–', texto: 'No aplica', clase: 'border-zinc-300 bg-white text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-500' },
+const PASO: Record<PasoLinea['estado'], { icono: LucideIcon; texto: string; clase: string }> = {
+    ok: { icono: Check, texto: 'Hecho', clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
+    fail: { icono: X, texto: 'Falló', clase: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' },
+    pending: { icono: Hourglass, texto: 'Pendiente', clase: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300' },
+    unknown: { icono: CircleHelp, texto: 'Sin registro', clase: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-900 dark:text-zinc-400' },
+    na: { icono: Minus, texto: 'No aplica', clase: 'bg-zinc-50 text-zinc-500 dark:bg-zinc-950 dark:text-zinc-500' },
 };
 
 export function LineaDeVida({
@@ -128,23 +131,23 @@ export function LineaDeVida({
 }) {
     return (
         <ol aria-label="Línea de vida de la cita" className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {pasos.map((p) => {
+            {pasos.filter((p) => !p.sinPermiso).map((p) => {
                 const estilo = PASO[p.estado];
                 return (
                     <li
                         key={p.clave}
                         data-paso={p.clave}
                         data-estado={p.estado}
-                        className="flex gap-2 rounded-lg border border-zinc-200 bg-white p-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950"
+                        className="flex gap-2.5 rounded-xl bg-white p-3 text-xs ring-1 ring-zinc-200 dark:bg-zinc-950 dark:ring-zinc-800"
                     >
                         <span
                             aria-hidden
-                            className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold ${estilo.clase}`}
+                            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${estilo.clase}`}
                         >
-                            {estilo.simbolo}
+                            <Icono de={estilo.icono} className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                            <p className="font-medium text-zinc-800 dark:text-zinc-100">
+                            <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                                 {p.etiqueta} <span className="sr-only">— {estilo.texto}</span>
                             </p>
                             {p.atIso && (

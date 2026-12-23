@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
+import { KeyRound, ShieldCheck } from 'lucide-react';
 import { getSession } from '@/lib/session';
+import { Encabezado } from '../components/medico/piezas';
 import CambiarClaveForm from './CambiarClaveForm';
 
 // ─────────────────────────────────────────────────────────────
@@ -13,16 +15,14 @@ export default async function CuentaPage() {
 
     return (
         <div className="max-w-xl mx-auto animate-fade-in space-y-6">
-            <header>
-                <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white mb-2">
-                    🔑 Cambiar mi clave
-                </h1>
-                <p className="text-zinc-500 dark:text-zinc-400 leading-relaxed">
-                    Cambie la clave con la que ingresa como <strong>{session.email}</strong>. Si la recibió por correo,
-                    cámbiela ahora: el correo no es un canal seguro. Es personal: no la comparta.
-                </p>
-            </header>
+            <Encabezado icono={KeyRound} titulo="Cambiar mi clave">
+                Usted ingresa como <strong className="break-all">{session.email}</strong>.
+            </Encabezado>
             <CambiarClaveForm />
+            <p className="flex items-start gap-2 px-1 text-sm text-zinc-600 dark:text-zinc-400">
+                <ShieldCheck aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                Su clave es personal: no la comparta. Si se la mandaron por correo, cámbiela ahora.
+            </p>
         </div>
     );
 }

@@ -652,6 +652,9 @@ describe('armarExpedienteA', () => {
       // Sin sync visible, el veredicto no especula con el espejo.
       expect(r.data.resultado.principal.codigo).toBe('CITA_VIGENTE');
       expect(JSON.stringify(r.data.resultado)).not.toMatch(/agente|espejo|cola/i);
+      // Y no afirma que falte lo que no leyó: ni la confirmación ni el espejo.
+      expect(JSON.stringify(r.data)).not.toMatch(/Sin registro|No hay registro|no tiene espejo/);
+      expect(r.data.citas[0].lineaDeVida.filter((p) => !p.sinPermiso).map((p) => p.clave)).toEqual(['cita_creada']);
     });
   });
 

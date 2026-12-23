@@ -28,7 +28,7 @@ const ESTADO_HIS: Record<CitaHisMostrada['estado'], string> = {
 
 const MSG_TIEMPO = 'El hospital no respondió a tiempo. Puede que el agente esté ocupado: intenta de nuevo en un momento.';
 const BOTON =
-    'rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 dark:bg-indigo-500 dark:hover:bg-indigo-400';
+    'rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-50';
 
 type Fase =
     | { tipo: 'REPOSO' }

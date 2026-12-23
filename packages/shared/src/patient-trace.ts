@@ -1037,6 +1037,14 @@ function lineasConfirmacion(
   const noSabemos: string[] = [];
   const m = c.confirmacion;
 
+  // Un rol que no lee los mensajes (el médico) no puede decir que no hay registro: puede haberlo.
+  if (!m && c.confirmadaEnConversacion === null) {
+    if (c.origin === 'WHATSAPP' || c.origin === 'TELEGRAM') {
+      noSabemos.push('Si al paciente le llegó la confirmación: tu perfil no ve los mensajes.');
+    }
+    return { evidencia, noSabemos };
+  }
+
   // ✈️ Telegram: su propio libro y su propio vocabulario. Se decide aparte para
   // que los textos de WhatsApp de abajo sigan siendo exactamente los de siempre.
   if (c.origin === 'TELEGRAM' || m?.canal === 'TELEGRAM') {
@@ -1584,6 +1592,8 @@ export interface PasoLinea {
   estado: EstadoPaso;
   atIso: string | null;
   detalle: string | null;
+  /** El rol de quien consulta no ve este dato: la pantalla no muestra el paso. */
+  sinPermiso?: true;
 }
 
 /**
@@ -1598,7 +1608,12 @@ export interface PasoLinea {
  */
 export function construirLineaDeVida(
   c: CitaRastreo,
-  opciones: { espejo: SaludEspejo | null; his?: EvidenciaHis | null },
+  opciones: {
+    espejo: SaludEspejo | null;
+    his?: EvidenciaHis | null;
+    /** La clínica tiene espejo aunque este rol no lo vea (`espejo` va en null). */
+    conEspejo?: boolean;
+  },
 ): PasoLinea[] {
   const pasos: PasoLinea[] = [];
   const paso = (
@@ -1608,6 +1623,8 @@ export function construirLineaDeVida(
     atIso: string | null = null,
     detalle: string | null = null,
   ) => pasos.push({ clave, etiqueta, estado, atIso, detalle });
+  const sinPermiso = (clave: PasoLinea['clave'], etiqueta: string, detalle: string) =>
+    pasos.push({ clave, etiqueta, estado: 'na', atIso: null, detalle, sinPermiso: true });
 
   // 1. Conversación (el bot conversa por WhatsApp y por Telegram)
   if (c.origin !== 'WHATSAPP' && c.origin !== 'TELEGRAM') {
@@ -1619,7 +1636,7 @@ export function construirLineaDeVida(
       c.origin === 'MIRROR' ? 'Nació en el HIS.' : 'La agendó el personal.',
     );
   } else if (c.confirmadaEnConversacion === null) {
-    paso('conversacion', 'Conversación', 'na', null, 'Tu perfil no ve la conversación.');
+    sinPermiso('conversacion', 'Conversación', 'Tu perfil no ve la conversación.');
   } else if (c.confirmadaEnConversacion) {
     paso('conversacion', 'Conversación', 'ok', c.createdAtIso, 'El bot registró la confirmación.');
   } else {
@@ -1628,7 +1645,11 @@ export function construirLineaDeVida(
 
   // 2 y 3. Mensaje de confirmación
   const m = c.confirmacion;
-  if (!m) {
+  if (!m && c.confirmadaEnConversacion === null) {
+    // Sin leer los mensajes no se puede decir «sin registro»: puede haberlo.
+    sinPermiso('confirmacion_enviada', 'Confirmación enviada', 'Tu perfil no ve los mensajes.');
+    sinPermiso('confirmacion_entregada', 'Confirmación entregada', 'Tu perfil no ve los mensajes.');
+  } else if (!m) {
     paso('confirmacion_enviada', 'Confirmación enviada', 'unknown', null, 'Sin registro en el libro de mensajes.');
     paso('confirmacion_entregada', 'Confirmación entregada', 'unknown', null, 'Sin registro en el libro de mensajes.');
   } else {
@@ -1652,10 +1673,19 @@ export function construirLineaDeVida(
   // 5, 6 y 7. Hacia el HIS
   const s = c.sync;
   if (!opciones.espejo || c.origin === 'MIRROR' || s === null) {
-    const detalle = c.origin === 'MIRROR' ? 'Nació en el HIS.' : opciones.espejo ? 'Tu perfil no ve el estado de sync.' : 'Esta clínica no tiene espejo con un HIS.';
-    paso('evento_en_cola', 'Evento en cola', 'na', null, detalle);
-    paso('entregado_al_agente', 'Entregado al agente', 'na', null, detalle);
-    paso('presente_en_el_his', 'Presente en el HIS', 'na', null, detalle);
+    const deAqui = c.origin !== 'MIRROR';
+    const detalle = !deAqui
+      ? 'Nació en el HIS.'
+      : opciones.espejo || opciones.conEspejo
+        ? 'Tu perfil no ve el envío al hospital.'
+        : 'Esta clínica no tiene espejo con un HIS.';
+    const anota =
+      deAqui && (opciones.espejo || opciones.conEspejo)
+        ? sinPermiso
+        : (clave: PasoLinea['clave'], etiqueta: string, d: string) => paso(clave, etiqueta, 'na', null, d);
+    anota('evento_en_cola', 'Evento en cola', detalle);
+    anota('entregado_al_agente', 'Entregado al agente', detalle);
+    anota('presente_en_el_his', 'Presente en el HIS', detalle);
     return pasos;
   }
 

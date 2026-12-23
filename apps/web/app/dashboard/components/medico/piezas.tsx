@@ -171,6 +171,22 @@ export function Anillo({ valor, total, tam = 56, children }: { valor: number; to
     );
 }
 
+/** El título de una página: su icono en el cuadro azul, una línea que dice para qué es y, a la derecha, su botón. */
+export function Encabezado({ icono, titulo, children, accion }: { icono: LucideIcon; titulo: string; children?: ReactNode; accion?: ReactNode }) {
+    return (
+        <header className="flex flex-wrap items-center gap-4">
+            <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-700 text-white">
+                <Icono de={icono} className="h-7 w-7" />
+            </span>
+            <div className="min-w-0 flex-1">
+                <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white">{titulo}</h1>
+                {children && <p className="text-zinc-600 dark:text-zinc-400">{children}</p>}
+            </div>
+            {accion}
+        </header>
+    );
+}
+
 export function VolverALaAgenda() {
     return (
         <Link href="/dashboard" className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-blue-700 hover:text-blue-900">

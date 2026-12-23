@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { KeyRound } from 'lucide-react';
 import { getSession } from '../../lib/session';
+import EmpezarArriba from '../components/EmpezarArriba';
 import RegistroDePantallas from '../components/RegistroDePantallas';
 import { redirect } from 'next/navigation';
 import { prisma } from '../../lib/prisma';
@@ -100,6 +101,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
             {/* Con algo que se queda fijo (el camino de la consulta), `main` no puede ser la caja que rueda. */}
             <main className="min-w-0 flex-1 p-6 md:p-10 overflow-x-hidden overflow-y-auto w-full has-[[data-fijo]]:overflow-clip">
+                <EmpezarArriba />
                 <RegistroDePantallas />
                 {children}
             </main>

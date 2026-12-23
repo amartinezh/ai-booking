@@ -92,12 +92,12 @@ export default function TablaConsultas({ lista, hrefBase }: { lista: ListaConsul
                 </span>
                 <span className="flex gap-3">
                     {lista.pagina > 1 && (
-                        <Link href={enlace(lista.pagina - 1)} className="font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                        <Link href={enlace(lista.pagina - 1)} className="font-medium text-blue-700 hover:underline dark:text-blue-400">
                             ← Más recientes
                         </Link>
                     )}
                     {lista.pagina < lista.paginas && (
-                        <Link href={enlace(lista.pagina + 1)} className="font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                        <Link href={enlace(lista.pagina + 1)} className="font-medium text-blue-700 hover:underline dark:text-blue-400">
                             Más antiguas →
                         </Link>
                     )}

@@ -22,7 +22,7 @@ export default async function ConsultasPage({ searchParams }: { searchParams: Pr
     return (
         <div className="mx-auto w-full max-w-5xl space-y-5 p-2 md:p-4">
             <div>
-                <Link href="/dashboard/rastreo" className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                <Link href="/dashboard/rastreo" className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-400">
                     ← Rastreo de paciente
                 </Link>
                 <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Consultas registradas</h1>

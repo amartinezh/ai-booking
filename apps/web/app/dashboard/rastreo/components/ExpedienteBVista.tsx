@@ -139,7 +139,7 @@ export default function ExpedienteBVista({
     return (
         <div className="space-y-5">
             <div>
-                <button type="button" onClick={onVolver} className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                <button type="button" onClick={onVolver} className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-400">
                     ← Nueva consulta
                 </button>
                 <h2 className="mt-1 text-xl font-bold text-zinc-900 dark:text-white">Cita agendada en el HIS</h2>

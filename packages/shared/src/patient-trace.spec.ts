@@ -493,6 +493,12 @@ describe('clasificarRastreoA — en camino, entregada y vigente', () => {
     expect(r.principal.resumen).toContain('nació en el HIS');
   });
 
+  it('🏥 el médico no lee los mensajes: no dice que no haya registro de la confirmación', () => {
+    const r = clasificarRastreoA(evA({ espejo: null, citas: [cita({ sync: null, confirmacion: null, confirmadaEnConversacion: null })] }));
+    expect(r.principal.noSabemos.join(' ')).toContain('tu perfil no ve los mensajes');
+    expect(JSON.stringify(r)).not.toContain('No hay registro de la confirmación');
+  });
+
   it('CITA_VIGENTE: el rol no ve el estado de sync (sync=null) → no se especula con él', () => {
     const r = clasificarRastreoA(evA({ espejo: null, citas: [cita({ sync: null })] }));
     expect(r.principal.codigo).toBe(VEREDICTO.CITA_VIGENTE);
@@ -933,6 +939,19 @@ describe('construirLineaDeVida', () => {
     const e = estados(cita({ confirmadaEnConversacion: null, sync: null }));
     expect(e.conversacion).toBe('na');
     expect(e.evento_en_cola).toBe('na');
+  });
+
+  it('🏥 el médico no lee mensajes ni envíos: esos pasos quedan sin permiso, no «sin registro» ni «sin espejo»', () => {
+    const c = cita({ confirmadaEnConversacion: null, confirmacion: null, sync: null });
+    const pasos = construirLineaDeVida(c, { espejo: null, conEspejo: true });
+    expect(pasos.filter((p) => !p.sinPermiso).map((p) => p.clave)).toEqual(['cita_creada']);
+    expect(JSON.stringify(pasos)).not.toMatch(/Sin registro|no tiene espejo/);
+  });
+
+  it('una clínica sin espejo sí lo dice, y el paso se muestra', () => {
+    const paso = construirLineaDeVida(cita({ sync: null }), { espejo: null }).find((p) => p.clave === 'evento_en_cola')!;
+    expect(paso).toMatchObject({ estado: 'na', detalle: 'Esta clínica no tiene espejo con un HIS.' });
+    expect(paso.sinPermiso).toBeUndefined();
   });
 
   it('cita de WhatsApp sin BOOKING_CONFIRMED en la conversación: "?" en el primer paso', () => {

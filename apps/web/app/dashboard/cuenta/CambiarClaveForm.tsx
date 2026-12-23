@@ -1,11 +1,49 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { Check, LockKeyhole } from 'lucide-react';
 import { cambiarMiClave } from '@/app/actions/cuenta';
 import { CLAVE } from '@/lib/cuenta/clave';
+import { BOTON_LLENO } from '../components/medico/piezas';
 
-const campo =
-    'w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all dark:text-white';
+function CampoClave({
+    id,
+    etiqueta,
+    llenar,
+    ver,
+    valor,
+    onValor,
+    ayuda,
+}: {
+    id: string;
+    etiqueta: string;
+    llenar: 'current-password' | 'new-password';
+    ver: boolean;
+    valor: string;
+    onValor: (v: string) => void;
+    ayuda?: string;
+}) {
+    return (
+        <div>
+            <label htmlFor={id} className="mb-1 block text-sm font-semibold text-zinc-900 dark:text-white">
+                {etiqueta}
+            </label>
+            <div className="relative">
+                <LockKeyhole aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <input
+                    id={id}
+                    type={ver ? 'text' : 'password'}
+                    autoComplete={llenar}
+                    value={valor}
+                    onChange={(e) => onValor(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-zinc-300 bg-white pl-10 pr-4 text-sm outline-none transition-shadow focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white"
+                    required
+                />
+            </div>
+            {ayuda && <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">{ayuda}</p>}
+        </div>
+    );
+}
 
 /**
  * 🔑 Cambiar mi clave: la actual, la nueva y su confirmación. La regla la aplica el
@@ -38,58 +76,22 @@ export default function CambiarClaveForm() {
         });
     };
 
-    const tipo = ver ? 'text' : 'password';
-
     return (
         <form
             onSubmit={enviar}
-            className="space-y-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6"
+            className="space-y-5 rounded-2xl bg-white p-6 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800"
         >
-            <div>
-                <label htmlFor="clave-actual" className="block text-sm font-semibold text-zinc-900 dark:text-white mb-1">
-                    Clave actual
-                </label>
-                <input
-                    id="clave-actual"
-                    type={tipo}
-                    autoComplete="current-password"
-                    value={actual}
-                    onChange={(e) => setActual(e.target.value)}
-                    className={campo}
-                    required
-                />
-            </div>
-            <div>
-                <label htmlFor="clave-nueva" className="block text-sm font-semibold text-zinc-900 dark:text-white mb-1">
-                    Clave nueva
-                </label>
-                <input
-                    id="clave-nueva"
-                    type={tipo}
-                    autoComplete="new-password"
-                    value={nueva}
-                    onChange={(e) => setNueva(e.target.value)}
-                    className={campo}
-                    required
-                />
-                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    Al menos {CLAVE.MIN} caracteres, con letras y números, distinta de la actual y sin su usuario.
-                </p>
-            </div>
-            <div>
-                <label htmlFor="clave-confirmacion" className="block text-sm font-semibold text-zinc-900 dark:text-white mb-1">
-                    Confirme la clave nueva
-                </label>
-                <input
-                    id="clave-confirmacion"
-                    type={tipo}
-                    autoComplete="new-password"
-                    value={confirmacion}
-                    onChange={(e) => setConfirmacion(e.target.value)}
-                    className={campo}
-                    required
-                />
-            </div>
+            <CampoClave id="clave-actual" etiqueta="Clave actual" llenar="current-password" ver={ver} valor={actual} onValor={setActual} />
+            <CampoClave
+                id="clave-nueva"
+                etiqueta="Clave nueva"
+                llenar="new-password"
+                ver={ver}
+                valor={nueva}
+                onValor={setNueva}
+                ayuda={`Al menos ${CLAVE.MIN} caracteres, con letras y números, distinta de la actual y sin su usuario.`}
+            />
+            <CampoClave id="clave-confirmacion" etiqueta="Confirme la clave nueva" llenar="new-password" ver={ver} valor={confirmacion} onValor={setConfirmacion} />
 
             <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
                 <input type="checkbox" checked={ver} onChange={(e) => setVer(e.target.checked)} />
@@ -97,21 +99,22 @@ export default function CambiarClaveForm() {
             </label>
 
             {error && (
-                <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800 dark:bg-red-950/40 dark:text-red-200">
                     {error}
                 </p>
             )}
             {listo && (
-                <p role="status" className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                    ✓ Su clave quedó cambiada. La próxima vez ingrese con la nueva.
+                <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                    Su clave quedó cambiada. La próxima vez ingrese con la nueva.
                 </p>
             )}
 
             <button
                 type="submit"
                 disabled={isPending}
-                className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                className={`${BOTON_LLENO} h-11 w-full`}
             >
+                <Check aria-hidden className="h-4 w-4" />
                 {isPending ? 'Guardando…' : 'Cambiar mi clave'}
             </button>
         </form>
