@@ -1,5 +1,7 @@
 'use client';
 
+import { Children } from 'react';
+import { BedDouble, FlaskConical, MessageSquareHeart, Pill, Plus, Send, Trash2, UsersRound, type LucideIcon } from 'lucide-react';
 import {
     LIMITES_ATENCION,
     ORIGENES_INCAPACIDAD,
@@ -11,7 +13,8 @@ import {
     type ProblemaAtencion,
 } from '@agenia/shared';
 import BuscadorCatalogo from './BuscadorCatalogo';
-import { BOTON, CAJA, ETIQUETA, Problemas, Seccion } from './piezas';
+import { BOTON_ICONO } from '../../../components/medico/piezas';
+import { CAJA, ETIQUETA, Graves, LlenadoPorIa, Problemas, Seccion, TEXTO } from './piezas';
 
 export interface PropsOrdenes {
     contenido: ContenidoAtencion;
@@ -19,6 +22,9 @@ export interface PropsOrdenes {
     catalogos: Record<CatalogoClinico, number>;
     hoy: string;
     de: (donde: string) => { errores: ProblemaAtencion[]; avisos: ProblemaAtencion[] };
+    /** Las listas que llenó la IA y falta revisar. */
+    porRevisar: string[];
+    onRevisado: (donde: string[]) => void;
 }
 
 type Lista = 'diagnosticos' | 'medicamentos' | 'examenes' | 'remisiones' | 'interconsultas';
@@ -34,10 +40,10 @@ function Texto({
     'type' | 'inputMode'
 >) {
     return (
-        <label className={`${ETIQUETA} ${largo ? 'sm:col-span-full' : ''}`}>
+        <label className={`${ETIQUETA} ${largo ? 'col-span-full' : ''}`}>
             {etiqueta}
             {largo ? (
-                <textarea rows={2} value={valor} onChange={(e) => onChange(e.target.value)} className={CAJA} />
+                <textarea value={valor} onChange={(e) => onChange(e.target.value)} className={`${TEXTO} min-h-11`} />
             ) : (
                 <input {...resto} autoComplete="off" value={valor} onChange={(e) => onChange(e.target.value)} className={CAJA} />
             )}
@@ -86,69 +92,159 @@ function manejar<L extends Lista>({ contenido, cambiar }: PropsOrdenes, lista: L
 function Renglon({
     id,
     titulo,
+    icono: Icono,
     onQuitar,
     problemas,
     children,
 }: {
     id: string;
     titulo: string;
+    icono: LucideIcon;
     onQuitar: () => void;
     problemas: ReturnType<PropsOrdenes['de']>;
     children: React.ReactNode;
 }) {
     return (
-        <div id={id} tabIndex={-1} role="group" aria-label={titulo} className="mb-3 scroll-mt-28 rounded-lg bg-zinc-50 p-3 dark:bg-zinc-800/50">
-            <div className="mb-2 flex items-center justify-between">
-                <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">{titulo}</p>
-                <button
-                    type="button"
-                    onClick={onQuitar}
-                    aria-label={`Quitar ${titulo.toLowerCase()}`}
-                    className="text-sm font-medium text-red-700 hover:underline dark:text-red-300"
-                >
-                    Quitar
+        <div id={id} tabIndex={-1} role="group" aria-label={titulo} className="scroll-mt-44 rounded-xl bg-zinc-50 p-3 outline-none ring-1 ring-zinc-200 sm:p-4">
+            <div className="mb-2 flex items-center gap-2">
+                <Icono aria-hidden className="h-4 w-4 shrink-0 text-teal-700" />
+                <p className="flex-1 text-sm font-semibold text-zinc-800">{titulo}</p>
+                <button type="button" onClick={onQuitar} aria-label={`Quitar ${titulo.toLowerCase()}`} title="Quitar" className={`${BOTON_ICONO} h-8 w-8 hover:bg-red-50 hover:text-red-700`}>
+                    <Trash2 aria-hidden className="h-4 w-4" />
                 </button>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">{children}</div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {problemas.avisos.some((p) => p.grave) && (
+                    <div className="col-span-full">
+                        <Graves avisos={problemas.avisos} />
+                    </div>
+                )}
+                {children}
+            </div>
             <Problemas {...problemas} />
         </div>
     );
 }
 
+function Agregar({ onClick, children }: { onClick: () => void; children: string }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-zinc-300 px-4 py-2.5 text-sm font-semibold text-zinc-700 transition-colors hover:border-teal-500 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-50"
+        >
+            <Plus aria-hidden className="h-4 w-4" /> {children}
+        </button>
+    );
+}
+
+/** Una lista de órdenes: vacía ocupa un renglón, y va marcada si la llenó la IA. */
+function ListaDeOrdenes({
+    p,
+    donde,
+    titulo,
+    icono,
+    id,
+    agregar,
+    children,
+}: {
+    p: PropsOrdenes;
+    donde: string;
+    titulo: string;
+    icono: LucideIcon;
+    id?: string;
+    agregar?: { texto: string; onClick: () => void };
+    children: React.ReactNode;
+}) {
+    const vacia = Children.toArray(children).length === 0;
+    return (
+        <Seccion
+            titulo={titulo}
+            icono={icono}
+            tono="orden"
+            paso={donde === 'medicamentos' ? 'formula' : 'ordenes'}
+            id={id}
+            extra={
+                vacia &&
+                agregar && (
+                    <button
+                        type="button"
+                        onClick={agregar.onClick}
+                        className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-50 px-3 text-sm font-semibold text-teal-800 transition-colors hover:bg-teal-100 disabled:opacity-50"
+                    >
+                        <Plus aria-hidden className="h-4 w-4" /> {agregar.texto}
+                    </button>
+                )
+            }
+        >
+            {!vacia && (
+                <>
+                    <LlenadoPorIa si={p.porRevisar.includes(donde)} onRevisado={() => p.onRevisado([donde])}>
+                        <div className="space-y-3">{children}</div>
+                    </LlenadoPorIa>
+                    {agregar && (
+                        <div className="mt-3">
+                            <Agregar onClick={agregar.onClick}>{agregar.texto}</Agregar>
+                        </div>
+                    )}
+                </>
+            )}
+        </Seccion>
+    );
+}
+
 export function Diagnosticos(p: PropsOrdenes) {
-    const { contenido, catalogos, de } = p;
+    const { contenido, catalogos, de, porRevisar, onRevisado } = p;
     const m = manejar(p, 'diagnosticos');
     // El principal siempre tiene su campo a la vista.
     const filas = contenido.diagnosticos.length > 0 ? contenido.diagnosticos : [{ codigo: null, nombre: '' }];
     return (
-        <div id="diagnosticos" tabIndex={-1} className="scroll-mt-28 space-y-2 sm:col-span-full">
-            {filas.map((d, i) => (
-                <div key={i} className="flex items-start gap-2">
-                    <div className="flex-1">
-                        <BuscadorCatalogo
-                            etiqueta={i === 0 ? 'Diagnóstico principal' : `Diagnóstico relacionado ${i}`}
-                            catalogo="DIAGNOSTICO"
-                            renglones={catalogos.DIAGNOSTICO}
-                            {...d}
-                            onChange={(v) => (contenido.diagnosticos.length === 0 ? m.agregar(v) : m.editar(i, v))}
-                        />
-                    </div>
-                    {i > 0 && (
-                        <button type="button" onClick={() => m.quitar(i)} aria-label={`Quitar diagnóstico relacionado ${i}`} className={`${BOTON} mt-6`}>
-                            Quitar
-                        </button>
-                    )}
+        <div id="diagnosticos" tabIndex={-1} className="scroll-mt-44 outline-none">
+            <LlenadoPorIa si={porRevisar.includes('diagnosticos')} onRevisado={() => onRevisado(['diagnosticos'])}>
+                <div className="space-y-3">
+                    {filas.map((d, i) => (
+                        <div key={i} className="flex items-start gap-2">
+                            <div className="min-w-0 flex-1">
+                                <BuscadorCatalogo
+                                    etiqueta={i === 0 ? 'Diagnóstico principal' : `Diagnóstico relacionado ${i}`}
+                                    catalogo="DIAGNOSTICO"
+                                    renglones={catalogos.DIAGNOSTICO}
+                                    {...d}
+                                    onChange={(v) => (contenido.diagnosticos.length === 0 ? m.agregar(v) : m.editar(i, v))}
+                                />
+                            </div>
+                            {i > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => m.quitar(i)}
+                                    aria-label={`Quitar diagnóstico relacionado ${i}`}
+                                    title="Quitar"
+                                    className={`${BOTON_ICONO} mt-6 hover:bg-red-50 hover:text-red-700`}
+                                >
+                                    <Trash2 aria-hidden className="h-4 w-4" />
+                                </button>
+                            )}
+                        </div>
+                    ))}
                 </div>
-            ))}
+            </LlenadoPorIa>
             {contenido.diagnosticos.length > 0 && contenido.diagnosticos.length <= LIMITES_ATENCION.diagnosticosRelacionados && (
-                <button type="button" onClick={() => m.agregar({ codigo: null, nombre: '' })} className={BOTON}>
-                    Agregar diagnóstico relacionado
-                </button>
+                <div className="mt-3">
+                    <Agregar onClick={() => m.agregar({ codigo: null, nombre: '' })}>Agregar diagnóstico relacionado</Agregar>
+                </div>
             )}
             <Problemas {...de('diagnosticos')} />
         </div>
     );
 }
+
+const MEDICAMENTO_NUEVO: ContenidoAtencion['medicamentos'][number] = {
+    codigo: null, nombre: '', indicacion: '', via: '', cadaCuanto: '', cadaUnidad: '',
+    duracionDias: '', cantidad: '', farmacia: 'AI', entregas: '1',
+};
+const EXAMEN_NUEVO: ContenidoAtencion['examenes'][number] = { codigo: null, nombre: '', cantidad: '1', indicacion: '', tipo: 'LABORATORIO' };
+const REMISION_NUEVA: ContenidoAtencion['remisiones'][number] = { codigo: null, nombre: '', prioridad: '', motivo: '', casoClinico: '' };
+const INTERCONSULTA_NUEVA: ContenidoAtencion['interconsultas'][number] = { codigo: null, nombre: '', observaciones: '' };
 
 export default function Ordenes(p: PropsOrdenes) {
     const { contenido, cambiar, catalogos, hoy, de } = p;
@@ -161,10 +257,10 @@ export default function Ordenes(p: PropsOrdenes) {
 
     return (
         <>
-            <Seccion titulo="Medicamentos">
+            <ListaDeOrdenes p={p} donde="medicamentos" titulo="Medicamentos" icono={Pill} id="paso-formula" agregar={{ texto: 'Agregar medicamento', onClick: () => med.agregar(MEDICAMENTO_NUEVO) }}>
                 {contenido.medicamentos.map((m, i) => (
-                    <Renglon key={i} id={`medicamentos-${i}`} titulo={`Medicamento ${i + 1}`} onQuitar={() => med.quitar(i)} problemas={de(`medicamentos-${i}`)}>
-                        <div className="sm:col-span-full">
+                    <Renglon key={i} id={`medicamentos-${i}`} titulo={`Medicamento ${i + 1}`} icono={Pill} onQuitar={() => med.quitar(i)} problemas={de(`medicamentos-${i}`)}>
+                        <div className="col-span-full">
                             <BuscadorCatalogo
                                 etiqueta="Medicamento"
                                 catalogo="MEDICAMENTO"
@@ -181,7 +277,7 @@ export default function Ordenes(p: PropsOrdenes) {
                         <Texto etiqueta="Duración (días)" inputMode="numeric" valor={m.duracionDias} onChange={(duracionDias) => med.editar(i, { duracionDias })} />
                         <Texto etiqueta="Cantidad total" inputMode="numeric" valor={m.cantidad} onChange={(cantidad) => med.editar(i, { cantidad })} />
                         <Texto etiqueta="Entregas mensuales" inputMode="numeric" valor={m.entregas} onChange={(entregas) => med.editar(i, { entregas })} />
-                        <label className={ETIQUETA}>
+                        <label className={`${ETIQUETA} col-span-2`}>
                             Lo entrega
                             <select value={m.farmacia} onChange={(e) => med.editar(i, { farmacia: e.target.value === 'AE' ? 'AE' : 'AI' })} className={CAJA}>
                                 <option value="AI">Farmacia del hospital</option>
@@ -190,24 +286,12 @@ export default function Ordenes(p: PropsOrdenes) {
                         </label>
                     </Renglon>
                 ))}
-                <button
-                    type="button"
-                    className={BOTON}
-                    onClick={() =>
-                        med.agregar({
-                            codigo: null, nombre: '', indicacion: '', via: '', cadaCuanto: '', cadaUnidad: '',
-                            duracionDias: '', cantidad: '', farmacia: 'AI', entregas: '1',
-                        })
-                    }
-                >
-                    Agregar medicamento
-                </button>
-            </Seccion>
+            </ListaDeOrdenes>
 
-            <Seccion titulo="Exámenes y procedimientos">
+            <ListaDeOrdenes p={p} donde="examenes" titulo="Exámenes y procedimientos" icono={FlaskConical} id="paso-ordenes" agregar={{ texto: 'Agregar examen', onClick: () => exa.agregar(EXAMEN_NUEVO) }}>
                 {contenido.examenes.map((e, i) => (
-                    <Renglon key={i} id={`examenes-${i}`} titulo={`Examen ${i + 1}`} onQuitar={() => exa.quitar(i)} problemas={de(`examenes-${i}`)}>
-                        <div className="sm:col-span-full">
+                    <Renglon key={i} id={`examenes-${i}`} titulo={`Examen ${i + 1}`} icono={FlaskConical} onQuitar={() => exa.quitar(i)} problemas={de(`examenes-${i}`)}>
+                        <div className="col-span-full">
                             <BuscadorCatalogo
                                 etiqueta="Examen o procedimiento"
                                 catalogo="SERVICIO"
@@ -229,19 +313,12 @@ export default function Ordenes(p: PropsOrdenes) {
                         <Texto largo etiqueta="Indicación" valor={e.indicacion} onChange={(indicacion) => exa.editar(i, { indicacion })} />
                     </Renglon>
                 ))}
-                <button
-                    type="button"
-                    className={BOTON}
-                    onClick={() => exa.agregar({ codigo: null, nombre: '', cantidad: '1', indicacion: '', tipo: 'LABORATORIO' })}
-                >
-                    Agregar examen
-                </button>
-            </Seccion>
+            </ListaDeOrdenes>
 
-            <Seccion titulo="Remisiones">
+            <ListaDeOrdenes p={p} donde="remisiones" titulo="Remisiones" icono={Send} agregar={{ texto: 'Agregar remisión', onClick: () => rem.agregar(REMISION_NUEVA) }}>
                 {contenido.remisiones.map((r, i) => (
-                    <Renglon key={i} id={`remisiones-${i}`} titulo={`Remisión ${i + 1}`} onQuitar={() => rem.quitar(i)} problemas={de(`remisiones-${i}`)}>
-                        <div className="sm:col-span-2">
+                    <Renglon key={i} id={`remisiones-${i}`} titulo={`Remisión ${i + 1}`} icono={Send} onQuitar={() => rem.quitar(i)} problemas={de(`remisiones-${i}`)}>
+                        <div className="col-span-full sm:col-span-3">
                             <BuscadorCatalogo
                                 etiqueta="Se remite a"
                                 catalogo="SERVICIO"
@@ -261,19 +338,12 @@ export default function Ordenes(p: PropsOrdenes) {
                         <Texto largo etiqueta="Caso clínico" valor={r.casoClinico} onChange={(casoClinico) => rem.editar(i, { casoClinico })} />
                     </Renglon>
                 ))}
-                <button
-                    type="button"
-                    className={BOTON}
-                    onClick={() => rem.agregar({ codigo: null, nombre: '', prioridad: '', motivo: '', casoClinico: '' })}
-                >
-                    Agregar remisión
-                </button>
-            </Seccion>
+            </ListaDeOrdenes>
 
-            <Seccion titulo="Interconsultas">
+            <ListaDeOrdenes p={p} donde="interconsultas" titulo="Interconsultas" icono={UsersRound} agregar={{ texto: 'Agregar interconsulta', onClick: () => itc.agregar(INTERCONSULTA_NUEVA) }}>
                 {contenido.interconsultas.map((x, i) => (
-                    <Renglon key={i} id={`interconsultas-${i}`} titulo={`Interconsulta ${i + 1}`} onQuitar={() => itc.quitar(i)} problemas={de(`interconsultas-${i}`)}>
-                        <div className="sm:col-span-full">
+                    <Renglon key={i} id={`interconsultas-${i}`} titulo={`Interconsulta ${i + 1}`} icono={UsersRound} onQuitar={() => itc.quitar(i)} problemas={de(`interconsultas-${i}`)}>
+                        <div className="col-span-full">
                             <BuscadorCatalogo
                                 etiqueta="Especialidad"
                                 catalogo="ESPECIALIDAD"
@@ -286,39 +356,41 @@ export default function Ordenes(p: PropsOrdenes) {
                         <Texto largo etiqueta="Observaciones" valor={x.observaciones} onChange={(observaciones) => itc.editar(i, { observaciones })} />
                     </Renglon>
                 ))}
-                <button type="button" className={BOTON} onClick={() => itc.agregar({ codigo: null, nombre: '', observaciones: '' })}>
-                    Agregar interconsulta
-                </button>
-            </Seccion>
+            </ListaDeOrdenes>
 
-            <Seccion titulo="Incapacidad">
-                {inc ? (
-                    <Renglon id="incapacidad" titulo="Incapacidad" onQuitar={() => cambiar({ incapacidad: null })} problemas={de('incapacidad')}>
+            <ListaDeOrdenes
+                p={p}
+                donde="incapacidad"
+                titulo="Incapacidad"
+                icono={BedDouble}
+                agregar={
+                    inc
+                        ? undefined
+                        : {
+                              texto: 'Agregar incapacidad',
+                              onClick: () => cambiar({ incapacidad: { dias: '', inicio: hoy, tipo: '', origen: '', prorroga: false, descripcion: '' } }),
+                          }
+                }
+            >
+                {inc && (
+                    <Renglon id="incapacidad" titulo="Incapacidad" icono={BedDouble} onQuitar={() => cambiar({ incapacidad: null })} problemas={de('incapacidad')}>
                         <Texto etiqueta="Días" inputMode="numeric" valor={inc.dias} onChange={(dias) => editarInc({ dias })} />
                         <Texto etiqueta="Desde" type="date" valor={inc.inicio} onChange={(inicio) => editarInc({ inicio })} />
                         <Opcion etiqueta="Tipo" valor={inc.tipo} opciones={TIPOS_INCAPACIDAD} onChange={(tipo) => editarInc({ tipo })} />
                         <Opcion etiqueta="Origen" valor={inc.origen} opciones={ORIGENES_INCAPACIDAD} onChange={(origen) => editarInc({ origen })} />
-                        <label className="flex items-center gap-2 text-sm text-zinc-800 dark:text-zinc-100">
+                        <label className="col-span-full flex items-center gap-2 text-sm text-zinc-800">
                             <input type="checkbox" checked={inc.prorroga} onChange={(e) => editarInc({ prorroga: e.target.checked })} />
                             Es prórroga
                         </label>
                         <Texto largo etiqueta="Descripción" valor={inc.descripcion} onChange={(descripcion) => editarInc({ descripcion })} />
                     </Renglon>
-                ) : (
-                    <button
-                        type="button"
-                        className={BOTON}
-                        onClick={() => cambiar({ incapacidad: { dias: '', inicio: hoy, tipo: '', origen: '', prorroga: false, descripcion: '' } })}
-                    >
-                        Agregar incapacidad
-                    </button>
                 )}
-            </Seccion>
+            </ListaDeOrdenes>
 
-            <Seccion titulo="Indicaciones y recomendaciones" id="indicaciones">
+            <ListaDeOrdenes p={p} donde="indicaciones" titulo="Indicaciones y recomendaciones" icono={MessageSquareHeart} id="indicaciones">
                 <Texto largo etiqueta="Para el paciente" valor={contenido.indicaciones} onChange={(indicaciones) => cambiar({ indicaciones })} />
                 <Problemas {...de('indicaciones')} />
-            </Seccion>
+            </ListaDeOrdenes>
         </>
     );
 }

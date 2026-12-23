@@ -177,7 +177,7 @@ El permiso de las **fechas** ya está escrito para el seguimiento de crónicos (
 
 ### 7.4 Asistente de IA: dictado y análisis (2026-12-23)
 
-**Construido.** El médico dicta o escribe y se llenan los campos de la plantilla, los diagnósticos y las órdenes; y conversa con la IA sobre el caso. La IA propone y el médico decide: no guarda, no firma y no pisa lo escrito. Detalle técnico: `AGENIA.md` §5.10.
+**Construido.** El médico dicta o escribe y se llenan los campos de la plantilla, los diagnósticos y las órdenes; y conversa con la IA sobre el caso. La IA propone y el médico decide: no guarda, no firma y no pisa lo escrito. Nada clínico se deduce; lo único que propone sin que se diga son los datos administrativos de los RIPS, y quedan por revisar. Detalle técnico: `AGENIA.md` §5.10.
 
 **Lo que falta antes de usarlo con pacientes:**
 

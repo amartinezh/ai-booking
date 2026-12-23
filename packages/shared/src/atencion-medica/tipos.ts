@@ -140,6 +140,8 @@ export interface ProblemaAtencion {
   /** «campo-<índice>», «diagnosticos», «medicamentos-0»… */
   donde: string;
   texto: string;
+  /** Puede hacerle daño al paciente: se muestra en rojo y de primero, aunque no impide seguir. */
+  grave?: true;
 }
 
 export interface RevisionAtencion {

@@ -38,7 +38,6 @@ const pintar = (citas: never[], extra: object = {}) =>
         <AgendaMedico
             citas={citas}
             epsList={[]}
-            desdeHoy={false}
             hayMas={false}
             historiaDelHospital
             atencionEnsayo
@@ -48,7 +47,13 @@ const pintar = (citas: never[], extra: object = {}) =>
             {...extra}
         />,
     );
-const renglon = (n: string) => screen.getByText(n).closest('li') as HTMLElement;
+/** El renglón de la lista: el que sigue también sale arriba, en el resumen del día. */
+const enLista = (n: string) => screen.queryAllByText(n).map((x) => x.closest('li')).find(Boolean) ?? null;
+const renglon = (n: string) => {
+    const li = enLista(n);
+    if (!li) throw new Error(`«${n}» no está en la lista`);
+    return li;
+};
 
 describe('AgendaMedico', () => {
     beforeEach(() => {
@@ -64,10 +69,10 @@ describe('AgendaMedico', () => {
         ]);
         expect(within(renglon('Paciente 1')).getAllByText(/atendida/i)).toHaveLength(1);
         expect(document.body).not.toHaveTextContent(/SCHEDULED|DNI/);
-        expect(screen.queryByText('Paciente 3')).toBeNull();
+        expect(enLista('Paciente 3')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: /Canceladas\s*1/ }));
-        expect(screen.getByText('Paciente 3')).toBeInTheDocument();
-        expect(screen.queryByText('Paciente 2')).toBeNull();
+        expect(enLista('Paciente 3')).not.toBeNull();
+        expect(enLista('Paciente 2')).toBeNull();
         // Una cancelada no se atiende ni se vuelve a anular.
         expect(within(renglon('Paciente 3')).queryAllByRole('button')).toHaveLength(0);
         expect(within(renglon('Paciente 3')).queryAllByRole('link')).toHaveLength(0);
@@ -79,14 +84,30 @@ describe('AgendaMedico', () => {
         expect(screen.getAllByText('Sigue')).toHaveLength(1);
     });
 
+    it('arriba dice cómo va el día y deja atender al que sigue sin buscarlo', () => {
+        pintar([cita('1', '08:00', { attendanceStatus: 'ATTENDED' }), cita('2', '09:00'), cita('3', '10:00'), cita('4', '11:00', { status: 'CANCELLED' })]);
+        expect(screen.getByText('Le faltan 2 pacientes hoy')).toBeInTheDocument();
+        // Una cancelada no cuenta en el total del día.
+        expect(screen.getByText('de 3')).toBeInTheDocument();
+        const sigue = within(screen.getByRole('region', { name: 'El paciente que sigue' }));
+        expect(sigue.getByText('Paciente 2')).toBeInTheDocument();
+        expect(sigue.getByRole('link', { name: 'Atender (ensayo)' })).toHaveAttribute('href', '/dashboard/atencion/2');
+    });
+
+    it('un nombre en mayúsculas se lee mejor, sin cambiarle una letra', () => {
+        pintar([cita('1', '08:00', { patient: { fullName: "MARÍA JOSÉ D'ACOSTA DE LA PEÑA 2", cedula: '1' } })]);
+        expect(enLista("María José D'acosta de la Peña 2")).toHaveTextContent('1');
+    });
+
     it('busca por nombre, sin tildes, o por documento', () => {
         pintar([cita('1', '08:00', { patient: { fullName: 'JOSÉ PEÑA', cedula: '777' } }), cita('2', '09:00')]);
         const caja = screen.getByRole('searchbox');
         fireEvent.change(caja, { target: { value: 'jose' } });
-        expect(screen.queryByText('Paciente 2')).toBeNull();
+        expect(enLista('José Peña')).not.toBeNull();
+        expect(enLista('Paciente 2')).toBeNull();
         fireEvent.change(caja, { target: { value: '902' } });
-        expect(screen.getByText('Paciente 2')).toBeInTheDocument();
-        expect(screen.queryByText('JOSÉ PEÑA')).toBeNull();
+        expect(enLista('Paciente 2')).not.toBeNull();
+        expect(enLista('José Peña')).toBeNull();
     });
 
     it('recordar y anular siguen ahí, en «Más acciones»', () => {

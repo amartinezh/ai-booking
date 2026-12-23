@@ -1,10 +1,11 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import MenuLateral, { MenuMovil } from './MenuDelPanel';
+import MenuLateral, { BarraLateral, MenuMovil } from './MenuDelPanel';
 import { getMenusForRole, seccionesDelMenu } from '@/lib/menus';
 
 let ruta = '/dashboard';
 jest.mock('next/navigation', () => ({ usePathname: () => ruta }));
+jest.mock('@/app/actions/auth', () => ({ logoutUser: jest.fn() }));
 
 const ANSERMA = { conEspejo: true, conAvisosDriver: true, conResumen: true };
 
@@ -66,10 +67,31 @@ describe('MenuLateral', () => {
         render(<MenuLateral secciones={seccionesDelMenu(getMenusForRole('DOCTOR'))} />);
         expect(screen.queryByRole('group')).not.toBeInTheDocument();
         expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual([
-            '🩺Mi Agenda',
-            '🔎Rastreo de paciente',
-            '🛟Soporte y ayuda',
+            'Mi Agenda',
+            'Rastreo de paciente',
+            'Soporte y ayuda',
         ]);
+    });
+});
+
+describe('BarraLateral', () => {
+    const pintar = () =>
+        render(<BarraLateral secciones={seccionesDelMenu(getMenusForRole('DOCTOR'))} clinica="Hospital" logo={null} correo="ana@clinica.co" rol="Médico" />);
+
+    it('con un paciente al frente se recoge a los iconos y no pierde ningún nombre', () => {
+        ruta = '/dashboard/atencion/cita-1';
+        pintar();
+        expect(screen.getByRole('complementary')).toHaveAttribute('data-recogida');
+        expect(screen.getAllByRole('link').map((a) => a.textContent?.trim())).toEqual(['Mi Agenda', 'Rastreo de paciente', 'Soporte y ayuda', 'Cambiar mi clave']);
+        expect(screen.getByRole('button', { name: 'Cerrar Sesión' })).toBeInTheDocument();
+    });
+
+    it('en las demás pantallas va completa, con la clínica y quién está', () => {
+        ruta = '/dashboard';
+        pintar();
+        expect(screen.getByRole('complementary')).not.toHaveAttribute('data-recogida');
+        expect(screen.getByRole('heading', { name: 'Hospital' })).toBeInTheDocument();
+        expect(screen.getByText('ana@clinica.co')).toBeInTheDocument();
     });
 });
 

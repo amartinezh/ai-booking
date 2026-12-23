@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { KeyRound } from 'lucide-react';
 import { getSession } from '../../lib/session';
 import RegistroDePantallas from '../components/RegistroDePantallas';
 import { redirect } from 'next/navigation';
@@ -6,7 +7,7 @@ import { prisma } from '../../lib/prisma';
 import LogoutButton from './components/LogoutButton';
 import BrandLogo from '@/app/components/BrandLogo';
 import { getMenusForRole, seccionesDelMenu } from '../../lib/menus';
-import MenuLateral, { MenuMovil } from './components/MenuDelPanel';
+import { BarraLateral, MenuMovil } from './components/MenuDelPanel';
 import { getTenantMirrorFlags } from '../../lib/mirror-flags';
 import { pendientesParaMenu } from '../../lib/bandeja/pendientes';
 import { solicitudesCitasPendientes } from '../../lib/limite-citas/acceso';
@@ -69,35 +70,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     return (
         <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col md:flex-row font-sans">
 
-            {/* Sidebar Moderno */}
-            <aside className="w-full md:w-72 bg-white dark:bg-zinc-900 border-b md:border-b-0 md:border-r border-zinc-200 dark:border-zinc-800 hidden md:flex flex-col md:h-screen md:sticky md:top-0">
-                <div className="p-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center gap-3 shrink-0">
-                    {orgLogoUrl ? (
-                        <img src={orgLogoUrl} alt="Logo Organización" className="w-10 h-10 shrink-0 rounded-lg object-contain bg-white shadow-sm ring-1 ring-zinc-200 dark:ring-zinc-800" />
-                    ) : (
-                        <BrandLogo size={40} alt={orgName} />
-                    )}
-                    <h2 className="text-base font-bold tracking-tight leading-snug text-zinc-900 dark:text-white wrap-break-word" title={orgName}>{orgName}</h2>
-                </div>
-
-                <MenuLateral secciones={secciones} />
-
-                <div className="p-5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 shrink-0">
-                    <div className="text-xs mb-4">
-                        <p className="font-semibold text-zinc-900 dark:text-white truncate text-sm mb-1">{email}</p>
-                        <span className="inline-flex items-center px-2 py-1 rounded-md bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400 font-medium">
-                            {roleMap[role]}
-                        </span>
-                    </div>
-                    <Link
-                        href="/dashboard/cuenta"
-                        className="mb-3 w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-zinc-700 bg-white hover:bg-zinc-100 dark:text-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 rounded-xl border border-zinc-200 dark:border-zinc-700 transition-colors"
-                    >
-                        <span>🔑</span> Cambiar mi clave
-                    </Link>
-                    <LogoutButton variant="sidebar" />
-                </div>
-            </aside>
+            <BarraLateral secciones={secciones} clinica={orgName} logo={orgLogoUrl} correo={email} rol={roleMap[role]} />
 
             {/* Encabezado en el celular: el menú se abre con «☰ Menú» */}
             <header className="md:hidden bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 p-4 flex justify-between items-center gap-3">
@@ -119,14 +92,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
                         aria-label="Cambiar mi clave"
                         className="p-2 flex items-center justify-center text-zinc-700 bg-zinc-100 rounded-lg dark:text-zinc-300 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
                     >
-                        🔑
+                        <KeyRound aria-hidden className="h-5 w-5" />
                     </Link>
                     <LogoutButton variant="mobile" />
                 </div>
             </header>
 
-            {/* Contenido Principal */}
-            <main className="flex-1 p-6 md:p-10 overflow-x-hidden overflow-y-auto w-full">
+            {/* Con algo que se queda fijo (el camino de la consulta), `main` no puede ser la caja que rueda. */}
+            <main className="min-w-0 flex-1 p-6 md:p-10 overflow-x-hidden overflow-y-auto w-full has-[[data-fijo]]:overflow-clip">
                 <RegistroDePantallas />
                 {children}
             </main>

@@ -7,6 +7,13 @@ if (typeof globalThis.TextEncoder === 'undefined') {
     Object.assign(globalThis, { TextEncoder, TextDecoder });
 }
 
+// Tampoco implementa `showModal` de <dialog>: aquí basta con que quede abierta.
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+        this.open = true;
+    };
+}
+
 // El jsdom de este entorno implementa `File`/`Blob` pero no `Blob#arrayBuffer`
 // (lo necesita `sniffBinarySignature` en lib/spreadsheet-upload.ts, vía
 // `file.slice(0, 8).arrayBuffer()`). Sí funciona en cualquier navegador real

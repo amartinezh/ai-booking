@@ -52,6 +52,7 @@ const PROMPT_LLENAR = `Eres el asistente de escritura de un médico en Colombia.
 
 Reglas:
 - Usa SOLO lo que dice el texto. No inventes, no completes con lo habitual y no deduzcas hallazgos, antecedentes ni diagnósticos. Lo que no se dijo NO va en la respuesta.
+- La única excepción son los datos administrativos: finalidad de la consulta, causa externa, tipo de diagnóstico principal, grupo de servicio y modalidad. Si no se dijeron, propón los que correspondan a lo dictado; es una consulta externa presencial dentro del hospital y el médico los revisa.
 - «Niega» también es información: «niega alergias» llena alérgicos con «NIEGA». «Resto normal» o «lo demás sin alteraciones» llena con «NORMAL» los campos de esa parte del examen que no se mencionaron, y ninguno más.
 - Redacta como una historia clínica: claro, corto, en tercera persona, sin nombres de personas. Conserva cifras, dosis, lados y tiempos tal como se dijeron.
 - Signos: tensión arterial como «120/80»; talla en metros («1.65»); temperatura en grados; peso en kilos; punto para los decimales. Si dijo que un signo no se tomó, pon su índice en "noTomados".

@@ -28,6 +28,19 @@ const aBase64 = (b: Blob) =>
         r.readAsDataURL(b);
     });
 
+/** Mide el volumen para dibujar la voz. Si el navegador no puede, se graba igual y sin dibujo. */
+function medirVoz(microfono: MediaStream): { analizador: AnalyserNode; cerrar: () => void } | null {
+    try {
+        const audio = new AudioContext();
+        const analizador = audio.createAnalyser();
+        analizador.fftSize = 128;
+        audio.createMediaStreamSource(microfono).connect(analizador);
+        return { analizador, cerrar: () => void audio.close() };
+    } catch {
+        return null;
+    }
+}
+
 /**
  * Graba la voz en poco peso (la API recibe hasta 1 MB) y se detiene sola antes de
  * pasarse. El micrófono se apaga al terminar, al cancelar y al salir de la pantalla.
@@ -37,6 +50,7 @@ export function useGrabadora({ onListo, onError }: { onListo: (g: Grabacion) => 
     const [segundos, setSegundos] = useState(0);
     const actual = useRef<{ grabadora: MediaRecorder; reloj: ReturnType<typeof setInterval>; tirar: boolean; cortada: boolean } | null>(null);
     const pidiendo = useRef(false);
+    const voz = useRef<ReturnType<typeof medirVoz>>(null);
     const vivo = useRef(true);
     const avisos = useRef({ onListo, onError });
     useEffect(() => {
@@ -63,7 +77,11 @@ export function useGrabadora({ onListo, onError }: { onListo: (g: Grabacion) => 
             const microfono = (pista = await navigator.mediaDevices.getUserMedia({
                 audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
             }));
-            const apagar = () => microfono.getTracks().forEach((t) => t.stop());
+            const apagar = () => {
+                microfono.getTracks().forEach((t) => t.stop());
+                voz.current?.cerrar();
+                voz.current = null;
+            };
             // Salió de la pantalla mientras el navegador preguntaba por el permiso.
             if (!vivo.current) return apagar();
             const grabadora = new MediaRecorder(microfono, { mimeType: formato, audioBitsPerSecond: 24_000 });
@@ -112,6 +130,7 @@ export function useGrabadora({ onListo, onError }: { onListo: (g: Grabacion) => 
             };
             actual.current = estado;
             grabadora.start(1000);
+            voz.current = medirVoz(microfono);
             setSegundos(0);
             setGrabando(true);
         } catch (e) {
@@ -130,5 +149,8 @@ export function useGrabadora({ onListo, onError }: { onListo: (g: Grabacion) => 
         };
     }, [cancelar]);
 
-    return { grabando, segundos, empezar, detener, cancelar };
+    /** Para dibujar la voz sin volver a pintar la pantalla en cada cuadro. */
+    const oir = useCallback(() => voz.current?.analizador ?? null, []);
+
+    return { grabando, segundos, empezar, detener, cancelar, oir };
 }

@@ -132,7 +132,8 @@ export class ClinicalAttentionService {
         scheduleSlot: {
           select: {
             startTime: true,
-            doctor: { select: { service: { select: { name: true } } } },
+            // El de la cita: un médico puede atender más de un servicio.
+            service: { select: { name: true } },
           },
         },
         patient: {
@@ -203,7 +204,7 @@ export class ClinicalAttentionService {
       hoy: diaLocal(new Date(), cita.organization?.timezone ?? undefined),
       cita: {
         inicioIso: cita.scheduleSlot.startTime.toISOString(),
-        servicio: cita.scheduleSlot.doctor.service?.name ?? null,
+        servicio: cita.scheduleSlot.service.name,
       },
       paciente: {
         nombre: p.fullName,

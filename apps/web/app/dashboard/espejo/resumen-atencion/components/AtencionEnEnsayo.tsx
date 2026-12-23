@@ -44,7 +44,7 @@ export default function AtencionEnEnsayo({ estado }: { estado: EstadoAtencionMed
         <section className="mt-8 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">Atención médica en AgenIA (ensayo)</h2>
             <p className="mt-1 max-w-3xl text-sm text-zinc-600 dark:text-zinc-300">
-                Los médicos de esta lista ven «Atender (ensayo)» en sus citas y pueden llenar la consulta con los campos del
+                Los médicos de esta lista ven «Atender» en sus citas y pueden llenar la consulta con los campos del
                 hospital. Lo que escriben queda solo en AgenIA: no es la historia clínica, no llega al hospital y no cambia
                 la cita. La atención se sigue haciendo en el sistema del hospital.
             </p>

@@ -1,35 +1,123 @@
+import { Check, ChevronDown, CircleAlert, ShieldAlert, Sparkles, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { ProblemaAtencion } from '@agenia/shared';
+import { medidaDe } from '../../../components/medico/iconos';
+import { Cuadro, TARJETA, TONOS, dicenLoMismo, rotuloLegible, type Tono } from '../../../components/medico/piezas';
 
-export const CAJA =
-    'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 disabled:bg-zinc-50 disabled:text-zinc-600 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-300';
-export const ETIQUETA = 'block text-sm font-medium text-zinc-700 dark:text-zinc-200';
-export const BOTON =
-    'rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-100 dark:hover:bg-zinc-800';
+const BORDE =
+    'rounded-xl border border-zinc-300 bg-white text-zinc-900 outline-none transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 aria-invalid:border-red-500 disabled:bg-zinc-100 disabled:text-zinc-600';
+export const CAJA = `mt-1.5 w-full px-3 py-2 text-sm ${BORDE}`;
+/** Un texto largo: crece con lo que se escribe. */
+export const TEXTO = `${CAJA} field-sizing-content max-h-80 min-h-15 resize-none`;
+export const ETIQUETA = 'block text-sm font-medium text-zinc-700';
 
-export function Seccion({ titulo, children, id }: { titulo: string; children: React.ReactNode; id?: string }) {
+export const Obligatorio = () => (
+    <span className="text-red-600" title="Obligatorio">
+        {' '}
+        *
+    </span>
+);
+
+/** A dónde se va. Las órdenes se marcan por lista: se busca el primer renglón. */
+export function irA(donde: string, block: ScrollLogicalPosition = 'center') {
+    const el = document.getElementById(donde) ?? document.getElementById(`${donde}-0`);
+    el?.scrollIntoView({ block, behavior: 'smooth' });
+    el?.focus({ preventScroll: true });
+}
+
+/** Los campos de texto largo llegan sin su sección, y estos en el hospital son solo iniciales. */
+const INICIALES: Record<string, string> = { EA: 'Enfermedad actual', AF: 'Antecedentes familiares' };
+/** Un nombre de tres palabras o más se entiende sin su sección. */
+const SE_ENTIENDE_SOLO = 3;
+
+/** «MOTIVO DE CONSULTA › MC» → «Motivo de consulta»; «SIGNOS VITALES › TA» → «TA»; «Endocrino › No refiere» → «Endocrino: no refiere». */
+export function nombreCorto(nombre: string): string {
+    const partes = nombre.split(' › ');
+    const [seccion, campo] = partes.map((p) => rotuloLegible(medidaDe(p)?.nombre ?? p));
+    if (!campo || dicenLoMismo(campo, seccion)) return INICIALES[seccion] ?? seccion;
+    if (medidaDe(partes[1]) || campo.split(' ').length >= SE_ENTIENDE_SOLO) return campo;
+    return `${seccion}: ${campo.charAt(1) === campo.charAt(1).toUpperCase() ? campo : campo.charAt(0).toLowerCase() + campo.slice(1)}`;
+}
+
+export function Seccion({
+    titulo,
+    icono,
+    tono = 'azul',
+    paso,
+    id,
+    extra,
+    obligatoria = false,
+    plegada = false,
+    children,
+}: {
+    titulo: string;
+    icono: LucideIcon;
+    tono?: Tono;
+    /** De qué paso del camino es. */
+    paso?: string;
+    id?: string;
+    /** A la derecha del título. */
+    extra?: React.ReactNode;
+    /** El asterisco va en el título: la sección es un solo campo. */
+    obligatoria?: boolean;
+    /** No hay nada que llenar: queda en un renglón que se abre. */
+    plegada?: boolean;
+    children?: React.ReactNode;
+}) {
+    const comunes = { id, 'data-paso': paso, tabIndex: id ? -1 : undefined };
+    const encabezado = (
+        <>
+            <Cuadro icono={icono} className={TONOS[tono]} />
+            <h2 className="min-w-0 flex-1 text-base font-semibold text-zinc-900">
+                {titulo}
+                {obligatoria && <Obligatorio />}
+            </h2>
+            {extra}
+        </>
+    );
+    if (plegada)
+        return (
+            <details {...comunes} className={`group scroll-mt-44 outline-none ${TARJETA}`}>
+                <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-4 hover:bg-zinc-50 sm:px-5 [&::-webkit-details-marker]:hidden">
+                    {encabezado}
+                    <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-zinc-500 transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="px-4 pb-4 sm:px-5 sm:pb-5">{children}</div>
+            </details>
+        );
     return (
-        <section id={id} tabIndex={id ? -1 : undefined} className="scroll-mt-28 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
-            <h2 className="mb-3 text-base font-semibold text-zinc-900 dark:text-white">{titulo}</h2>
-            {children}
+        <section {...comunes} className={`scroll-mt-44 p-4 outline-none sm:p-5 ${TARJETA}`}>
+            <div className="flex flex-wrap items-center gap-3">{encabezado}</div>
+            {children && <div className="mt-4">{children}</div>}
         </section>
     );
 }
 
+/** Lo que puede hacerle daño al paciente: va antes que todo lo demás. */
+export function Graves({ avisos }: { avisos: ProblemaAtencion[] }) {
+    return avisos
+        .filter((p) => p.grave)
+        .map((p) => (
+            <p key={p.texto} className="flex gap-2 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-900 ring-2 ring-red-500">
+                <ShieldAlert aria-hidden className="h-5 w-5 shrink-0 text-red-700" />
+                <span>{p.texto}</span>
+            </p>
+        ));
+}
+
 /** Lo que está mal o hay que mirar en una parte del formulario. */
-export function Problemas({ errores, avisos = [] }: { errores: ProblemaAtencion[]; avisos?: ProblemaAtencion[] }) {
+export function Problemas({ errores, avisos: todos = [] }: { errores: ProblemaAtencion[]; avisos?: ProblemaAtencion[] }) {
+    const avisos = todos.filter((p) => !p.grave);
     if (errores.length + avisos.length === 0) return null;
+    const renglon = (p: ProblemaAtencion, Icono: LucideIcon, color: string) => (
+        <li key={p.texto} className={`flex gap-1.5 ${color}`}>
+            <Icono aria-hidden className="mt-px h-3.5 w-3.5 shrink-0" />
+            <span>{p.texto}</span>
+        </li>
+    );
     return (
-        <ul className="mt-1 space-y-0.5 text-xs">
-            {errores.map((p) => (
-                <li key={p.texto} className="text-red-700 dark:text-red-300">
-                    {p.texto}
-                </li>
-            ))}
-            {avisos.map((p) => (
-                <li key={p.texto} className="text-amber-800 dark:text-amber-300">
-                    {p.texto}
-                </li>
-            ))}
+        <ul className="mt-1.5 space-y-1 text-xs">
+            {errores.map((p) => renglon(p, CircleAlert, 'text-red-700'))}
+            {avisos.map((p) => renglon(p, TriangleAlert, 'text-amber-800'))}
         </ul>
     );
 }
@@ -37,25 +125,30 @@ export function Problemas({ errores, avisos = [] }: { errores: ProblemaAtencion[
 /** Marca lo que llenó la IA hasta que el médico lo mire o lo cambie. */
 export function LlenadoPorIa({
     si,
-    ancho = false,
+    className = '',
     onRevisado,
     children,
 }: {
     si: boolean;
-    /** Ocupa el renglón completo del formulario. */
-    ancho?: boolean;
+    className?: string;
     onRevisado: () => void;
     children: React.ReactNode;
 }) {
     // Siempre el mismo elemento: si cambiara al quitar la marca, se perdería el cursor del campo.
     return (
-        <div className={`${ancho ? 'sm:col-span-full' : ''} ${si ? 'rounded-lg bg-violet-50 p-2 ring-1 ring-violet-300 dark:bg-violet-950/40 dark:ring-violet-700' : ''}`}>
+        <div className={`${className} ${si ? 'rounded-2xl bg-violet-50 p-2 ring-2 ring-violet-400' : ''}`}>
             {children}
             {si && (
-                <p className="mt-1 flex items-center justify-between gap-2 text-xs text-violet-900 dark:text-violet-200">
-                    Lo llenó la IA
-                    <button type="button" onClick={onRevisado} className="font-medium underline">
-                        Está bien
+                <p className="mt-1.5 flex items-center justify-between gap-1 text-xs font-medium text-violet-900">
+                    <span title="Lo llenó la IA" className="inline-flex items-center gap-1 pl-1">
+                        <Sparkles aria-hidden className="h-3.5 w-3.5" /> <span className="sr-only">Lo llenó la </span>IA
+                    </span>
+                    <button
+                        type="button"
+                        onClick={onRevisado}
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-violet-700 px-2.5 py-1 font-semibold text-white hover:bg-violet-800 disabled:opacity-50"
+                    >
+                        <Check aria-hidden className="h-3.5 w-3.5" /> Está bien
                     </button>
                 </p>
             )}

@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 
 /**
  * ¿Este médico está en el ensayo de la atención (docs/PLAN_ATENCION_MEDICA.md,
- * Fase 2)? Decide si ve el botón «Atender (ensayo)». El permiso lo comprueba la
+ * Fase 2)? Decide si ve el botón «Atender». El permiso lo comprueba la
  * API en cada llamada: esto es para no mostrar un botón que no abre.
  */
 export async function atencionEnEnsayo(organizationId: string | null | undefined, userId: string): Promise<boolean> {

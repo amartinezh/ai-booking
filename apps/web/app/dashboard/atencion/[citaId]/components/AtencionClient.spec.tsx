@@ -106,8 +106,22 @@ describe('AtencionClient', () => {
         pintar(datos({ atencion: guardada(base()) }));
         fireEvent.click(screen.getByRole('button', { name: 'Revisar y terminar' }));
         await pasar(0);
-        expect(screen.getByText(/Faltan \d+ datos para terminar/)).toBeInTheDocument();
+        const faltan = screen.getByText(/Faltan \d+ datos para terminar/).closest('details')!;
         expect(terminar).not.toHaveBeenCalled();
+        // Por partes de la consulta, con el nombre corto, y cada una lleva a su campo.
+        const examen = within(within(faltan).getByText('Examen').closest('li')!);
+        expect(examen.getByRole('button', { name: 'FR' })).toBeInTheDocument();
+        fireEvent.click(examen.getByRole('button', { name: 'Cabeza' }));
+        expect((Element.prototype.scrollIntoView as jest.Mock).mock.contexts.at(-1).id).toMatch(/^campo-\d+$/);
+    });
+
+    it('lo que falta de un medicamento sale junto, con su nombre una sola vez', async () => {
+        const c = completa();
+        c.medicamentos = [{ codigo: null, nombre: 'LOSARTAN 50 MG', indicacion: 'X', via: '', cadaCuanto: '12', cadaUnidad: 'HORAS', duracionDias: '30', cantidad: '', farmacia: 'AI', entregas: '1' }];
+        pintar(datos({ atencion: guardada(c) }));
+        fireEvent.click(screen.getByRole('button', { name: 'Revisar y terminar' }));
+        await pasar(0);
+        expect(screen.getByRole('button', { name: 'LOSARTAN 50 MG · falta la vía · falta la cantidad' })).toBeInTheDocument();
     });
 
     it('completa: guarda, termina con la última revisión y queda solo para leer', async () => {
@@ -193,8 +207,8 @@ describe('AtencionClient', () => {
 
     it('la de crónicos también abre entera', () => {
         pintar(datos({ atencion: guardada(base(), { plantilla: 844 }) }));
-        expect(screen.getByLabelText(/TFG \(Mujeres\)/)).toBeInTheDocument();
-        expect(screen.queryByLabelText(/TFG \(Hombres\)/)).toBeNull();
+        expect(screen.getByLabelText(/TFG \(mujeres\)/)).toBeInTheDocument();
+        expect(screen.queryByLabelText(/TFG \(hombres\)/)).toBeNull();
     });
 
     it('avisa la alergia que está en la historia o que se escribe hoy, y no impide seguir', () => {
@@ -212,9 +226,41 @@ describe('AtencionClient', () => {
         );
         expect(screen.getByRole('button', { name: /Posible alergia \(1\)/ })).toBeInTheDocument();
         expect(within(screen.getByRole('group', { name: 'Medicamento 1' })).getByText(/misma familia: penicilinas/)).toBeInTheDocument();
-        fireEvent.change(screen.getByLabelText(/Alergicos/), { target: { value: 'dipirona' } });
+        fireEvent.change(screen.getByLabelText(/Alérgicos/), { target: { value: 'dipirona' } });
         expect(within(screen.getByRole('group', { name: 'Medicamento 2' })).getByText(/escrita hoy/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Revisar y terminar' })).toBeEnabled();
+    });
+
+    it('el camino dice cómo va cada parte y lleva a ella', () => {
+        const c = base();
+        c.valores = { 15: 'DOLOR', 16: 'DOS DIAS', 66: '70' };
+        pintar(datos({ atencion: guardada(c) }));
+        const camino = within(screen.getByRole('navigation', { name: 'Partes de la consulta' }));
+        expect(camino.getAllByRole('button').map((b) => b.textContent)).toEqual([
+            'Motivo: listo',
+            'Antecedentes: sin llenar',
+            'Sistemas: sin llenar',
+            'Examen: empezado',
+            'Diagnóstico: sin llenar',
+            'Conducta: sin llenar',
+            'Fórmula: sin llenar',
+            'Órdenes: sin llenar',
+        ]);
+        fireEvent.click(camino.getByRole('button', { name: /Examen/ }));
+        expect((Element.prototype.scrollIntoView as jest.Mock).mock.contexts.at(-1)).toHaveAttribute('id', 'paso-examen');
+    });
+
+    it('un «Sí / No» que responde el título, y los nueve sistemas, se eligen y se pueden quitar', async () => {
+        pintar(datos({ atencion: guardada(base()) }));
+        const planifica = within(screen.getByRole('radiogroup', { name: 'Planifica' }));
+        fireEvent.click(planifica.getByRole('radio', { name: 'Sí' }));
+        expect(planifica.getByRole('radio', { name: 'Sí' })).toBeChecked();
+        fireEvent.click(planifica.getByRole('button', { name: 'Quitar lo elegido en Planifica' }));
+        expect(planifica.getByRole('radio', { name: 'Sí' })).not.toBeChecked();
+        expect(screen.getAllByRole('radio', { name: 'No refiere' })).toHaveLength(9);
+        fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Gastrointestinal' })).getByRole('radio', { name: 'No refiere' }));
+        await pasar(1500);
+        expect(Object.values(guardar.mock.calls.at(-1)[1].contenido.valores)).toEqual(['1']);
     });
 
     describe('paciente crónico', () => {
@@ -257,14 +303,18 @@ describe('AtencionClient', () => {
         it('al terminar con exámenes sin ordenar pregunta, y no impide', async () => {
             guardar.mockResolvedValue({ success: true, datos: { revision: 5, guardadaIso: '2026-12-22T15:00:00.000Z' } });
             terminar.mockResolvedValue({ success: true, datos: { revision: 6, terminadaIso: '2026-12-22T15:01:00.000Z' } });
-            const preguntar = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
             conFicha(guardada(completa()));
-            await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Revisar y terminar' })));
-            expect(preguntar.mock.calls[0][0]).toMatch(/colesterol HDL, colesterol LDL/);
+            const responder = async (respuesta: string) => {
+                await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Revisar y terminar' })));
+                const ventana = within(screen.getByRole('dialog', { name: '¿Terminar con esto pendiente?' }));
+                expect(ventana.getByText(/colesterol HDL, colesterol LDL/)).toBeInTheDocument();
+                await act(async () => void fireEvent.click(ventana.getByRole('button', { name: respuesta })));
+                expect(screen.queryByRole('dialog')).toBeNull();
+            };
+            await responder('Volver a la consulta');
             expect(terminar).not.toHaveBeenCalled();
-            await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Revisar y terminar' })));
+            await responder('Terminar así');
             expect(terminar).toHaveBeenCalled();
-            preguntar.mockRestore();
         });
     });
 });

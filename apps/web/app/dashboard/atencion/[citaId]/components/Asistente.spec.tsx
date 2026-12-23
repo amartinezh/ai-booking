@@ -22,6 +22,9 @@ const vacia: PropuestaIa = {
     valores: {}, noTomados: [], diagnosticos: [], medicamentos: [], examenes: [],
     remisiones: [], interconsultas: [], incapacidad: null, indicaciones: '',
 };
+const MEDICAMENTO = {
+    codigo: null, indicacion: 'TOMAR 1', via: '', cadaCuanto: '8', cadaUnidad: '2', duracionDias: '5', cantidad: '15', farmacia: 'AI' as const, entregas: '1',
+};
 const con = (valores: Record<string, string>, asistenteIa = true, extra: Partial<ContenidoAtencion> = {}) => ({
     hoy: '2026-12-23',
     cita: { inicioIso: '2026-12-23T14:00:00.000Z', servicio: 'MEDICINA GENERAL' },
@@ -75,11 +78,31 @@ describe('Asistente de IA de la atención', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Revisar y terminar' }));
         await pasar();
-        expect(screen.getByText('Falta que revise lo que llenó la IA (1).')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Revisar el dato que llenó' })).toBeInTheDocument();
         expect(terminar).not.toHaveBeenCalled();
         // Escribir en el campo ya es mirarlo.
         fireEvent.change(screen.getByLabelText(/^EA/), { target: { value: 'TRES DIAS' } });
-        expect(screen.queryByText(/que falta revisar/)).toBeNull();
+        expect(screen.queryByText(/de la IA por revisar/)).toBeNull();
+        await pasar(1500);
+        expect(guardar.mock.calls.at(-1)[1].contenido.porRevisar).toEqual([]);
+    });
+
+    it('«Está bien» acepta un dato y lleva al que sigue; también se aceptan todos de una vez', async () => {
+        propone({ valores: { 15: 'CEFALEA', 16: 'DOS DIAS', 66: '70' }, medicamentos: [{ ...MEDICAMENTO, nombre: 'ACETAMINOFEN' }] });
+        pintar(con({}));
+        await dictarTexto();
+        expect(screen.getByText('4 datos de la IA por revisar')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Motivo ?: 2 por revisar/ })).toBeInTheDocument();
+        fireEvent.click(screen.getAllByRole('button', { name: 'Está bien' })[0]);
+        expect(screen.getByLabelText(/^EA/)).toHaveFocus();
+        expect(panel().getByText('Revisó 1 de 4.')).toBeInTheDocument();
+        // Una lista de órdenes se acepta entera, en su sitio.
+        fireEvent.click(screen.getAllByRole('button', { name: 'Está bien' }).at(-1)!);
+        expect(screen.getByText('2 datos de la IA por revisar')).toBeInTheDocument();
+        expect(screen.getByLabelText(/^EA/)).toHaveFocus();
+        fireEvent.click(screen.getByRole('button', { name: 'Ya los revisé todos' }));
+        expect(screen.queryByText(/de la IA por revisar/)).toBeNull();
+        expect(panel().getByText('Ya los revisó todos.')).toBeInTheDocument();
         await pasar(1500);
         expect(guardar.mock.calls.at(-1)[1].contenido.porRevisar).toEqual([]);
     });

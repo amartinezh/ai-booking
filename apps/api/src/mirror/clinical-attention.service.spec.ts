@@ -31,6 +31,7 @@ function armar(
     organization: { timezone: null },
     scheduleSlot: {
       startTime: new Date(),
+      service: { name: 'CONTROL HIPERTENSOS' },
       doctor: { service: { name: 'MEDICINA GENERAL' } },
     },
     patient: {
@@ -137,6 +138,8 @@ describe('ClinicalAttentionService', () => {
       fechaNacimiento: '1980-01-01',
     });
     expect(r.catalogos).toMatchObject({ SERVICIO: 9800, MEDICAMENTO: 0 });
+    // El de la cita, no el del médico: es el que sale en su agenda.
+    expect(r.cita.servicio).toBe('CONTROL HIPERTENSOS');
   });
 
   it('guarda cifrado y la bitácora no lleva contenido', async () => {

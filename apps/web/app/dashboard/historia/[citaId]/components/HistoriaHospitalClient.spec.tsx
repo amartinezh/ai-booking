@@ -52,6 +52,9 @@ const historia = (numero: string) => ({
         { indice: 1, grupo: 'MOTIVO', campo: 'MC:', clase: 'TEXTO', valor: `texto ${numero}` },
         { indice: 2, grupo: 'EXAMEN', campo: 'Tabaquismo', clase: 'NUMERO', valor: '0' },
         { indice: 3, grupo: 'EXAMEN', campo: 'Control', clase: 'FECHA', valor: '2027-01-05' },
+        { indice: 4, grupo: 'FACTORES DE RIESGO MODIFICABLES', campo: 'Sedentarismo', clase: 'NUMERO', valor: '1' },
+        { indice: 5, grupo: 'OTRA PLANTILLA', campo: 'Partos', clase: 'NUMERO', valor: '1' },
+        { indice: 6, grupo: 'SIGNOS VITALES', campo: 'FC', clase: 'NUMERO', valor: '78' },
     ],
     casosClinicos: [{ remision: '9', texto: 'CASO COMPLETO' }],
 });
@@ -70,6 +73,10 @@ describe('Historia del hospital', () => {
         expect(screen.getByText('05/01/2027')).toBeInTheDocument();
         // El 0 no se traduce a «No»: va aparte, con la advertencia.
         expect(screen.getByText('Campos grabados en 0 (1)')).toBeInTheDocument();
+        // Una casilla conocida se ve marcada; un 1 de otra plantilla sigue siendo un 1.
+        expect(screen.getByText('Sedentarismo').closest('li')).toHaveTextContent(/^Sedentarismo$/);
+        expect(screen.getByText('Partos').closest('div')).toHaveTextContent('Partos1');
+        expect(screen.getByText('FC').closest('div')).toHaveTextContent('78 por min');
         expect(abrir).toHaveBeenCalledWith('c', 'a');
     });
 

@@ -240,7 +240,8 @@ export function avisosDeAlergia(
       return [
         {
           donde: `medicamentos-${i}`,
-          texto: `⚠️ Posible alergia a ${m.nombre.trim()} (${motivo}). Dice «${cita.length > 160 ? `${cita.slice(0, 160)}…` : cita}», ${f.donde}. Confírmelo con el paciente antes de formular.`,
+          grave: true,
+          texto: `Posible alergia a ${m.nombre.trim()} (${motivo}). Dice «${cita.length > 160 ? `${cita.slice(0, 160)}…` : cita}», ${f.donde}. Confírmelo con el paciente antes de formular.`,
         },
       ];
     }

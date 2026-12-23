@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Bell, Loader2 } from 'lucide-react';
+import { Bell, CalendarX2, Loader2 } from 'lucide-react';
 import {
     cancelAppointmentAndFreeSlot,
     updateAttendance,
@@ -11,6 +11,7 @@ import {
 } from '@/app/actions/dashboard';
 import AgendaMedico from './AgendaMedico';
 import ClinicalRecordDrawer from './ClinicalRecordDrawer';
+import { usePregunta } from './medico/Pregunta';
 import { formatDateShort, formatTimeOnly, formatAppointmentShort } from '@/lib/date';
 import { canalDelRecordatorio } from '@/lib/canal-recordatorio';
 import type { CitaInicio } from '@/lib/dashboard/citas-inicio';
@@ -73,6 +74,7 @@ export default function DashboardClient({
     const router = useRouter();
     const searchParams = useSearchParams();
     const [loadingId, setLoadingId] = useState<string | null>(null);
+    const { preguntar, ventana } = usePregunta();
 
     const handleFilterChange = (key: string, value: string) => {
         const params = new URLSearchParams(searchParams);
@@ -85,7 +87,16 @@ export default function DashboardClient({
     };
 
     const handleCancelAndFree = async (appointmentId: string, slotId: string) => {
-        if (!confirm('¿Seguro de cancelar la cita? Esto liberará el turno de nuevo al mercado para que otro paciente pueda reservarlo vía WhatsApp o Portal.')) return;
+        const anular = await preguntar({
+            titulo: '¿Anular esta cita?',
+            icono: CalendarX2,
+            tono: 'mal',
+            detalle: 'El cupo queda libre y otro paciente lo puede tomar por el chat o por el portal.',
+            si: 'Sí, anularla',
+            no: 'No, dejarla',
+            borra: true,
+        });
+        if (!anular) return;
         setLoadingId(appointmentId);
         const res = await cancelAppointmentAndFreeSlot(appointmentId, slotId);
         if (!res.success) alert(res.error);
@@ -134,11 +145,11 @@ export default function DashboardClient({
     if (role === 'DOCTOR')
         return (
             <>
+                {ventana}
                 {ehrAppointment && <ClinicalRecordDrawer appointment={ehrAppointment} onClose={() => setEhrAppointment(null)} />}
                 <AgendaMedico
                     citas={appointments}
                     epsList={epsList}
-                    desdeHoy={desdeHoy}
                     hayMas={hayMas}
                     tope={tope}
                     historiaDelHospital={historiaDelHospital}
@@ -155,6 +166,7 @@ export default function DashboardClient({
 
     return (
         <>
+            {ventana}
             <div className="mb-6 flex flex-col md:flex-row gap-4 items-center bg-white dark:bg-zinc-900 p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-sm">
                 <div className="flex items-center gap-2 w-full md:w-auto">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5 text-zinc-500">

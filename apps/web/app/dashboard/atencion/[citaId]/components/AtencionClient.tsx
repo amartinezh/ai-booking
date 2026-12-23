@@ -1,7 +1,29 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { Bot } from 'lucide-react';
+import {
+    Bot,
+    Check,
+    CircleAlert,
+    Clock3,
+    CloudCheck,
+    CloudOff,
+    FileHeart,
+    FlaskConical,
+    HeartPulse,
+    IdCard,
+    Loader2,
+    LockKeyhole,
+    LockKeyholeOpen,
+    ShieldAlert,
+    ShieldCheck,
+    Sparkles,
+    Stethoscope,
+    Trash2,
+    UserRound,
+    UserRoundPen,
+    type LucideIcon,
+} from 'lucide-react';
 import {
     LIMITES_ATENCION,
     PLANTILLAS_CNT,
@@ -11,7 +33,6 @@ import {
     contenidoNuevo,
     edadEnAnios,
     esAutomatico,
-    nombreDeLoLlenado,
     ordenDelExamen,
     plantillaAtencion,
     resolverDiferencia,
@@ -35,30 +56,27 @@ import {
     type DatosDeLaAtencion,
 } from '@/app/actions/atencion-medica';
 import type { antecedentesDeLaCitaAction } from '@/app/actions/historia-hospital';
+import { iconoDeServicio } from '../../../components/medico/iconos';
+import { Anillo, Avatar, BOTON_ICONO, BOTON_LLENO, BOTON_SUAVE, Dato, Marca, TARJETA, nombreLegible, servicioCorto } from '../../../components/medico/piezas';
+import { usePregunta } from '../../../components/medico/Pregunta';
 import Antecedentes from '../../../historia/[citaId]/components/Antecedentes';
 import AvisoCronico from '../../../historia/[citaId]/components/AvisoCronico';
-import CampoCnt, { GrupoDeOpciones } from './CampoCnt';
+import Camino, { pasosDe, seccionesDe } from './Camino';
+import Faltantes, { IA_POR_REVISAR, ID_FALTANTES } from './Faltantes';
 import Ordenes, { Diagnosticos } from './Ordenes';
 import PanelAsistente, { BotonDictar } from './PanelAsistente';
+import SeccionCnt, { bloquesDe } from './SeccionCnt';
 import { useAsistente } from './useAsistente';
-import { BOTON, CAJA, ETIQUETA, LlenadoPorIa, Problemas, Seccion } from './piezas';
+import { CAJA, ETIQUETA, Problemas, Seccion, irA } from './piezas';
 import { useAutoguardado } from './useAutoguardado';
 
 const SIN_ALERGIAS: AlergiaRegistrada[] = [];
-const DX_PRINCIPAL = 12;
 /** La única plantilla que el hospital cuenta como control de crónicos. */
 const CONTROL_CRONICOS = 844;
-const DX = new Set([12, 13, 14, 15]);
-
-/** Los campos seguidos de una misma sección. Una sección puede volver a salir más abajo. */
-function bloques(campos: CampoPlantilla[]): CampoPlantilla[][] {
-    const r: CampoPlantilla[][] = [];
-    for (const c of campos) {
-        if (r.at(-1)?.[0].seccion === c.seccion) r.at(-1)!.push(c);
-        else r.push([c]);
-    }
-    return r;
-}
+const PLANTILLAS: Record<number, { icono: LucideIcon; para: string }> = {
+    870: { icono: Stethoscope, para: 'Una consulta de medicina general' },
+    [CONTROL_CRONICOS]: { icono: HeartPulse, para: 'Hipertensión, diabetes y enfermedad renal' },
+};
 
 /** Lo que llenó la IA y el médico cambió ya está mirado: se le quita la marca. */
 function sinLoCambiado(antes: ContenidoAtencion, nuevo: ContenidoAtencion): ContenidoAtencion {
@@ -80,13 +98,6 @@ function resumenCronico(a: AlertaCronica): string {
         ...(examenes > 0 ? [examenes === 1 ? 'falta 1 examen' : `faltan ${examenes} exámenes`] : []),
         ...(a.pendientes.length > (examenes > 0 ? 1 : 0) ? ['tratamiento por renovar'] : []),
     ].join(' y ');
-}
-
-function irA(donde: string) {
-    // Las órdenes se marcan por lista: se va al primer renglón.
-    const el = document.getElementById(donde) ?? document.getElementById(`${donde}-0`);
-    el?.scrollIntoView({ block: 'center' });
-    el?.focus({ preventScroll: true });
 }
 
 export default function AtencionClient({
@@ -125,6 +136,7 @@ export default function AtencionClient({
     const [ocupado, setOcupado] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [panelAbierto, setPanelAbierto] = useState(false);
+    const { preguntar, ventana } = usePregunta();
     const guardado = useAutoguardado(citaId, { revision: atencion?.revision ?? 0, iso: atencion?.guardadaIso ?? null });
 
     const plantilla = plantillaCodigo === null ? null : plantillaAtencion(plantillaCodigo);
@@ -139,7 +151,8 @@ export default function AtencionClient({
             valores: valoresCompletos(plantilla, contenido, hoy),
             alergias,
             revision: { ...revision, avisos: [...alergias, ...revision.avisos] },
-            bloques: bloques(plantilla.campos.filter((c) => campoAplica(plantilla, c, contenido, hoy))),
+            // Una sección que solo tiene un rótulo no dice nada.
+            bloques: bloquesDe(plantilla.campos.filter((c) => campoAplica(plantilla, c, contenido, hoy))).filter((b) => b.some((c) => c.tipo !== 6)),
         };
     }, [plantilla, contenido, hoy, registradas]);
 
@@ -195,26 +208,99 @@ export default function AtencionClient({
     };
     const controlPendiente = !!cronico?.enPrograma && cronico.control.estado !== 'AL_DIA';
 
+    const edad = edadEnAnios((contenido?.paciente ?? paciente).fechaNacimiento, hoy);
+    const sexo = (contenido?.paciente ?? paciente).sexo;
+    const alergia = registradas.find((a) => !a.niega);
     const encabezado = (
-        <header className="space-y-3">
-            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                <strong>ENSAYO: esto no vale como historia clínica.</strong> Lo que escriba queda solo en AgenIA, no llega al
-                hospital y no le llega al paciente. Atienda y firme en el sistema del hospital, como siempre.
-            </p>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">{paciente.nombre}</h1>
-                    <p className="text-sm text-zinc-600 dark:text-zinc-300">
-                        Documento {paciente.documento} · Cita {formatAppointmentShort(datos.cita.inicioIso)}
-                        {datos.cita.servicio && ` · ${datos.cita.servicio}`}
-                    </p>
+        <header className="space-y-4">
+            <div className={`overflow-hidden ${TARJETA}`}>
+                <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
+                    <Avatar grande nombre={paciente.nombre} />
+                    <div className="min-w-0 flex-1 basis-72">
+                        <h1 className="text-2xl font-bold tracking-tight text-zinc-900">{nombreLegible(paciente.nombre)}</h1>
+                        <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-zinc-700">
+                            {(edad !== null || sexo) && (
+                                <Dato icono={UserRound} etiqueta="Edad y sexo">
+                                    {[edad !== null && `${edad} años`, sexo === 'F' ? 'Mujer' : sexo === 'M' && 'Hombre'].filter(Boolean).join(' · ')}
+                                </Dato>
+                            )}
+                            {paciente.eps && (
+                                <Dato icono={ShieldCheck} etiqueta="EPS">
+                                    {paciente.eps}
+                                </Dato>
+                            )}
+                            <Dato icono={IdCard} etiqueta="Documento">
+                                {paciente.documento}
+                            </Dato>
+                            <Dato icono={Clock3} etiqueta="Cita">
+                                {formatAppointmentShort(datos.cita.inicioIso)}
+                            </Dato>
+                            {datos.cita.servicio && (
+                                <Dato icono={iconoDeServicio(datos.cita.servicio)} etiqueta="Consulta">
+                                    {servicioCorto(datos.cita.servicio)}
+                                </Dato>
+                            )}
+                        </div>
+                        {alergia && (
+                            <p className="mt-2.5 inline-flex max-w-full items-start gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-sm font-semibold text-white">
+                                <ShieldAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" /> <span>Alergia: {alergia.texto}</span>
+                            </p>
+                        )}
+                    </div>
+                    {conHistoria && (
+                        <a href={`/dashboard/historia/${citaId}`} target="_blank" rel="noopener noreferrer" className={BOTON_SUAVE}>
+                            <FileHeart aria-hidden className="h-4 w-4" /> Historia del hospital
+                        </a>
+                    )}
                 </div>
-                {conHistoria && (
-                    <a href={`/dashboard/historia/${citaId}`} target="_blank" rel="noopener noreferrer" className={BOTON}>
-                        Historia del hospital ↗
-                    </a>
-                )}
+                <p className="flex items-start gap-2 bg-amber-100 px-4 py-2 text-sm text-amber-950 sm:px-5">
+                    <FlaskConical aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                        <strong>Ensayo: esto no vale como historia clínica.</strong> Queda solo en AgenIA y no le llega al paciente. Atienda y firme en el
+                        sistema del hospital.
+                    </span>
+                </p>
             </div>
+            {plantillaCodigo === null && (
+                <section aria-labelledby="que-consulta">
+                    <h2 id="que-consulta" className="mb-3 text-lg font-semibold text-zinc-900">
+                        ¿Qué consulta es?
+                    </h2>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        {PLANTILLAS_CNT.map((p) => {
+                            const { icono: Icono, para } = PLANTILLAS[p.codigo] ?? { icono: Stethoscope, para: '' };
+                            const sugerida = controlPendiente && p.codigo === CONTROL_CRONICOS;
+                            return (
+                                <button
+                                    key={p.codigo}
+                                    type="button"
+                                    onClick={() => empezar(p.codigo)}
+                                    aria-label={p.nombre}
+                                    aria-describedby={`para-${p.codigo}`}
+                                    className={`group flex items-center gap-4 p-4 text-left transition-shadow hover:shadow-lg ${TARJETA} ${sugerida ? 'ring-2! ring-blue-600!' : 'hover:ring-blue-400!'}`}
+                                >
+                                    <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-700 text-white transition-transform group-hover:scale-105">
+                                        <Icono className="h-7 w-7" />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-base font-semibold text-zinc-900">{p.nombre}</span>
+                                        <span id={`para-${p.codigo}`} className="block text-sm text-zinc-600">
+                                            {para} · los {p.campos.filter((c) => c.tipo !== 6).length} campos de CNT
+                                        </span>
+                                        {sugerida && (
+                                            <span className="mt-1.5 block">
+                                                <Marca tono="azul" icono={Check}>
+                                                    Le toca el control
+                                                </Marca>
+                                            </span>
+                                        )}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </section>
+            )}
             {antecedentes?.success && (
                 <AvisoCronico
                     ficha={ficha}
@@ -231,8 +317,9 @@ export default function AtencionClient({
             )}
             {antecedentes && <Antecedentes res={antecedentes} />}
             {!datos.asistenteIa && (
-                <p className="text-sm text-zinc-600 dark:text-zinc-300">
-                    El dictado por voz y el asistente de IA están apagados. Los enciende el Administrador en Espejo → Resumen de la atención.
+                <p className="flex items-center gap-2 text-sm text-zinc-600">
+                    <Bot aria-hidden className="h-4 w-4 shrink-0" /> El dictado por voz y el asistente de IA están apagados. Los enciende el Administrador en
+                    Espejo → Resumen de la atención.
                 </p>
             )}
         </header>
@@ -270,22 +357,24 @@ export default function AtencionClient({
         return (
             <>
                 {encabezado}
-                <Seccion titulo="¿Qué consulta es?">
-                    <div className="flex flex-wrap gap-3">
-                        {PLANTILLAS_CNT.map((p) => (
-                            <button key={p.codigo} type="button" onClick={() => empezar(p.codigo)} className={BOTON}>
-                                {p.nombre}
-                            </button>
-                        ))}
-                    </div>
-                </Seccion>
                 {panel}
             </>
         );
 
-    const porRevisar = contenido.porRevisar ?? [];
-    const revisado = (donde: string[]) => cambiar({ porRevisar: porRevisar.filter((x) => !donde.includes(x)) });
+    const pasos = pasosDe(calculado.bloques);
+    const orden = pasos.flatMap((p) => p.donde);
+    const porRevisar = [...(contenido.porRevisar ?? [])].sort((a, b) => orden.indexOf(a) - orden.indexOf(b));
+    /** Aceptar uno lleva al que sigue: se revisa de corrido. */
+    const revisado = (donde: string[]) => {
+        const quedan = porRevisar.filter((x) => !donde.includes(x));
+        cambiar({ porRevisar: quedan });
+        const ultimoVisto = Math.max(...donde.map((d) => orden.indexOf(d)));
+        const sigue = quedan.find((x) => orden.indexOf(x) > ultimoVisto) ?? quedan[0];
+        if (sigue) irA(sigue);
+    };
     const { valores, revision, alergias } = calculado;
+    // Lo que llenó la IA y falta mirar ya tiene su franja en el camino.
+    const sinLlenar = revision.errores.filter((p) => p.donde !== IA_POR_REVISAR);
     const terminada = terminadaIso !== null;
     // Un campo vacío solo se reclama después de pedir la revisión; uno mal escrito, de una vez.
     const de = (donde: string) => ({
@@ -308,7 +397,6 @@ export default function AtencionClient({
     const noTomar = (indice: number, si: boolean) =>
         cambiar({ noTomados: si ? [...contenido.noTomados, indice] : contenido.noTomados.filter((x) => x !== indice) });
 
-    const edad = edadEnAnios(contenido.paciente.fechaNacimiento, hoy);
     // Lo que CNT copia solo del paciente y de la cita. Lo que AgenIA no tiene lo pone CNT.
     const copiado: Record<number, string | null> = {
         1: paciente.nombre,
@@ -323,15 +411,38 @@ export default function AtencionClient({
         107: contenido.paciente.fechaNacimiento?.split('-').reverse().join('/') ?? null,
     };
 
-    const terminar = () =>
-        enOrden(async () => {
-            setReviso(true);
-            if (revision.errores.length > 0) return irA(revision.errores[0].donde);
-            // Avisa y no impide: lo decide el médico.
-            if (cronico && cronico.pendientes.length > 0 && !window.confirm(`Paciente crónico. ${cronico.pendientes.join('\n\n')}\n\n¿Terminar así?`))
-                return irA('aviso-cronico');
+    const terminar = async () => {
+        setError(null);
+        setReviso(true);
+        if (revision.errores.length > 0) {
+            // Uno solo, a su sitio; varios, a la lista, que apenas se va a pintar.
+            const uno = revision.errores.length === 1;
+            requestAnimationFrame(() => irA(uno ? revision.errores[0].donde : ID_FALTANTES, uno ? 'center' : 'start'));
+            return;
+        }
+        // Avisa y no impide: lo decide el médico.
+        if (cronico && cronico.pendientes.length > 0) {
+            const asi = await preguntar({
+                titulo: '¿Terminar con esto pendiente?',
+                icono: HeartPulse,
+                tono: 'ojo',
+                detalle: (
+                    <ul className="space-y-2 text-left">
+                        {cronico.pendientes.map((p) => (
+                            <li key={p} className="flex gap-2 rounded-xl bg-amber-50 p-3 text-amber-950 ring-1 ring-amber-200">
+                                <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" /> <span>{p}</span>
+                            </li>
+                        ))}
+                    </ul>
+                ),
+                si: 'Terminar así',
+                no: 'Volver a la consulta',
+            });
+            if (!asi) return irA('aviso-cronico', 'start');
+        }
+        await enOrden(async () => {
             // Se manda siempre: los datos del paciente pudieron completarse en AgenIA después.
-            guardado.cambio(plantilla.codigo, contenido);
+            guardado.cambio(plantilla.codigo, ultimo.current ?? contenido);
             if (!(await guardado.guardar())) return setError('No se pudo guardar, así que no se terminó.');
             const r = await terminarAtencionAction(citaId, guardado.leerRevision());
             if (!r.success) return setError(r.revision?.errores[0]?.texto ?? r.error);
@@ -339,6 +450,7 @@ export default function AtencionClient({
             cerrada.current = true;
             setTerminadaIso(r.datos.terminadaIso);
         });
+    };
     const reabrir = () =>
         enOrden(async () => {
             const r = await reabrirAtencionAction(citaId, guardado.leerRevision());
@@ -347,9 +459,18 @@ export default function AtencionClient({
             cerrada.current = false;
             setTerminadaIso(null);
         });
-    const descartar = () =>
-        enOrden(async () => {
-            if (!window.confirm('¿Borrar esta atención de ensayo? No se puede recuperar.')) return;
+    const descartar = async () => {
+        const borrar = await preguntar({
+            titulo: '¿Borrar esta atención de ensayo?',
+            icono: Trash2,
+            tono: 'mal',
+            detalle: 'No se puede recuperar.',
+            si: 'Sí, borrarla',
+            no: 'No, dejarla',
+            borra: true,
+        });
+        if (!borrar) return;
+        await enOrden(async () => {
             // Un autoguardado en camino la volvería a crear después de borrarla.
             await guardado.guardar();
             const r = await descartarAtencionAction(citaId);
@@ -362,65 +483,69 @@ export default function AtencionClient({
             setTerminadaIso(null);
             setReviso(false);
         });
+    };
 
     const g = guardado.estado;
+    // Lo obligatorio que ya está, para el anillo de la barra.
+    const pedidos = new Set([
+        'diagnosticos',
+        ...calculado.bloques
+            .flat()
+            .filter((c) => (c.obligatorio && c.tipo !== 98 && !esAutomatico(plantilla, c)) || c.tipo === 99)
+            .map((c) => `campo-${c.indice}`),
+        ...revision.errores.map((p) => p.donde),
+    ]);
+    const hechos = pedidos.size - new Set(revision.errores.map((p) => p.donde)).size;
+    const propiosDeCnt = {
+        plantilla,
+        contenido,
+        valores,
+        porRevisar,
+        copiado,
+        de,
+        poner,
+        elegir,
+        noTomar,
+        onRevisado: revisado,
+        diagnosticos: (
+            <Diagnosticos contenido={contenido} cambiar={cambiar} catalogos={datos.catalogos} hoy={hoy} de={de} porRevisar={porRevisar} onRevisado={revisado} />
+        ),
+    };
+    const estadoDelGuardado: [LucideIcon, string, string] = terminada
+        ? [LockKeyhole, `Terminada ${formatAppointmentShort(terminadaIso)}`, 'text-emerald-800']
+        : g.tipo === 'pendiente'
+          ? [Loader2, 'Guardando…', 'text-zinc-600']
+          : g.tipo === 'guardado'
+            ? [CloudCheck, g.iso ? `Guardado ${formatTimeOnly(g.iso)}` : 'Sin guardar todavía', 'text-zinc-600']
+            : g.tipo === 'error'
+              ? [CloudOff, `No se ha guardado: ${g.texto} Se reintenta solo; no cierre esta ventana.`, 'text-red-700']
+              : [CloudOff, 'Guardado detenido', 'text-red-700'];
+    const [IconoGuardado, textoGuardado, colorGuardado] = estadoDelGuardado;
+    const ATAJO = 'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold';
     return (
         <>
             {encabezado}
-            {!terminada && reviso && revision.errores.length > 0 && (
-                <details open className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-                    <summary className="cursor-pointer font-semibold">
-                        {revision.errores.length === 1 ? 'Falta 1 dato para terminar' : `Faltan ${revision.errores.length} datos para terminar`}
-                    </summary>
-                    <ul className="mt-2 max-h-60 space-y-1 overflow-y-auto">
-                        {revision.errores.map((p) => (
-                            <li key={p.donde + p.texto}>
-                                <button type="button" onClick={() => irA(p.donde)} className="text-left underline">
-                                    {p.texto}
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                </details>
-            )}
+            {!terminada && reviso && revision.errores.length > 0 && <Faltantes pasos={pasos} errores={revision.errores} porRevisar={porRevisar.length} />}
 
-            {porRevisar.length > 0 && !terminada && (
-                <div
-                    id="ia-por-revisar"
-                    tabIndex={-1}
-                    className="scroll-mt-6 rounded-lg border border-violet-300 bg-violet-50 p-4 text-sm text-violet-950 dark:border-violet-700 dark:bg-violet-950/40 dark:text-violet-50"
-                >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-semibold">
-                            {porRevisar.length === 1 ? 'La IA llenó 1 dato que falta revisar' : `La IA llenó ${porRevisar.length} datos que falta revisar`}
-                        </p>
-                        <button type="button" disabled={detenido} onClick={() => revisado(porRevisar)} className="font-medium underline disabled:opacity-50">
-                            Ya los revisé todos
-                        </button>
-                    </div>
-                    <ul className="mt-2 flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
-                        {porRevisar.map((d) => (
-                            <li key={d}>
-                                <button
-                                    type="button"
-                                    onClick={() => irA(d)}
-                                    className="rounded-full border border-violet-300 bg-white px-2.5 py-1 text-xs hover:border-violet-500 dark:bg-zinc-900"
-                                >
-                                    {nombreDeLoLlenado(plantilla, d)}
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
+            <Camino
+                pasos={pasos}
+                contenido={contenido}
+                errores={revision.errores}
+                porRevisar={terminada ? [] : porRevisar}
+                soloLectura={detenido}
+                onSiguiente={() => irA(porRevisar[0])}
+                onTodos={() => cambiar({ porRevisar: [] })}
+            />
 
             {alergias.length > 0 && (
-                <div role="alert" className="rounded-lg border-2 border-red-400 bg-red-50 p-4 text-sm text-red-900">
-                    <p className="font-semibold">Revise las alergias antes de formular</p>
-                    <ul className="mt-1 space-y-1">
+                <div role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-red-900 ring-2 ring-red-500">
+                    <p className="flex items-center gap-2 font-semibold">
+                        <ShieldAlert aria-hidden className="h-5 w-5 text-red-700" /> Revise las alergias antes de formular
+                    </p>
+                    <ul className="mt-2 space-y-1.5">
                         {alergias.map((p) => (
                             <li key={p.donde}>
-                                <button type="button" onClick={() => irA(p.donde)} className="text-left underline">
+                                <button type="button" onClick={() => irA(p.donde)} className="w-full rounded-xl bg-white px-3 py-2 text-left ring-1 ring-red-200 hover:ring-red-500">
                                     {p.texto}
                                 </button>
                             </li>
@@ -432,7 +557,7 @@ export default function AtencionClient({
             {/* Terminada o en conflicto, todo queda solo para leer. */}
             <fieldset disabled={terminada || g.tipo === 'conflicto'} className="min-w-0 space-y-4 pb-32">
                 {(paciente.sexo === null || paciente.fechaNacimiento === null) && (
-                    <Seccion titulo="Datos del paciente que faltan en AgenIA" id="paciente">
+                    <Seccion titulo="Datos del paciente que faltan en AgenIA" icono={UserRoundPen} tono="ojo" id="paciente">
                         <div className="grid gap-3 sm:grid-cols-2">
                             {paciente.sexo === null && (
                                 <label className={ETIQUETA}>
@@ -467,76 +592,29 @@ export default function AtencionClient({
                     </Seccion>
                 )}
 
-                {calculado.bloques.map((campos) => {
-                    const opciones = campos.filter((c) => c.tipo === 4);
-                    const copiados = campos.filter((c) => c.tipo === 98 && !DX.has(c.concepto));
-                    // Una sección que solo tiene un rótulo no dice nada.
-                    if (campos.every((c) => c.tipo === 6)) return null;
-                    return (
-                        <Seccion key={campos[0].indice} titulo={campos[0].grupo.trim()}>
-                            {copiados.length > 0 && (
-                                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
-                                    {copiados.map((c) => (
-                                        <div key={c.indice}>
-                                            <dt className="text-zinc-500 dark:text-zinc-400">{c.campo.trim()}</dt>
-                                            <dd className="text-zinc-900 dark:text-zinc-100">
-                                                {copiado[c.concepto] || <span className="text-zinc-500 dark:text-zinc-400">Lo pone el hospital</span>}
-                                            </dd>
-                                        </div>
-                                    ))}
-                                </dl>
-                            )}
-                            <div className={`grid gap-3 ${campos.some((c) => c.tipo === 3) ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
-                                {campos.map((c) => {
-                                    if (c.concepto === DX_PRINCIPAL)
-                                        return (
-                                            <Diagnosticos key={c.indice} contenido={contenido} cambiar={cambiar} catalogos={datos.catalogos} hoy={hoy} de={de} />
-                                        );
-                                    if (c.tipo === 98) return null;
-                                    if (c.tipo === 4) {
-                                        const marcas = opciones.map((o) => `campo-${o.indice}`).filter((d) => porRevisar.includes(d));
-                                        return c === opciones[0] ? (
-                                            <LlenadoPorIa key={c.indice} si={marcas.length > 0} ancho onRevisado={() => revisado(marcas)}>
-                                                <GrupoDeOpciones opciones={opciones} valores={contenido.valores} onElegir={(i) => elegir(opciones, i)} />
-                                            </LlenadoPorIa>
-                                        ) : null;
-                                    }
-                                    const automatico = esAutomatico(plantilla, c);
-                                    return (
-                                        <LlenadoPorIa
-                                            key={c.indice}
-                                            si={porRevisar.includes(`campo-${c.indice}`)}
-                                            ancho={c.tipo === 3 || c.tipo === 6}
-                                            onRevisado={() => revisado([`campo-${c.indice}`])}
-                                        >
-                                            <CampoCnt
-                                                campo={c}
-                                                automatico={automatico}
-                                                valor={(automatico ? valores : contenido.valores)[c.indice] ?? ''}
-                                                noTomado={contenido.noTomados.includes(c.indice)}
-                                                onValor={(v) => poner(c.indice, v)}
-                                                onNoTomado={(si) => noTomar(c.indice, si)}
-                                                {...de(`campo-${c.indice}`)}
-                                            />
-                                        </LlenadoPorIa>
-                                    );
-                                })}
-                            </div>
-                        </Seccion>
-                    );
-                })}
+                {seccionesDe(calculado.bloques).map(({ campos, sistemas, paso, primera }) => (
+                    <SeccionCnt
+                        key={campos[0].indice}
+                        {...propiosDeCnt}
+                        campos={campos}
+                        sistemas={sistemas}
+                        paso={paso}
+                        id={primera ? `paso-${paso}` : undefined}
+                    />
+                ))}
 
-                <Ordenes contenido={contenido} cambiar={cambiar} catalogos={datos.catalogos} hoy={hoy} de={de} />
+                <Ordenes contenido={contenido} cambiar={cambiar} catalogos={datos.catalogos} hoy={hoy} de={de} porRevisar={porRevisar} onRevisado={revisado} />
             </fieldset>
 
             {panel}
+            {ventana}
 
             {/* Fija abajo: el formulario es largo y el guardado tiene que verse siempre. */}
             <div
-                className={`fixed inset-x-0 bottom-0 z-30 space-y-2 border-t border-zinc-200 bg-white p-3 shadow-lg md:left-72 dark:border-zinc-700 dark:bg-zinc-900 ${panel ? 'xl:right-96' : ''}`}
+                className={`fixed inset-x-0 bottom-0 z-30 space-y-2 border-t border-zinc-200 bg-white px-4 py-3 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.18)] md:left-20 ${panel ? 'xl:right-96' : ''}`}
             >
                 {g.tipo === 'conflicto' && (
-                    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                    <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-300">
                         <p>{g.texto} Lo último que escribió aquí no se guardó: cópielo antes de recargar.</p>
                         <button type="button" onClick={() => window.location.reload()} className="mt-2 font-semibold underline">
                             Recargar
@@ -544,83 +622,71 @@ export default function AtencionClient({
                     </div>
                 )}
                 {error && (
-                    <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                    <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-300">
                         {error}
                     </p>
                 )}
-                <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
-                    <div className="text-sm">
-                        <p className="font-medium text-zinc-900 dark:text-white">{plantilla.nombre} · ensayo</p>
-                        <p role="status" className={g.tipo === 'error' ? 'text-red-700 dark:text-red-300' : 'text-zinc-600 dark:text-zinc-300'}>
-                            {terminada
-                                ? `Terminada ${formatAppointmentShort(terminadaIso)}`
-                                : g.tipo === 'pendiente'
-                                  ? 'Guardando…'
-                                  : g.tipo === 'guardado'
-                                    ? g.iso
-                                        ? `Guardado ${formatTimeOnly(g.iso)}`
-                                        : 'Sin guardar todavía'
-                                    : g.tipo === 'error'
-                                      ? `No se ha guardado: ${g.texto} Se reintenta solo; no cierre esta ventana.`
-                                      : 'Guardado detenido'}
+                <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2">
+                    <span className={hechos === pedidos.size ? 'text-emerald-700' : 'text-blue-700'}>
+                        <Anillo valor={hechos} total={pedidos.size} tam={48}>
+                            {hechos === pedidos.size ? (
+                                <Check aria-hidden className="h-5 w-5" />
+                            ) : (
+                                <span className="text-xs font-bold text-zinc-900">{Math.floor((hechos / pedidos.size) * 100)}%</span>
+                            )}
+                        </Anillo>
+                    </span>
+                    <div className="min-w-0 text-sm">
+                        <p className="font-semibold text-zinc-900">
+                            {plantilla.nombre} <span className="font-normal text-zinc-600">· ensayo</span>
                         </p>
-                        {/* El aviso de arriba no se ve mientras se formula: el formulario es largo. */}
+                        <p role="status" className={`flex items-start gap-1.5 ${colorGuardado}`}>
+                            <IconoGuardado aria-hidden className={`mt-0.5 h-4 w-4 shrink-0 ${g.tipo === 'pendiente' && !terminada ? 'animate-spin' : ''}`} />
+                            <span>{textoGuardado}</span>
+                        </p>
+                    </div>
+                    {/* Lo de arriba no se ve mientras se escribe: el formulario es largo. */}
+                    <div className="flex flex-1 flex-wrap items-center gap-2">
                         {alergias.length > 0 && (
-                            <button
-                                type="button"
-                                onClick={() => irA(alergias[0].donde)}
-                                className="block text-sm font-semibold text-red-700 underline dark:text-red-300"
-                            >
-                                ⚠️ Posible alergia ({alergias.length})
+                            <button type="button" onClick={() => irA(alergias[0].donde)} className={`${ATAJO} bg-red-600 text-white hover:bg-red-700`}>
+                                <ShieldAlert aria-hidden className="h-4 w-4" /> Posible alergia ({alergias.length})
                             </button>
                         )}
                         {!terminada && cronico && cronico.pendientes.length > 0 && (
-                            <button
-                                type="button"
-                                onClick={() => irA('aviso-cronico')}
-                                className="block text-left text-sm font-semibold text-amber-800 underline dark:text-amber-300"
-                            >
-                                ⚠️ Crónico: {resumenCronico(cronico)}
+                            <button type="button" onClick={() => irA('aviso-cronico', 'start')} className={`${ATAJO} bg-amber-100 text-amber-950 hover:bg-amber-200`}>
+                                <HeartPulse aria-hidden className="h-4 w-4" /> Crónico: {resumenCronico(cronico)}
                             </button>
                         )}
-                        {!terminada && reviso && revision.errores.length > 0 && (
-                            <button
-                                type="button"
-                                onClick={() => irA(revision.errores[0].donde)}
-                                className="text-sm font-medium text-red-700 underline dark:text-red-300"
-                            >
-                                Ir a lo que falta ({revision.errores.length})
+                        {!terminada && reviso && sinLlenar.length > 0 && (
+                            <button type="button" onClick={() => irA(sinLlenar[0].donde)} className={`${ATAJO} bg-red-50 text-red-800 hover:bg-red-100`}>
+                                <CircleAlert aria-hidden className="h-4 w-4" /> Ir a lo que falta ({sinLlenar.length})
                             </button>
                         )}
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button type="button" disabled={ocupado} onClick={descartar} aria-label="Borrar ensayo" title="Borrar ensayo" className={`${BOTON_ICONO} hover:bg-red-50 hover:text-red-700`}>
+                            <Trash2 aria-hidden className="h-5 w-5" />
+                        </button>
                         {/* En pantallas anchas el panel ya está a la vista, con su propio botón. */}
                         {panel && (
                             <>
                                 <button
                                     type="button"
                                     onClick={() => setPanelAbierto(true)}
-                                    className={`flex items-center gap-1.5 xl:hidden ${BOTON}`}
+                                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-violet-100 px-3 text-sm font-semibold text-violet-900 hover:bg-violet-200 sm:px-4 xl:hidden"
                                 >
-                                    <Bot aria-hidden className="h-4 w-4" /> Asistente de IA
+                                    <Sparkles aria-hidden className="h-5 w-5" /> <span className="max-sm:sr-only">Asistente de IA</span>
                                 </button>
-                                {!detenido && <BotonDictar asistente={asistente} disabled={false} className="xl:hidden" />}
+                                {!detenido && <BotonDictar asistente={asistente} disabled={false} soloIcono="max-sm:sr-only" className="h-10 max-sm:px-3 xl:hidden" />}
                             </>
                         )}
-                        <button type="button" disabled={ocupado} onClick={descartar} className={BOTON}>
-                            Borrar ensayo
-                        </button>
                         {terminada ? (
-                            <button type="button" disabled={ocupado} onClick={reabrir} className={BOTON}>
-                                Volver a abrir
+                            <button type="button" disabled={ocupado} onClick={reabrir} className={BOTON_SUAVE}>
+                                <LockKeyholeOpen aria-hidden className="h-4 w-4" /> Volver a abrir
                             </button>
                         ) : (
-                            <button
-                                type="button"
-                                disabled={ocupado || g.tipo === 'conflicto'}
-                                onClick={terminar}
-                                className="rounded-lg bg-blue-700 px-4 py-1.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
-                            >
+                            <button type="button" disabled={ocupado || g.tipo === 'conflicto'} onClick={terminar} className={BOTON_LLENO}>
+                                {ocupado ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Check aria-hidden className="h-4 w-4" />}
                                 {ocupado ? 'Un momento…' : 'Revisar y terminar'}
                             </button>
                         )}

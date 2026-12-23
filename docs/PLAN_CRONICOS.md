@@ -78,7 +78,7 @@ Los no validados figuran casi todos como «Recibido» (38.682 en 12 meses). Por 
 
 ## 6. El aviso al médico (2026-12-23)
 
-Al abrir «Atender (ensayo)» o «Historia del hospital», el médico ve si el paciente es crónico, cómo va su control, qué exámenes tiene o le faltan y el tratamiento que trae. Puede pasar los que faltan a las órdenes. Al terminar, AgenIA pregunta si algo quedó pendiente; no impide.
+Al abrir «Atender» o «Historia del hospital», el médico ve si el paciente es crónico, cómo va su control, qué exámenes tiene o le faltan y el tratamiento que trae. Puede pasar los que faltan a las órdenes. Al terminar, AgenIA pregunta si algo quedó pendiente; no impide.
 
 Las reglas están en `docs/conocimiento/AGENIA.md` §5.11 y en `packages/shared/src/atencion-medica/paciente-cronico.ts`.
 
