@@ -15,6 +15,7 @@ Pedido del hospital (carpeta «Triaje», 2026-12-23): saber qué pacientes con h
 |---|---|---|
 | 1 | Pantalla con la lista y descarga en Excel. Solo lee | **Construida** (2026-12-23) |
 | 2 | Permiso de TI para saber qué exámenes se hizo cada uno | **Concedido** el 2026-12-23 |
+| 2b | Aviso al médico que lo está atendiendo (§6) | **Construida** (2026-12-23) |
 | 3 | Mensaje al paciente (plantilla aprobada por Meta) y aviso a quien hace el seguimiento | Sin empezar. Depende de §5 |
 
 ## 2. Cómo funciona la etapa 1
@@ -74,3 +75,16 @@ Los no validados figuran casi todos como «Recibido» (38.682 en 12 meses). Por 
 - **Quién llama.** Hoy la pantalla es solo del administrador.
 - **Las otras EPS:** si mandan un listado parecido.
 - **Autorización para escribirle al paciente** y qué texto (etapa 3).
+
+## 6. El aviso al médico (2026-12-23)
+
+Al abrir «Atender (ensayo)» o «Historia del hospital», el médico ve si el paciente es crónico, cómo va su control, qué exámenes tiene o le faltan y el tratamiento que trae. Puede pasar los que faltan a las órdenes. Al terminar, AgenIA pregunta si algo quedó pendiente; no impide.
+
+Las reglas están en `docs/conocimiento/AGENIA.md` §5.11 y en `packages/shared/src/atencion-medica/paciente-cronico.ts`.
+
+**Lo debe confirmar un médico del hospital:**
+
+- Qué enfermedades siguen la regla de 3 y 6 meses. Hoy: hipertensión (I10 a I15), diabetes (E10 a E14) y enfermedad renal (N18).
+- La glicosilada solo a diabéticos.
+- Con qué código se ordena cada examen. AgenIA usa el CUPS sin prefijo ni sufijo si está en el catálogo; el hospital también tiene «I…», «…AD» y «…HD».
+- Avisar del tratamiento cuando faltan 30 días o menos.

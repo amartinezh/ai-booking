@@ -7,7 +7,7 @@ const alergia = (texto: string, niega: boolean) => ({ texto, niega, fechaIso: '2
 const pintar = (datos: object) =>
     render(
         <Antecedentes
-            res={{ success: true, datos: { alergias: [], examenes: [], revisadas: 3, alDiaDesde: '2026-12-22T14:00:00.000Z', ...datos } }}
+            res={{ success: true, datos: { alergias: [], examenes: [], revisadas: 3, cronico: null, alDiaDesde: '2026-12-22T14:00:00.000Z', ...datos } }}
         />,
     );
 

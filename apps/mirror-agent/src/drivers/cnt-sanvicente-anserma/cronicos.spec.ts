@@ -1,4 +1,5 @@
-import { EXAMEN_POR_CODIGO, leerCronicos } from './cronicos';
+import { EXAMEN_POR_CODIGO } from '@agenia/shared';
+import { leerCronicos } from './cronicos';
 import { CntSanVicenteAnsermaDriver } from './index';
 import { isChronicFollowupCapable } from '../../core/driver.interface';
 

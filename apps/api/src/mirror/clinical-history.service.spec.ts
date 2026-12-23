@@ -285,4 +285,35 @@ describe('ClinicalHistoryService', () => {
       'PENICILINA',
     );
   });
+
+  it('si el aviso de crónico falla, las alergias salen igual', async () => {
+    const { prisma, guardadas, servicio: s } = armar();
+    const h = historia('100', '900000001', 'PENICILINA');
+    h.campos[0].campo = 'Alergicos';
+    await s.recibir(ORG, lote(h));
+    prisma.appointment.findFirst.mockResolvedValue({
+      id: 'cita-1',
+      patient: { id: PAC, fullName: 'P', cedula: '9' },
+    });
+    prisma.clinicalHistoryRecord.findMany.mockResolvedValue([
+      guardadas.get('100'),
+    ]);
+    const ficha = jest.fn(async (..._a: unknown[]) => ({ hoy: 'x' }) as any);
+    (s as any).cronicos = { ficha };
+    await expect(
+      s.antecedentesDeLaCita(ORG, 'medico-1', 'cita-1'),
+    ).resolves.toMatchObject({ cronico: { hoy: 'x' } });
+    expect(ficha.mock.calls[0].slice(0, 3)).toEqual([
+      ORG,
+      expect.objectContaining({ id: PAC }),
+      [h],
+    ]);
+    ficha.mockRejectedValueOnce(new Error('no abre'));
+    await expect(
+      s.antecedentesDeLaCita(ORG, 'medico-1', 'cita-1'),
+    ).resolves.toMatchObject({
+      cronico: null,
+      alergias: [{ texto: 'PENICILINA' }],
+    });
+  });
 });

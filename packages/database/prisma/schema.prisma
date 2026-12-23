@@ -58,6 +58,7 @@ model Organization {
   clinicalHistorySyncs    ClinicalHistorySync[]
   chronicLists            ChronicList[]
   chronicPatients         ChronicPatient[]
+  patientChronicData      PatientChronicData[]
   clinicalAttentions      ClinicalAttention[]
   clinicalCatalogItems    ClinicalCatalogItem[]
   clinicalCatalogSyncs    ClinicalCatalogSync[]
@@ -1148,6 +1149,7 @@ model PatientProfile {
   attentionSummaries     AttentionSummary[]
   clinicalHistoryRecords ClinicalHistoryRecord[]
   clinicalHistorySync    ClinicalHistorySync?
+  chronicData            PatientChronicData?
   clinicalAttentions     ClinicalAttention[]
 
   // 🏢 TENANT ISOLATION — obligatorio: todo paciente pertenece a una clínica.
@@ -1514,6 +1516,19 @@ model ChronicPatient {
   @@unique([listId, document])
   @@index([organizationId, document])
   @@index([organizationId, hisSyncedAt])
+}
+
+// Lo mismo que `ChronicPatient.hisData`, de quien tiene cita cerca: con esto el
+// médico ve en la atención qué control y qué exámenes tiene (PLAN_CRONICOS.md §6).
+model PatientChronicData {
+  patientProfileId String         @id
+  patientProfile   PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Cascade)
+  organizationId   String
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  hisData          String         @db.Text
+  hisSyncedAt      DateTime
+
+  @@index([organizationId])
 }
 
 // 🩺 Una atención que el médico escribe en AgenIA (docs/PLAN_ATENCION_MEDICA.md,

@@ -30,6 +30,8 @@ import {
   valoresCompletos,
 } from './motor';
 import type { AntecedentesDelPaciente } from './antecedentes';
+import { cronicoEnTexto } from './paciente-cronico';
+import type { AlertaCronica } from './paciente-cronico';
 import type {
   CampoPlantilla,
   ContenidoAtencion,
@@ -141,7 +143,7 @@ export function atencionEnTexto(plantilla: PlantillaAtencion, contenido: Conteni
 }
 
 /** Lo que ya está en la historia del hospital. Dice qué se encontró, nunca «no tiene». */
-export function antecedentesEnTexto(a: AntecedentesDelPaciente | null): string {
+export function antecedentesEnTexto(a: AntecedentesDelPaciente | null, cronico: AlertaCronica | null = null): string {
   if (!a) return 'Historia del hospital: no disponible.';
   const alergias = a.alergias.map((x) => `- ${x.fechaIso.slice(0, 10)}: ${x.texto}`);
   const examenes = a.examenes
@@ -152,6 +154,7 @@ export function antecedentesEnTexto(a: AntecedentesDelPaciente | null): string {
     ...(alergias.length > 0 ? alergias : ['- nada escrito en lo revisado']),
     'Exámenes escritos en la historia del hospital:',
     ...(examenes.length > 0 ? examenes : ['- nada escrito en lo revisado']),
+    ...(cronico ? [cronicoEnTexto(cronico)] : []),
   ].join('\n');
 }
 

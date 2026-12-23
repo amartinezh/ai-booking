@@ -7,21 +7,30 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@agenia/database';
 import {
+  EXAMEN_POR_CODIGO,
   LIMITES_CRONICOS as L,
+  LIMITES_HISTORIA_CLINICA,
+  cronicoDeLasHistorias,
   documentoSinCerosIniciales,
   haceMeses,
   leerExamenesExigidos,
+  leerHistoriaEncendida,
   ordenarPorPrioridad,
+  resultadosDeCronicos,
   seguimientoCronico,
+  unirDelHospital,
   validarCronicoDelHospital,
   validarPacienteDelListado,
 } from '@agenia/shared';
 import type {
+  AntecedentesDelPaciente,
   CronicoGuardado,
   CronicosInput,
   EstadoCronicosAgente,
   ExamenCronico,
+  FichaCronica,
   FilaCronico,
+  HistoriaClinicaHis,
   PacienteDelListado,
 } from '@agenia/shared';
 import { PrismaService } from '../prisma/prisma.service';
@@ -29,6 +38,7 @@ import { CryptoService } from '../common/crypto/crypto.service';
 import { SystemLogService } from '../system-log/system-log.service';
 
 const MS_HORA = 3_600_000;
+const MS_DIA = 24 * MS_HORA;
 
 export interface ListadoCronicos {
   id: string;
@@ -54,7 +64,9 @@ export interface SeguimientoDelListado {
  * y se hizo. Aquí se cruza eso con las citas de AgenIA. Solo lee del HIS y no
  * le escribe a ningún paciente.
  *
- * Sin listados no se le pide nada al agente: borrar el último apaga la lectura.
+ * También se leen los pacientes con cita cerca, para avisarle al médico que los
+ * atiende (`ficha`), pero solo con la historia del hospital encendida. Sin
+ * listados y con ella apagada no se le pide nada al agente.
  */
 @Injectable()
 export class ChronicFollowupService {
@@ -82,19 +94,14 @@ export class ChronicFollowupService {
     organizationId: string,
     ahora: Date = new Date(),
   ): Promise<EstadoCronicosAgente> {
-    const [hoy, filas] = await Promise.all([
+    const antesDe = new Date(ahora.getTime() - L.refrescoHoras * MS_HORA);
+    const [hoy, conCita, filas] = await Promise.all([
       this.hoy(organizationId, ahora),
+      this.conCitaCerca(organizationId, antesDe, ahora),
       this.prisma.chronicPatient.findMany({
         where: {
           organizationId,
-          OR: [
-            { hisSyncedAt: null },
-            {
-              hisSyncedAt: {
-                lt: new Date(ahora.getTime() - L.refrescoHoras * MS_HORA),
-              },
-            },
-          ],
+          OR: [{ hisSyncedAt: null }, { hisSyncedAt: { lt: antesDe } }],
         },
         // Primero quien nunca se ha consultado; después, el más viejo.
         orderBy: { hisSyncedAt: { sort: 'asc', nulls: 'first' } },
@@ -102,12 +109,59 @@ export class ChronicFollowupService {
         select: { document: true },
       }),
     ]);
-    const documentos = [...new Set(filas.map((f) => f.document))];
+    // Primero quien va a consulta: el médico lo abre hoy.
+    const documentos = [
+      ...new Set([...conCita, ...filas.map((f) => f.document)]),
+    ].slice(0, L.pacientesPorVuelta);
     return {
       leer: documentos.length > 0,
       documentos,
       desde: haceMeses(hoy, L.mesesHaciaAtras),
     };
+  }
+
+  private async historiaEncendida(organizationId: string): Promise<boolean> {
+    const fila = await this.prisma.hospitalMirrorConfig.findUnique({
+      where: { organizationId },
+      select: { historiaClinica: true },
+    });
+    return leerHistoriaEncendida(fila?.historiaClinica);
+  }
+
+  /** Los mismos a los que se les trae la historia, si les toca lectura. */
+  private async conCitaCerca(
+    organizationId: string,
+    antesDe: Date,
+    ahora: Date,
+  ): Promise<string[]> {
+    if (!(await this.historiaEncendida(organizationId))) return [];
+    const { diasAtras, diasAdelante } = LIMITES_HISTORIA_CLINICA;
+    const citas = await this.prisma.appointment.findMany({
+      where: {
+        organizationId,
+        status: 'SCHEDULED',
+        scheduleSlot: {
+          startTime: {
+            gte: new Date(ahora.getTime() - diasAtras * MS_DIA),
+            lte: new Date(ahora.getTime() + diasAdelante * MS_DIA),
+          },
+        },
+        patient: {
+          OR: [
+            { chronicData: null },
+            { chronicData: { hisSyncedAt: { lt: antesDe } } },
+          ],
+        },
+      },
+      orderBy: { scheduleSlot: { startTime: 'asc' } },
+      select: { patient: { select: { cedula: true } } },
+    });
+    return (
+      citas
+        .map((c) => c.patient.cedula)
+        // Con espacios no se reconocería al volver y se pediría sin fin.
+        .filter((d) => d && d === d.trim() && d.length <= 20)
+    );
   }
 
   /** POST /mirror/chronic-followup */
@@ -125,6 +179,7 @@ export class ChronicFollowupService {
         `Se espera laboratorioLeido y hasta ${L.pacientesPorVuelta} pacientes.`,
       );
     const r = { guardados: 0, rechazados: 0 };
+    const paraElMedico = await this.historiaEncendida(organizationId);
     for (const x of body.pacientes) {
       const p = validarCronicoDelHospital(x);
       if (!p) {
@@ -136,19 +191,133 @@ export class ChronicFollowupService {
         examenes: p.examenes,
         laboratorioLeido: body.laboratorioLeido,
       };
+      const hisData = this.crypto.encrypt(JSON.stringify(datos));
       // El mismo documento puede estar en dos listados: se actualizan los dos.
-      // Uno que ya no está en ninguno no se guarda.
+      // Uno que ya no está en ninguno, ni es paciente de la clínica, no se guarda.
       const { count } = await this.prisma.chronicPatient.updateMany({
         where: { organizationId, document: p.documento },
-        data: {
-          hisData: this.crypto.encrypt(JSON.stringify(datos)),
-          hisSyncedAt: ahora,
-        },
+        data: { hisData, hisSyncedAt: ahora },
       });
-      if (count > 0) r.guardados++;
+      const fichas = paraElMedico
+        ? await this.prisma.patientProfile.findMany({
+            where: { organizationId, cedula: p.documento },
+            select: { id: true },
+          })
+        : [];
+      for (const { id } of fichas)
+        await this.prisma.patientChronicData.upsert({
+          where: { patientProfileId: id },
+          create: {
+            patientProfileId: id,
+            organizationId,
+            hisData,
+            hisSyncedAt: ahora,
+          },
+          update: { hisData, hisSyncedAt: ahora },
+        });
+      if (count + fichas.length > 0) r.guardados++;
       else r.rechazados++;
     }
     return r;
+  }
+
+  // ── El médico que lo atiende ───────────────────────────────
+
+  /**
+   * Lo que se sabe de un paciente como crónico, para el aviso de la atención.
+   * Quien llama ya comprobó que la cita sea de ese médico.
+   */
+  async ficha(
+    organizationId: string,
+    paciente: { id: string; cedula: string },
+    historias: HistoriaClinicaHis[],
+    examenes: AntecedentesDelPaciente['examenes'],
+    ahora: Date = new Date(),
+  ): Promise<FichaCronica> {
+    const cedula = paciente.cedula.trim();
+    const codigos = [...EXAMEN_POR_CODIGO.keys()];
+    const [hoy, leido, enListas, catalogo] = await Promise.all([
+      this.hoy(organizationId, ahora),
+      this.prisma.patientChronicData.findUnique({
+        where: { patientProfileId: paciente.id },
+        select: { hisData: true, hisSyncedAt: true },
+      }),
+      this.prisma.chronicPatient.findMany({
+        where: {
+          organizationId,
+          document: { in: [cedula, documentoSinCerosIniciales(cedula)] },
+        },
+        select: {
+          listData: true,
+          hisData: true,
+          hisSyncedAt: true,
+          list: { select: { name: true, requiredExams: true } },
+        },
+        // Si está en dos listados, manda el que se cargó de último.
+        orderBy: { list: { updatedAt: 'desc' } },
+      }),
+      this.prisma.clinicalCatalogItem.findMany({
+        where: {
+          organizationId,
+          kind: 'SERVICIO',
+          active: true,
+          code: { in: codigos },
+        },
+        select: { code: true, name: true },
+      }),
+    ]);
+
+    const deHistorias = cronicoDeLasHistorias(historias);
+    let hospital = deHistorias.hospital;
+    let laboratorioIso: string | null = null;
+    for (const f of [leido, ...enListas]) {
+      if (!f?.hisData || !f.hisSyncedAt) continue;
+      const g = JSON.parse(this.crypto.decrypt(f.hisData)) as CronicoGuardado;
+      hospital = unirDelHospital(hospital, g);
+      const iso = f.hisSyncedAt.toISOString();
+      if (g.laboratorioLeido && iso > (laboratorioIso ?? ''))
+        laboratorioIso = iso;
+    }
+
+    const ordenables: FichaCronica['ordenables'] = {};
+    for (const c of catalogo.sort(
+      (a, b) => codigos.indexOf(a.code) - codigos.indexOf(b.code),
+    )) {
+      const clave = EXAMEN_POR_CODIGO.get(c.code);
+      if (clave) ordenables[clave] ??= { codigo: c.code, nombre: c.name };
+    }
+
+    let delListado: FichaCronica['delListado'] = null;
+    if (enListas[0]) {
+      const p = JSON.parse(
+        this.crypto.decrypt(enListas[0].listData),
+      ) as PacienteDelListado;
+      // Sin nombre, documento ni celular: la pantalla no los necesita de aquí.
+      delListado = {
+        hipertension: p.hipertension,
+        diabetes: p.diabetes,
+        enfermedadRenal: p.enfermedadRenal,
+        ultimoControl: p.ultimoControl,
+        proximoControl: p.proximoControl,
+        presion: p.presion,
+        filtracion: p.filtracion,
+        examenes: p.examenes,
+      };
+    }
+    return {
+      hoy,
+      enfermedades: deHistorias.enfermedades,
+      tratamiento: deHistorias.tratamiento,
+      hospital,
+      laboratorioIso,
+      resultados: resultadosDeCronicos(examenes),
+      listados: enListas.map((x) => x.list.name),
+      delListado,
+      exigidos: enListas[0]
+        ? leerExamenesExigidos(enListas[0].list.requiredExams)
+        : null,
+      ordenables,
+    };
   }
 
   // ── El panel (administrador) ───────────────────────────────

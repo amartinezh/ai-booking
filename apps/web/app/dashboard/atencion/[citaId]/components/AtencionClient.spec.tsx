@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { contenidoNuevo, plantillaAtencion, revisarAtencion, type ContenidoAtencion } from '@agenia/shared';
+import { contenidoNuevo, plantillaAtencion, revisarAtencion, type ContenidoAtencion, type FichaCronica } from '@agenia/shared';
 
 const guardar = jest.fn();
 const terminar = jest.fn();
@@ -207,7 +207,7 @@ describe('AtencionClient', () => {
                 citaId="c1"
                 datos={datos({ atencion: guardada(c) }) as never}
                 conHistoria
-                antecedentes={{ success: true, datos: { alergias: [alergia], examenes: [], revisadas: 1, alDiaDesde: null } }}
+                antecedentes={{ success: true, datos: { alergias: [alergia], examenes: [], revisadas: 1, cronico: null, alDiaDesde: null } }}
             />,
         );
         expect(screen.getByRole('button', { name: /Posible alergia \(1\)/ })).toBeInTheDocument();
@@ -215,5 +215,56 @@ describe('AtencionClient', () => {
         fireEvent.change(screen.getByLabelText(/Alergicos/), { target: { value: 'dipirona' } });
         expect(within(screen.getByRole('group', { name: 'Medicamento 2' })).getByText(/escrita hoy/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Revisar y terminar' })).toBeEnabled();
+    });
+
+    describe('paciente crónico', () => {
+        const ficha: FichaCronica = {
+            hoy: HOY,
+            enfermedades: [{ clave: 'HIPERTENSION', veces: 2, fechaIso: '2026-08-01T15:00:00.000Z' }],
+            listados: [],
+            delListado: null,
+            exigidos: ['HDL', 'LDL'],
+            hospital: { ultimoControl: '2026-08-01', examenes: {}, laboratorioLeido: true },
+            laboratorioIso: null,
+            resultados: {},
+            tratamiento: [],
+            ordenables: { HDL: { codigo: '903815', nombre: 'COLESTEROL DE ALTA DENSIDAD' } },
+        };
+        const conFicha = (atencion: object | null) =>
+            render(
+                <AtencionClient
+                    citaId="c1"
+                    datos={datos({ atencion }) as never}
+                    conHistoria
+                    antecedentes={{ success: true, datos: { alergias: [], examenes: [], revisadas: 1, cronico: ficha, alDiaDesde: null } }}
+                />,
+            );
+
+        it('avisa al abrir y sugiere el control; al empezar se puede ordenar', () => {
+            conFicha(null);
+            expect(screen.getByRole('heading', { name: 'Paciente crónico' })).toBeInTheDocument();
+            expect(screen.getByText(/elija «Control de crónicos»/)).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /que faltan/ })).toBeNull();
+            fireEvent.click(screen.getByRole('button', { name: 'Consulta externa' }));
+            expect(screen.getByText(/no la cuenta como control/)).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: /Crónico: faltan 2 exámenes/ })).toBeInTheDocument();
+            fireEvent.click(screen.getByRole('button', { name: 'Ordenar los 2 que faltan' }));
+            expect(within(screen.getByRole('group', { name: 'Examen 1' })).getByDisplayValue(/COLESTEROL DE ALTA DENSIDAD/)).toBeInTheDocument();
+            expect(screen.getByRole('group', { name: 'Examen 2' })).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Crónico: falta/ })).toBeNull();
+        });
+
+        it('al terminar con exámenes sin ordenar pregunta, y no impide', async () => {
+            guardar.mockResolvedValue({ success: true, datos: { revision: 5, guardadaIso: '2026-12-22T15:00:00.000Z' } });
+            terminar.mockResolvedValue({ success: true, datos: { revision: 6, terminadaIso: '2026-12-22T15:01:00.000Z' } });
+            const preguntar = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+            conFicha(guardada(completa()));
+            await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Revisar y terminar' })));
+            expect(preguntar.mock.calls[0][0]).toMatch(/colesterol HDL, colesterol LDL/);
+            expect(terminar).not.toHaveBeenCalled();
+            await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Revisar y terminar' })));
+            expect(terminar).toHaveBeenCalled();
+            preguntar.mockRestore();
+        });
     });
 });

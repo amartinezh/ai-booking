@@ -186,6 +186,10 @@ El permiso de las **fechas** ya está escrito para el seguimiento de crónicos (
 - **Que un médico califique los análisis** en casos inventados antes de confiar en ellos.
 - La conversación no queda guardada. Si el hospital quiere rastro de qué sugirió la IA, hay que decidirlo aparte.
 
+### 7.5 Aviso de paciente crónico (2026-12-23)
+
+Arriba de la atención: enfermedad, control, exámenes que tiene o le faltan y tratamiento que trae. Reglas y lo que falta confirmar: `docs/PLAN_CRONICOS.md` §6.
+
 ## 8. Riesgos
 
 | Riesgo | Qué lo contiene |

@@ -12,15 +12,19 @@ import {
     edadEnAnios,
     esAutomatico,
     nombreDeLoLlenado,
+    ordenDelExamen,
     plantillaAtencion,
     resolverDiferencia,
     revisarAtencion,
+    revisarCronico,
     valoresCompletos,
     type AlergiaRegistrada,
+    type AlertaCronica,
     type CampoPlantilla,
     type ContenidoAtencion,
     type DiagnosticoAtencion,
     type DiferenciaIa,
+    type ExamenCronico,
     type SexoPaciente,
 } from '@agenia/shared';
 import { formatAppointmentShort, formatDateShort, formatTimeOnly } from '@/lib/date';
@@ -32,6 +36,7 @@ import {
 } from '@/app/actions/atencion-medica';
 import type { antecedentesDeLaCitaAction } from '@/app/actions/historia-hospital';
 import Antecedentes from '../../../historia/[citaId]/components/Antecedentes';
+import AvisoCronico from '../../../historia/[citaId]/components/AvisoCronico';
 import CampoCnt, { GrupoDeOpciones } from './CampoCnt';
 import Ordenes, { Diagnosticos } from './Ordenes';
 import PanelAsistente, { BotonDictar } from './PanelAsistente';
@@ -41,6 +46,8 @@ import { useAutoguardado } from './useAutoguardado';
 
 const SIN_ALERGIAS: AlergiaRegistrada[] = [];
 const DX_PRINCIPAL = 12;
+/** La única plantilla que el hospital cuenta como control de crónicos. */
+const CONTROL_CRONICOS = 844;
 const DX = new Set([12, 13, 14, 15]);
 
 /** Los campos seguidos de una misma sección. Una sección puede volver a salir más abajo. */
@@ -64,6 +71,15 @@ function sinLoCambiado(antes: ContenidoAtencion, nuevo: ContenidoAtencion): Cont
     };
     const porRevisar = nuevo.porRevisar.filter(igual);
     return porRevisar.length === nuevo.porRevisar.length ? nuevo : { ...nuevo, porRevisar };
+}
+
+/** Lo pendiente, en pocas palabras: va en la barra de abajo. */
+function resumenCronico(a: AlertaCronica): string {
+    const examenes = a.examenes.filter((e) => e.falta).length;
+    return [
+        ...(examenes > 0 ? [examenes === 1 ? 'falta 1 examen' : `faltan ${examenes} exámenes`] : []),
+        ...(a.pendientes.length > (examenes > 0 ? 1 : 0) ? ['tratamiento por renovar'] : []),
+    ].join(' y ');
 }
 
 function irA(donde: string) {
@@ -113,6 +129,8 @@ export default function AtencionClient({
 
     const plantilla = plantillaCodigo === null ? null : plantillaAtencion(plantillaCodigo);
     const registradas = antecedentes?.success ? antecedentes.datos.alergias : SIN_ALERGIAS;
+    const ficha = antecedentes?.success ? antecedentes.datos.cronico : null;
+    const cronico = useMemo(() => ficha && revisarCronico(ficha, contenido), [ficha, contenido]);
     const calculado = useMemo(() => {
         if (!plantilla || !contenido) return null;
         const alergias = avisosDeAlergia(plantilla, contenido, registradas, formatDateShort);
@@ -166,6 +184,17 @@ export default function AtencionClient({
         }
     };
 
+    const detenido = terminadaIso !== null || guardado.estado.tipo === 'conflicto';
+    const ordenarExamenes = (claves: ExamenCronico[]) => {
+        const antes = ultimo.current;
+        if (!ficha || !antes || detenido) return;
+        // Un renglón en blanco no es una orden: se aprovecha el sitio.
+        const escritos = antes.examenes.filter((e) => e.nombre.trim());
+        const nuevos = claves.slice(0, LIMITES_ATENCION.renglones - escritos.length).map((c) => ordenDelExamen(ficha, c));
+        if (nuevos.length > 0) cambiar({ examenes: [...escritos, ...nuevos] });
+    };
+    const controlPendiente = !!cronico?.enPrograma && cronico.control.estado !== 'AL_DIA';
+
     const encabezado = (
         <header className="space-y-3">
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
@@ -186,6 +215,20 @@ export default function AtencionClient({
                     </a>
                 )}
             </div>
+            {antecedentes?.success && (
+                <AvisoCronico
+                    ficha={ficha}
+                    alerta={cronico}
+                    onOrdenar={contenido && !detenido ? ordenarExamenes : undefined}
+                    nota={
+                        !controlPendiente || detenido || plantillaCodigo === CONTROL_CRONICOS
+                            ? null
+                            : plantillaCodigo === null
+                              ? 'Si hoy le va a hacer el control, elija «Control de crónicos».'
+                              : 'Está llenando una consulta externa: el hospital no la cuenta como control de crónicos.'
+                    }
+                />
+            )}
             {antecedentes && <Antecedentes res={antecedentes} />}
             {!datos.asistenteIa && (
                 <p className="text-sm text-zinc-600 dark:text-zinc-300">
@@ -194,7 +237,6 @@ export default function AtencionClient({
             )}
         </header>
     );
-    const detenido = terminadaIso !== null || guardado.estado.tipo === 'conflicto';
     const panel = datos.asistenteIa && (
         <PanelAsistente
             asistente={asistente}
@@ -285,6 +327,9 @@ export default function AtencionClient({
         enOrden(async () => {
             setReviso(true);
             if (revision.errores.length > 0) return irA(revision.errores[0].donde);
+            // Avisa y no impide: lo decide el médico.
+            if (cronico && cronico.pendientes.length > 0 && !window.confirm(`Paciente crónico. ${cronico.pendientes.join('\n\n')}\n\n¿Terminar así?`))
+                return irA('aviso-cronico');
             // Se manda siempre: los datos del paciente pudieron completarse en AgenIA después.
             guardado.cambio(plantilla.codigo, contenido);
             if (!(await guardado.guardar())) return setError('No se pudo guardar, así que no se terminó.');
@@ -527,6 +572,15 @@ export default function AtencionClient({
                                 className="block text-sm font-semibold text-red-700 underline dark:text-red-300"
                             >
                                 ⚠️ Posible alergia ({alergias.length})
+                            </button>
+                        )}
+                        {!terminada && cronico && cronico.pendientes.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => irA('aviso-cronico')}
+                                className="block text-left text-sm font-semibold text-amber-800 underline dark:text-amber-300"
+                            >
+                                ⚠️ Crónico: {resumenCronico(cronico)}
                             </button>
                         )}
                         {!terminada && reviso && revision.errores.length > 0 && (

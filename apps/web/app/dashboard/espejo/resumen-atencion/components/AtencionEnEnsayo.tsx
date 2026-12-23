@@ -123,7 +123,7 @@ export default function AtencionEnEnsayo({ estado }: { estado: EstadoAtencionMed
                 <p className="mt-2 max-w-3xl text-sm text-zinc-600 dark:text-zinc-300">
                     El médico dicta la consulta y se llenan los campos, y puede pedir un análisis del caso. Para eso salen datos de
                     salud hacia el proveedor de IA de la clínica{estado.proveedorIa ? ` (${NOMBRE_IA[estado.proveedorIa] ?? estado.proveedorIa})` : ''}:
-                    lo dictado, lo escrito en la consulta, la edad, el sexo, y las alergias y exámenes de la historia. El nombre, el
+                    lo dictado, lo escrito en la consulta, la edad, el sexo, y las alergias, los exámenes, los diagnósticos y las fórmulas de la historia. El nombre, el
                     documento y el teléfono se quitan del texto, pero no del audio. Antes de encenderlo, confirme que la cuenta de IA es
                     de pago y no usa los datos para entrenar, y que la política de datos lo cubre.
                 </p>

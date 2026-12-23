@@ -17,10 +17,10 @@ import {
   mismoDiagnostico,
   normalizarBusqueda,
   quitarIdentificacion,
+  revisarCronico,
 } from '@agenia/shared';
 import type {
   AnalisisIa,
-  AntecedentesDelPaciente,
   CatalogoClinico,
   DiagnosticoAtencion,
   PropuestaIa,
@@ -36,7 +36,10 @@ import { primerJson } from '../mass-message/mass-message-ai.service';
 import { getErrorStatus } from '../common/error-message.util';
 import { SystemLogService } from '../system-log/system-log.service';
 import { ClinicalAttentionService } from './clinical-attention.service';
-import { ClinicalHistoryService } from './clinical-history.service';
+import {
+  ClinicalHistoryService,
+  type AntecedentesDeLaCita,
+} from './clinical-history.service';
 
 /** Que la IA no responda no es un error del sistema: se le dice al médico y sigue a mano. */
 export type SinAsistente = { disponible: false; motivo: string };
@@ -233,7 +236,12 @@ export class ClinicalAssistantService {
           'LO ESCRITO EN LA CONSULTA DE HOY',
           atencionEnTexto(c.plantilla, c.contenido, c.hoy),
           '',
-          antecedentesEnTexto(historia),
+          antecedentesEnTexto(
+            historia,
+            historia?.cronico
+              ? revisarCronico(historia.cronico, c.contenido)
+              : null,
+          ),
         ].join('\n');
         const r = await ia.conversar({
           sistema: {
@@ -290,7 +298,7 @@ export class ClinicalAssistantService {
     organizationId: string,
     userId: string,
     appointmentId: string,
-  ): Promise<AntecedentesDelPaciente | null> {
+  ): Promise<AntecedentesDeLaCita | null> {
     try {
       return await this.historias.antecedentesDeLaCita(
         organizationId,

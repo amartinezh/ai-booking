@@ -21,6 +21,7 @@ import {
 import type {
   AntecedentesDelPaciente,
   EstadoHistoriaAgente,
+  FichaCronica,
   HistoriaClinicaHis,
   HistoriaClinicaInput,
   HistoriaClinicaResult,
@@ -28,8 +29,15 @@ import type {
 import { PrismaService } from '../prisma/prisma.service';
 import { CryptoService } from '../common/crypto/crypto.service';
 import { SystemLogService } from '../system-log/system-log.service';
+import { ChronicFollowupService } from './chronic-followup.service';
 
 const MS_DIA = 86_400_000;
+
+export type AntecedentesDeLaCita = AntecedentesDelPaciente & {
+  alDiaDesde: string | null;
+  /** `null` = no se pudo armar: lo demás se muestra igual. */
+  cronico: FichaCronica | null;
+};
 
 export interface HistoriaEnLista {
   id: string;
@@ -69,6 +77,7 @@ export class ClinicalHistoryService {
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
     @Optional() private readonly bitacora?: SystemLogService,
+    @Optional() private readonly cronicos?: ChronicFollowupService,
   ) {}
 
   private async encendida(organizationId: string): Promise<boolean> {
@@ -423,14 +432,15 @@ export class ClinicalHistoryService {
 
   /**
    * GET /clinical-history/appointments/:id/background — las alergias y los
-   * exámenes que el hospital ya tiene escritos. Se sacan al pedirlos: nada de
-   * esto se guarda aparte. Sin las notas de enfermería, que no los traen.
+   * exámenes que el hospital ya tiene escritos, y si es un paciente crónico. Se
+   * sacan al pedirlos: nada de esto se guarda aparte. Sin las notas de
+   * enfermería, que no los traen.
    */
   async antecedentesDeLaCita(
     organizationId: string,
     userId: string,
     appointmentId: string,
-  ): Promise<AntecedentesDelPaciente & { alDiaDesde: string | null }> {
+  ): Promise<AntecedentesDeLaCita> {
     const cita = await this.citaDelMedico(
       organizationId,
       userId,
@@ -446,25 +456,43 @@ export class ClinicalHistoryService {
       take: LIMITES_ANTECEDENTES.atenciones,
       select: { attendedAt: true, doctorName: true, content: true },
     });
+    const historias = filas.map(
+      (f) =>
+        JSON.parse(
+          this.crypto.decryptCompressed(f.content),
+        ) as HistoriaClinicaHis,
+    );
     const antecedentes = antecedentesDe(
-      filas.map((f) => ({
+      filas.map((f, i) => ({
         fechaIso: f.attendedAt.toISOString(),
         medico: f.doctorName,
-        campos: (
-          JSON.parse(
-            this.crypto.decryptCompressed(f.content),
-          ) as HistoriaClinicaHis
-        ).campos,
+        campos: historias[i].campos,
       })),
     );
+    let cronico: FichaCronica | null = null;
+    try {
+      cronico =
+        (await this.cronicos?.ficha(
+          organizationId,
+          cita.patient,
+          historias,
+          antecedentes.examenes,
+        )) ?? null;
+    } catch (error: unknown) {
+      // Las alergias no se pierden porque esto falle.
+      this.logger.error(
+        `No se armó el aviso de crónico: ${error instanceof Error ? error.name : 'error'}`,
+      );
+    }
     await this.anotar(
       organizationId,
       userId,
-      `Vio las alergias y los exámenes del hospital desde la cita ${appointmentId}.`,
+      `Vio las alergias, los exámenes y el seguimiento de crónico desde la cita ${appointmentId}.`,
       { appointmentId },
     );
     return {
       ...antecedentes,
+      cronico,
       alDiaDesde:
         cita.patient.clinicalHistorySync?.syncedAt.toISOString() ?? null,
     };

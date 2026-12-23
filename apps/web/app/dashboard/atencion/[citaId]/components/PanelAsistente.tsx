@@ -280,7 +280,7 @@ export default function PanelAsistente({
                                 <Sparkles aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-violet-700 dark:text-violet-300" />
                                 <p>
                                     <strong className="font-semibold text-zinc-900 dark:text-white">Pida un análisis.</strong> Lee lo escrito en la
-                                    consulta y las alergias y exámenes de la historia, y le propone diagnósticos para considerar.
+                                    consulta y las alergias, los exámenes y el tratamiento de la historia, y le propone diagnósticos para considerar.
                                 </p>
                             </div>
                             <p className="rounded-lg bg-white p-3 text-xs dark:bg-zinc-900">

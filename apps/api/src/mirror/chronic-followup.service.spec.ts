@@ -29,7 +29,16 @@ const persona = (x: Partial<PacienteDelListado> = {}): PacienteDelListado => ({
   ...x,
 });
 
-function armar(o: { espejo?: unknown; personas?: any[]; citas?: any[] } = {}) {
+function armar(
+  o: {
+    espejo?: unknown;
+    personas?: any[];
+    citas?: any[];
+    fichas?: any[];
+    leido?: any;
+    catalogo?: any[];
+  } = {},
+) {
   const creadas: any[] = [];
   const prisma: any = {
     organization: { findUnique: jest.fn(async () => ({ timezone: null })) },
@@ -59,6 +68,12 @@ function armar(o: { espejo?: unknown; personas?: any[]; citas?: any[] } = {}) {
         count: where.document === '900000001' ? 1 : 0,
       })),
     },
+    patientProfile: { findMany: jest.fn(async () => o.fichas ?? []) },
+    patientChronicData: {
+      upsert: jest.fn(),
+      findUnique: jest.fn(async () => o.leido ?? null),
+    },
+    clinicalCatalogItem: { findMany: jest.fn(async () => o.catalogo ?? []) },
     appointment: { findMany: jest.fn(async () => o.citas ?? []) },
     $transaction: jest.fn(async (f: any) => f(prisma)),
   };
@@ -115,6 +130,115 @@ describe('el agente', () => {
     await expect(s.recibir(ORG, {} as any)).rejects.toThrow(
       BadRequestException,
     );
+  });
+});
+
+describe('el paciente que va a consulta', () => {
+  const encendida = { historiaClinica: { leerDelHospital: true } };
+  const citas = [' 5 ', '7', '7'].map((cedula) => ({ patient: { cedula } }));
+
+  it('con la historia encendida se lee primero; apagada, no se pregunta por nadie', async () => {
+    const { s } = armar({
+      espejo: encendida,
+      citas,
+      personas: [{ document: '1' }, { document: '7' }],
+    });
+    await expect(s.estadoParaElAgente(ORG, AHORA)).resolves.toMatchObject({
+      documentos: ['7', '1'],
+    });
+    const apagada = armar({ citas });
+    await expect(
+      apagada.s.estadoParaElAgente(ORG, AHORA),
+    ).resolves.toMatchObject({ leer: false });
+    expect(apagada.prisma.appointment.findMany).not.toHaveBeenCalled();
+  });
+
+  it('lo del hospital queda cifrado en su ficha, y con la historia apagada no', async () => {
+    const lote = {
+      laboratorioLeido: true,
+      pacientes: [
+        { documento: '7', ultimoControl: '2026-11-24', examenes: {} },
+      ],
+    };
+    const { s, prisma } = armar({ espejo: encendida, fichas: [{ id: 'p7' }] });
+    await expect(s.recibir(ORG, lote, AHORA)).resolves.toEqual({
+      guardados: 1,
+      rechazados: 0,
+    });
+    const { where, create } = prisma.patientChronicData.upsert.mock.calls[0][0];
+    expect(where).toEqual({ patientProfileId: 'p7' });
+    expect(create.hisData).not.toContain('2026-11-24');
+
+    const apagada = armar({ fichas: [{ id: 'p7' }] });
+    await expect(apagada.s.recibir(ORG, lote, AHORA)).resolves.toEqual({
+      guardados: 0,
+      rechazados: 1,
+    });
+    expect(apagada.prisma.patientChronicData.upsert).not.toHaveBeenCalled();
+  });
+
+  it('la ficha une laboratorio, listado y catálogo, sin nombre ni celular', async () => {
+    const { crypto } = armar();
+    const his = (x: object) => ({
+      hisSyncedAt: AHORA,
+      hisData: crypto.encrypt(
+        JSON.stringify({
+          ultimoControl: null,
+          examenes: {},
+          laboratorioLeido: true,
+          ...x,
+        }),
+      ),
+    });
+    const { s, prisma } = armar({
+      leido: his({ ultimoControl: '2026-11-24' }),
+      personas: [
+        {
+          ...his({ ultimoControl: '2026-05-01' }),
+          listData: crypto.encrypt(JSON.stringify(persona())),
+          list: { name: 'Nueva EPS', requiredExams: ['HDL'] },
+        },
+      ],
+      catalogo: [
+        { code: '903815HD', name: 'HDL PROGRAMA' },
+        { code: '903815', name: 'HDL' },
+      ],
+    });
+    const f = await s.ficha(
+      ORG,
+      { id: 'p', cedula: '0900000001' },
+      [],
+      [],
+      AHORA,
+    );
+    expect(f).toMatchObject({
+      hoy: '2026-12-23',
+      hospital: { ultimoControl: '2026-11-24', laboratorioLeido: true },
+      laboratorioIso: AHORA.toISOString(),
+      listados: ['Nueva EPS'],
+      exigidos: ['HDL'],
+      delListado: { hipertension: true },
+      ordenables: { HDL: { codigo: '903815', nombre: 'HDL' } },
+    });
+    expect(JSON.stringify(f)).not.toMatch(/ANA P|3101112233|900000001/);
+    expect(prisma.chronicPatient.findMany.mock.calls[0][0].where).toMatchObject(
+      {
+        organizationId: ORG,
+        document: { in: ['0900000001', '900000001'] },
+      },
+    );
+  });
+
+  it('sin nada leído no inventa: ni laboratorio ni listado', async () => {
+    const { s } = armar();
+    await expect(
+      s.ficha(ORG, { id: 'p', cedula: '1' }, [], [], AHORA),
+    ).resolves.toMatchObject({
+      hospital: { laboratorioLeido: false },
+      laboratorioIso: null,
+      delListado: null,
+      exigidos: null,
+    });
   });
 });
 

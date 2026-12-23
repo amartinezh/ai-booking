@@ -10,7 +10,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { leerHistoriaEncendida, type AntecedentesDelPaciente, type HistoriaClinicaHis } from '@agenia/shared';
+import { leerHistoriaEncendida, type AntecedentesDelPaciente, type FichaCronica, type HistoriaClinicaHis } from '@agenia/shared';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/session';
 import { adminDelResumen } from '@/lib/resumen/acceso';
@@ -65,9 +65,9 @@ export async function listarHistoriasDeLaCitaAction(citaId: string): Promise<Res
     return pedir(`/appointments/${citaId}`, noExiste);
 }
 
-export type AntecedentesDeLaCita = AntecedentesDelPaciente & { alDiaDesde: string | null };
+export type AntecedentesDeLaCita = AntecedentesDelPaciente & { alDiaDesde: string | null; cronico: FichaCronica | null };
 
-/** Las alergias y los exámenes que el hospital ya tiene escritos. */
+/** Las alergias y los exámenes que el hospital ya tiene escritos, y si es un paciente crónico. */
 export async function antecedentesDeLaCitaAction(citaId: string): Promise<Respuesta<AntecedentesDeLaCita>> {
     const session = await getSession();
     if (session?.role !== 'DOCTOR') return { success: false, error: 'Acceso denegado.' };

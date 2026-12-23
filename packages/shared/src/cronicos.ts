@@ -37,6 +37,44 @@ export const EXAMENES_CRONICOS = [
   { clave: 'MICROALBUMINURIA', nombre: 'Microalbuminuria' },
 ] as const;
 export type ExamenCronico = (typeof EXAMENES_CRONICOS)[number]['clave'];
+/**
+ * Los códigos con que el hospital ordena cada examen. El mismo código CUPS vive
+ * con prefijo «I» y sufijos «AD» (atención del adulto) y «HD» (programa HTA-DM);
+ * los «S…» son los propios de CNT. Sacados del catálogo del hospital el
+ * 2026-12-23. No entran los de orina (creatinina, glucosa) ni las curvas.
+ */
+const CUPS: Record<ExamenCronico, string[]> = {
+  CREATININA: ['903895', '903825', '903822'],
+  GLICEMIA: ['903841'],
+  HBA1C: ['903426', '903427'],
+  COLESTEROL_TOTAL: ['903818'],
+  HDL: ['903815'],
+  LDL: ['903816', '903817'],
+  TRIGLICERIDOS: ['903868'],
+  MICROALBUMINURIA: ['903026', '903027', '903028'],
+};
+const PROPIOS: Record<string, ExamenCronico> = {
+  S19290: 'CREATININA',
+  S19490: 'GLICEMIA',
+  S19522: 'HBA1C',
+  S19242: 'COLESTEROL_TOTAL',
+  S19237: 'HDL',
+  S19241: 'LDL',
+  S19940: 'TRIGLICERIDOS',
+  S19722: 'MICROALBUMINURIA',
+};
+
+export const EXAMEN_POR_CODIGO: ReadonlyMap<string, ExamenCronico> = new Map([
+  ...Object.entries(CUPS).flatMap(([clave, codigos]) =>
+    codigos.flatMap((c) =>
+      ['', 'I'].flatMap((pre) =>
+        ['', 'AD', 'HD'].map((suf) => [`${pre}${c}${suf}`, clave as ExamenCronico] as const),
+      ),
+    ),
+  ),
+  ...Object.entries(PROPIOS),
+]);
+
 const CLAVES: readonly string[] = EXAMENES_CRONICOS.map((e) => e.clave);
 
 /** Deja solo exámenes conocidos y sin repetir; vacío o inválido = todos. */
@@ -142,6 +180,13 @@ const EXAMEN_EN_ENCABEZADO: ReadonlyArray<[ExamenCronico, RegExp]> = [
   ['COLESTEROL_TOTAL', /^COLESTEROL(_TOTAL\d*)?$/],
   ['TRIGLICERIDOS', /^TRIGLICERIDO/],
 ];
+
+/** Qué examen es, por su nombre en una plantilla o en una orden. Los de orina son otros. */
+export function examenPorNombre(nombre: string): ExamenCronico | null {
+  const n = limpiarEncabezado(nombre).replace(/^RES(ULTADO)?_(DE_)?/, '');
+  if (/ORINA|DEPURACION/.test(n) && !/ALBU/.test(n)) return null;
+  return EXAMEN_EN_ENCABEZADO.find(([, re]) => re.test(n))?.[0] ?? null;
+}
 
 /** Las primeras filas pueden ser un título: el encabezado es la primera con la cédula. */
 const FILAS_DE_ENCABEZADO = 15;

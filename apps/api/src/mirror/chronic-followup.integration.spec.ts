@@ -122,6 +122,108 @@ const persona = (documento: string): PacienteDelListado => ({
       });
     });
 
+    it('🩺 quien tiene cita cerca se lee una vez, y el médico ve lo del laboratorio', async () => {
+      const id = await clinica();
+      await db.hospitalMirrorConfig.update({
+        where: { organizationId: id },
+        data: { historiaClinica: { leerDelHospital: true } },
+      });
+      const usuario = (role: 'DOCTOR' | 'PATIENT') =>
+        db.user.create({
+          data: {
+            email: `${randomUUID()}@x.test`,
+            password: 'x',
+            role,
+            organizationId: id,
+          },
+        });
+      const servicio = await db.medicalService.create({
+        data: { name: 'MG', organizationId: id },
+      });
+      const eps = await db.eps.create({
+        data: { name: 'E', organizationId: id },
+      });
+      const doctor = await db.doctorProfile.create({
+        data: {
+          userId: (await usuario('DOCTOR')).id,
+          fullName: 'D',
+          cedula: '1',
+          organizationId: id,
+          serviceId: servicio.id,
+        },
+      });
+      const paciente = await db.patientProfile.create({
+        data: {
+          userId: (await usuario('PATIENT')).id,
+          fullName: 'P',
+          cedula: '777',
+          organizationId: id,
+          epsId: eps.id,
+        },
+      });
+      const citaEn = async (dias: number) => {
+        const startTime = new Date(AHORA.getTime() + dias * 86_400_000);
+        const cupo = await db.scheduleSlot.create({
+          data: {
+            doctorId: doctor.id,
+            serviceId: servicio.id,
+            organizationId: id,
+            startTime,
+            endTime: new Date(startTime.getTime() + 1_200_000),
+          },
+        });
+        await db.appointment.create({
+          data: {
+            organizationId: id,
+            patientId: paciente.id,
+            scheduleSlotId: cupo.id,
+            epsId: eps.id,
+            origin: 'MIRROR',
+          },
+        });
+      };
+      await citaEn(10);
+      await expect(s.estadoParaElAgente(id, AHORA)).resolves.toMatchObject({
+        leer: false,
+      });
+      await citaEn(1);
+      await expect(s.estadoParaElAgente(id, AHORA)).resolves.toMatchObject({
+        documentos: ['777'],
+      });
+      await s.recibir(
+        id,
+        {
+          laboratorioLeido: true,
+          pacientes: [
+            {
+              documento: '777',
+              ultimoControl: '2026-12-01',
+              examenes: { HDL: { ordenado: null, realizado: '2026-11-01' } },
+            },
+          ],
+        },
+        AHORA,
+      );
+      await expect(s.estadoParaElAgente(id, AHORA)).resolves.toMatchObject({
+        leer: false,
+      });
+      await expect(s.ficha(id, paciente, [], [], AHORA)).resolves.toMatchObject(
+        {
+          hospital: {
+            ultimoControl: '2026-12-01',
+            laboratorioLeido: true,
+            examenes: { HDL: { realizado: '2026-11-01' } },
+          },
+        },
+      );
+      // Se va con el paciente.
+      await db.appointment.deleteMany({ where: { organizationId: id } });
+      await db.patientProfile.delete({ where: { id: paciente.id } });
+      await expect(
+        db.patientChronicData.count({ where: { organizationId: id } }),
+      ).resolves.toBe(0);
+    });
+
     it('otra clínica no lo ve, no lo cambia, no lo borra ni escribe en él', async () => {
       for (const f of [
         () => s.seguimiento(otra, 'u', lista),

@@ -1,4 +1,5 @@
 import * as sql from 'mssql';
+import { EXAMEN_POR_CODIGO } from '@agenia/shared';
 import type {
   CronicoEnElHospital,
   CronicosInput,
@@ -24,47 +25,7 @@ const PLANTILLA_CONTROL_CRONICOS = 844;
 /** SQL Server: «The SELECT permission was denied» sobre el objeto y sobre una columna. */
 const SIN_PERMISO = new Set([229, 230]);
 
-/**
- * Los códigos con que el hospital ordena cada examen. El mismo código CUPS vive
- * con prefijo «I» y sufijos «AD» (atención del adulto) y «HD» (programa HTA-DM);
- * los «S…» son los propios de CNT. Sacados del catálogo del hospital el
- * 2026-12-23. No entran los de orina (creatinina, glucosa) ni las curvas.
- */
-const CUPS: Record<ExamenCronico, string[]> = {
-  CREATININA: ['903895', '903825', '903822'],
-  GLICEMIA: ['903841'],
-  HBA1C: ['903426', '903427'],
-  COLESTEROL_TOTAL: ['903818'],
-  HDL: ['903815'],
-  LDL: ['903816', '903817'],
-  TRIGLICERIDOS: ['903868'],
-  MICROALBUMINURIA: ['903026', '903027', '903028'],
-};
-const PROPIOS: Record<string, ExamenCronico> = {
-  S19290: 'CREATININA',
-  S19490: 'GLICEMIA',
-  S19522: 'HBA1C',
-  S19242: 'COLESTEROL_TOTAL',
-  S19237: 'HDL',
-  S19241: 'LDL',
-  S19940: 'TRIGLICERIDOS',
-  S19722: 'MICROALBUMINURIA',
-};
-
-export const EXAMEN_POR_CODIGO: ReadonlyMap<string, ExamenCronico> = new Map([
-  ...Object.entries(CUPS).flatMap(([clave, codigos]) =>
-    codigos.flatMap((c) =>
-      ['', 'I'].flatMap((pre) =>
-        ['', 'AD', 'HD'].map(
-          (suf) => [`${pre}${c}${suf}`, clave as ExamenCronico] as const,
-        ),
-      ),
-    ),
-  ),
-  ...Object.entries(PROPIOS),
-]);
-
-/** Constantes de este archivo, no datos: por eso van escritas y no como parámetro. */
+/** Constantes del código, no datos: por eso van escritas y no como parámetro. */
 const CODIGOS_SQL = [...EXAMEN_POR_CODIGO.keys()]
   .map((c) => `'${c}'`)
   .join(', ');
