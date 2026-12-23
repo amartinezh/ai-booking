@@ -1,13 +1,14 @@
 'use client';
 
 import { Children } from 'react';
-import { BedDouble, FlaskConical, MessageSquareHeart, Pill, Plus, Send, Trash2, UsersRound, type LucideIcon } from 'lucide-react';
+import { BedDouble, Calculator, FlaskConical, MessageSquareHeart, Pill, Plus, Send, Trash2, UsersRound, type LucideIcon } from 'lucide-react';
 import {
     LIMITES_ATENCION,
     ORIGENES_INCAPACIDAD,
     TIPOS_INCAPACIDAD,
     UNIDADES_FRECUENCIA,
     VIAS_ADMINISTRACION,
+    cantidadCalculada,
     type CatalogoClinico,
     type ContenidoAtencion,
     type ProblemaAtencion,
@@ -246,6 +247,22 @@ const EXAMEN_NUEVO: ContenidoAtencion['examenes'][number] = { codigo: null, nomb
 const REMISION_NUEVA: ContenidoAtencion['remisiones'][number] = { codigo: null, nombre: '', prioridad: '', motivo: '', casoClinico: '' };
 const INTERCONSULTA_NUEVA: ContenidoAtencion['interconsultas'][number] = { codigo: null, nombre: '', observaciones: '' };
 
+/** La cuenta ya hecha (dosis × veces al día × días), a un toque. */
+function PonerCantidad({ m, onPoner }: { m: ContenidoAtencion['medicamentos'][number]; onPoner: (cantidad: string) => void }) {
+    const cantidad = m.cantidad.trim() ? null : cantidadCalculada(m);
+    if (!cantidad) return null;
+    return (
+        <button
+            type="button"
+            onClick={() => onPoner(cantidad)}
+            title="Sale de la indicación, cada cuánto y los días"
+            className="mt-1.5 inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-50 px-2.5 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-100"
+        >
+            <Calculator aria-hidden className="h-3.5 w-3.5" /> Poner {cantidad}
+        </button>
+    );
+}
+
 export default function Ordenes(p: PropsOrdenes) {
     const { contenido, cambiar, catalogos, hoy, de } = p;
     const med = manejar(p, 'medicamentos');
@@ -275,7 +292,10 @@ export default function Ordenes(p: PropsOrdenes) {
                         <Texto etiqueta="Cada" inputMode="numeric" valor={m.cadaCuanto} onChange={(cadaCuanto) => med.editar(i, { cadaCuanto })} />
                         <Opcion etiqueta="Unidad" valor={m.cadaUnidad} opciones={UNIDADES_FRECUENCIA} onChange={(cadaUnidad) => med.editar(i, { cadaUnidad })} />
                         <Texto etiqueta="Duración (días)" inputMode="numeric" valor={m.duracionDias} onChange={(duracionDias) => med.editar(i, { duracionDias })} />
-                        <Texto etiqueta="Cantidad total" inputMode="numeric" valor={m.cantidad} onChange={(cantidad) => med.editar(i, { cantidad })} />
+                        <div>
+                            <Texto etiqueta="Cantidad total" inputMode="numeric" valor={m.cantidad} onChange={(cantidad) => med.editar(i, { cantidad })} />
+                            <PonerCantidad m={m} onPoner={(cantidad) => med.editar(i, { cantidad })} />
+                        </div>
                         <Texto etiqueta="Entregas mensuales" inputMode="numeric" valor={m.entregas} onChange={(entregas) => med.editar(i, { entregas })} />
                         <label className={`${ETIQUETA} col-span-2`}>
                             Lo entrega

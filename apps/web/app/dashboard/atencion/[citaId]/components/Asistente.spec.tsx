@@ -93,9 +93,12 @@ describe('Asistente de IA de la atención', () => {
         await dictarTexto();
         expect(screen.getByText('4 datos de la IA por revisar')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /^Motivo ?: 2 por revisar/ })).toBeInTheDocument();
+        fireEvent.click(panel().getByRole('button', { name: 'Revisar lo que llené' }));
+        expect(screen.getByLabelText(/^MC/)).toHaveFocus();
         fireEvent.click(screen.getAllByRole('button', { name: 'Está bien' })[0]);
         expect(screen.getByLabelText(/^EA/)).toHaveFocus();
         expect(panel().getByText('Revisó 1 de 4.')).toBeInTheDocument();
+        expect(panel().getByRole('button', { name: 'Seguir revisando' })).toBeInTheDocument();
         // Una lista de órdenes se acepta entera, en su sitio.
         fireEvent.click(screen.getAllByRole('button', { name: 'Está bien' }).at(-1)!);
         expect(screen.getByText('2 datos de la IA por revisar')).toBeInTheDocument();
@@ -103,6 +106,7 @@ describe('Asistente de IA de la atención', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Ya los revisé todos' }));
         expect(screen.queryByText(/de la IA por revisar/)).toBeNull();
         expect(panel().getByText('Ya los revisó todos.')).toBeInTheDocument();
+        expect(panel().queryByRole('button', { name: 'Seguir revisando' })).toBeNull();
         await pasar(1500);
         expect(guardar.mock.calls.at(-1)[1].contenido.porRevisar).toEqual([]);
     });

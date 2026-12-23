@@ -46,7 +46,7 @@ const pintar = (filas = FILAS, consultadas = filas.length) => {
         <CronicosClient listados={[listado]} seguimiento={{ listado, exigidos: ['HDL', 'LDL'], hoy: '2026-12-23', filas }} error={null} />,
     );
 };
-const nombres = () => ['BRUNO', 'CARLA', 'DIANA'].filter((n) => screen.queryByText(n));
+const nombres = () => ['Bruno', 'Carla', 'Diana'].filter((n) => screen.queryByText(n));
 
 describe('Seguimiento de crónicos', () => {
     beforeEach(() => jest.clearAllMocks());
@@ -58,22 +58,23 @@ describe('Seguimiento de crónicos', () => {
         await u.click(screen.getByRole('button', { name: /Con exámenes pendientes/ }));
         expect(nombres()).toEqual([]);
         await u.click(screen.getByRole('button', { name: /^Recibidos sin validar/ }));
-        expect(nombres()).toEqual(['DIANA']);
+        expect(nombres()).toEqual(['Diana']);
         expect(screen.getByText(/Recibido, sin validar · 10\/08\/2026/)).toBeInTheDocument();
     });
 
     it('abre con quienes no tienen control; los filtros y la búsqueda acotan', async () => {
         const u = userEvent.setup();
         pintar();
-        expect(nombres()).toEqual(['BRUNO', 'CARLA']);
+        expect(nombres()).toEqual(['Bruno', 'Carla']);
         expect(screen.getByText(/01\/05\/2026, según el listado/)).toBeInTheDocument();
+        expect(screen.getByText(/Vencido · hace 236 días/)).toBeInTheDocument();
         await u.click(screen.getByLabelText('Solo sin cita próxima'));
-        expect(nombres()).toEqual(['BRUNO']);
+        expect(nombres()).toEqual(['Bruno']);
         await u.click(screen.getByRole('button', { name: /Ordenados y sin hacer/ }));
-        expect(nombres()).toEqual(['DIANA']);
+        expect(nombres()).toEqual(['Diana']);
         await u.click(screen.getByRole('button', { name: /^Todos/ }));
         await u.type(screen.getByRole('searchbox'), '11');
-        expect(nombres()).toEqual(['BRUNO']);
+        expect(nombres()).toEqual(['Bruno']);
     });
 
     it('avisa mientras falten personas por consultar, y si falta el permiso del laboratorio', () => {

@@ -21,6 +21,7 @@ import {
   LIMITES_ATENCION,
   campoAplica,
   edadEnAnios,
+  cantidadCalculada,
   esAutomatico,
   esFechaReal,
   listaRips,
@@ -64,6 +65,8 @@ export function asistenteIaEncendido(valor: unknown): boolean {
 
 const PLANIFICA_SI = 92;
 const CON_SECCION = new Set([4, 5, 9, 99]);
+/** «Otros», «Otros hallazgos», «Comentarios»: hay varios en la misma plantilla. */
+const SIN_SECCION_NO_DICE_CUAL = /^(otros|comentarios)\b/i;
 
 /** Los campos que un dictado puede llenar. «Cuál método» se ofrece aunque todavía no se sepa si planifica. */
 function camposDictables(plantilla: PlantillaAtencion, contenido: ContenidoAtencion, hoy: string): CampoPlantilla[] {
@@ -299,6 +302,8 @@ export function leerPropuesta(plantilla: PlantillaAtencion, contenido: Contenido
         farmacia: 'AI' as const,
         entregas: aEntero(m.entregas) || '1',
       }))
+      // La cuenta la hace AgenIA, no la IA; queda por revisar con lo demás.
+      .map((m) => ({ ...m, cantidad: m.cantidad || cantidadCalculada(m) || '' }))
       .filter((m) => m.nombre),
     examenes: objetos(x.examenes)
       .map((e): ExamenAtencion => ({
@@ -455,7 +460,10 @@ export function resolverDiferencia(
 /** Cómo se llama en pantalla una llave de `porRevisar`. */
 export function nombreDeLoLlenado(plantilla: PlantillaAtencion, donde: string): string {
   const campo = plantilla.campos.find((c) => `campo-${c.indice}` === donde);
-  if (campo) return CON_SECCION.has(campo.tipo) || campo.tipo === 1 ? nombreCompleto(campo) : nombreDelCampo(campo);
+  if (campo) {
+    const nombre = nombreDelCampo(campo);
+    return CON_SECCION.has(campo.tipo) || campo.tipo === 1 || SIN_SECCION_NO_DICE_CUAL.test(nombre.trim()) ? nombreCompleto(campo) : nombre;
+  }
   const NOMBRES: Record<string, string> = {
     diagnosticos: 'Diagnósticos',
     medicamentos: 'Medicamentos',

@@ -136,7 +136,7 @@ export function LlenadoPorIa({
 }) {
     // Siempre el mismo elemento: si cambiara al quitar la marca, se perdería el cursor del campo.
     return (
-        <div className={`${className} ${si ? 'rounded-2xl bg-violet-50 p-2 ring-2 ring-violet-400' : ''}`}>
+        <div className={`${className} ${si ? 'flex flex-col rounded-2xl bg-violet-50 p-2 ring-2 ring-violet-400' : ''}`}>
             {children}
             {si && (
                 <p className="mt-1.5 flex items-center justify-between gap-1 text-xs font-medium text-violet-900">

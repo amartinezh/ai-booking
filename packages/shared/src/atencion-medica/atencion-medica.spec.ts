@@ -4,6 +4,7 @@ import {
   PLANTILLAS_CNT,
   contenidoNuevo,
   campoAplica,
+  cantidadCalculada,
   edadEnAnios,
   esAutomatico,
   leerMedicosEnEnsayo,
@@ -210,6 +211,28 @@ describe('Qué impide terminar', () => {
     c.examenes[0].cantidad = '1';
     c.incapacidad.descripcion = 'Reposo';
     expect(donde(p870, c)).toEqual([]);
+  });
+});
+
+describe('La cantidad que sale de la indicación', () => {
+  const de = (indicacion: string, cadaCuanto = '12', cadaUnidad = '2', duracionDias = '30') =>
+    cantidadCalculada({ indicacion, cadaCuanto, cadaUnidad, duracionDias });
+
+  it('dosis por veces al día por días', () => {
+    expect(de('Tomar 1 tableta cada 12 horas')).toBe('60');
+    expect(de('TOMAR UNA CÁPSULA EN AYUNAS', '1', '3')).toBe('30');
+    expect(de('Dos tabletas cada 8 horas', '8', '2', '5')).toBe('30');
+    expect(de('media tableta en la noche', '24')).toBe('15');
+    // Nunca de menos: 30 días de una semanal son 5, no 4.
+    expect(de('1 tableta cada semana', '1', '4')).toBe('5');
+  });
+
+  it('sin una dosis en tabletas, o con una que cambia, la pone el médico', () => {
+    for (const x of ['5 ml cada 8 horas', '1 cada 12 horas', '', '1 tableta en la mañana y 2 en la noche', '1 o 2 tabletas si hay dolor', '1/2 tableta al día', '1 tableta y media'])
+      expect(de(x)).toBeNull();
+    expect(de('1 tableta', '', '2')).toBeNull();
+    expect(de('1 tableta', '1', '7')).toBeNull();
+    expect(de('1 tableta', '12', '2', '')).toBeNull();
   });
 });
 

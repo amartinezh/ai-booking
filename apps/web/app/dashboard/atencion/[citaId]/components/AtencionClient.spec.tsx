@@ -124,6 +124,15 @@ describe('AtencionClient', () => {
         expect(screen.getByRole('button', { name: 'LOSARTAN 50 MG · falta la vía · falta la cantidad' })).toBeInTheDocument();
     });
 
+    it('la cantidad total sale calculada, a un toque', () => {
+        const c = completa();
+        c.medicamentos = [{ codigo: null, nombre: 'LOSARTAN 50 MG', indicacion: 'Tomar 1 tableta', via: '048', cadaCuanto: '12', cadaUnidad: '2', duracionDias: '30', cantidad: '', farmacia: 'AI', entregas: '1' }];
+        pintar(datos({ atencion: guardada(c) }));
+        fireEvent.click(screen.getByRole('button', { name: 'Poner 60' }));
+        expect(screen.getByLabelText('Cantidad total')).toHaveValue('60');
+        expect(screen.queryByRole('button', { name: /^Poner/ })).toBeNull();
+    });
+
     it('completa: guarda, termina con la última revisión y queda solo para leer', async () => {
         terminar.mockResolvedValue({ success: true, datos: { revision: 6, terminadaIso: '2026-12-22T15:10:00.000Z' } });
         reabrir.mockResolvedValue({ success: true, datos: { revision: 7 } });

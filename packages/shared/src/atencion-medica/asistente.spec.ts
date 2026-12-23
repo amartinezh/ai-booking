@@ -6,6 +6,7 @@ import {
   leerAnalisis,
   leerPropuesta,
   mismoDiagnostico,
+  nombreDeLoLlenado,
   quitarIdentificacion,
   resolverDiferencia,
 } from './asistente';
@@ -63,6 +64,12 @@ describe('lo que se le acepta', () => {
     expect(r.medicamentos[0]).toMatchObject({ codigo: null, via: '', cadaCuanto: '12', cadaUnidad: '2' });
   });
 
+  it('la cantidad la calcula AgenIA con lo dictado, y la dicha por el médico manda', () => {
+    const m = { nombre: 'Losartán', indicacion: 'Tomar 1 tableta cada 12 horas', cadaCuanto: '12', cadaUnidad: '2', duracionDias: '30' };
+    const cantidades = (x: object[]) => leerPropuesta(p870, nuevo(), { medicamentos: x }, HOY).medicamentos.map((r) => r.cantidad);
+    expect(cantidades([m, { ...m, cantidad: '90' }, { ...m, indicacion: '10 ml cada 12 horas' }])).toEqual(['60', '90', '']);
+  });
+
   it('dos opciones del mismo grupo: no se sabe cuál, no entra ninguna', () => {
     expect(leerPropuesta(p870, nuevo(), { valores: { 43: '1', 44: '1' } }, HOY).valores).toEqual({});
     expect(leerPropuesta(p870, nuevo(), { valores: { 44: '1' } }, HOY).valores).toEqual({ 44: '1' });
@@ -116,6 +123,16 @@ describe('cómo entra al formulario', () => {
     const dos = aplicarPropuesta(p870, una, p);
     expect(dos.llenados).toEqual([]);
     expect(dos.contenido.diagnosticos).toHaveLength(1);
+  });
+
+  it('un nombre que se repite en la plantilla sale con su sección', () => {
+    const p844 = plantillaAtencion(844)!;
+    expect(['campo-89', 'campo-119', 'campo-140', 'campo-104'].map((d) => nombreDeLoLlenado(p844, d))).toEqual([
+      'Neurológico › Otros hallazgos',
+      'EKG › Otros hallazgos',
+      'Paraclínicos que entrega › Otros',
+      'Cabeza',
+    ]);
   });
 
   it('no se puede terminar sin revisar lo que llenó la IA', () => {

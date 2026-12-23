@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { FileSpreadsheet, Loader2, Upload } from 'lucide-react';
 import type { LecturaDelListado } from '@agenia/shared';
 import { cargarListadoCronicosAction } from '@/app/actions/cronicos';
 import { leerArchivoDeCronicos } from '@/lib/cronicos-excel';
+import { BOTON_LLENO, Cuadro } from '../../components/medico/piezas';
 
 /** Cargar el listado de la EPS: se lee aquí, se muestra qué trae y se confirma. */
 export default function CargarListado({
@@ -50,11 +52,16 @@ export default function CargarListado({
 
     return (
         <section className="rounded-2xl bg-white dark:bg-zinc-900 ring-1 ring-zinc-200 dark:ring-zinc-800 p-5 space-y-4">
-            <h2 className="text-lg font-bold text-zinc-900 dark:text-white">Cargar el listado de la EPS</h2>
-            <p className="text-sm text-zinc-500">
-                El archivo de crónicos que manda la EPS, en Excel o CSV (por ejemplo, el «Anexo 5» de Nueva EPS). Basta
-                con que traiga la columna del documento.
-            </p>
+            <div className="flex items-center gap-3">
+                <Cuadro icono={FileSpreadsheet} />
+                <div>
+                    <h2 className="text-lg font-bold text-zinc-900 dark:text-white">Cargar el listado de la EPS</h2>
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                        El archivo de crónicos que manda la EPS, en Excel o CSV (por ejemplo, el «Anexo 5» de Nueva EPS).
+                        Basta con que traiga la columna del documento.
+                    </p>
+                </div>
+            </div>
             <div className="flex flex-wrap gap-4">
                 <label className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
                     Nombre del listado
@@ -62,7 +69,7 @@ export default function CargarListado({
                         value={nombre}
                         maxLength={80}
                         onChange={(e) => setNombre(e.target.value)}
-                        className="mt-1 block w-64 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 font-normal"
+                        className="mt-1 block h-10 w-64 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 font-normal"
                     />
                 </label>
                 <label className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
@@ -72,7 +79,7 @@ export default function CargarListado({
                         accept=".xlsx,.csv,.txt"
                         disabled={ocupado}
                         onChange={(e) => elegir(e.target.files?.[0])}
-                        className="mt-1 block text-sm font-normal"
+                        className="mt-1 block text-sm font-normal file:mr-3 file:h-10 file:cursor-pointer file:rounded-xl file:border-0 file:bg-blue-50 file:px-4 file:text-sm file:font-semibold file:text-blue-800 hover:file:bg-blue-100"
                     />
                 </label>
             </div>
@@ -105,8 +112,9 @@ export default function CargarListado({
                     type="button"
                     disabled={!leido || ocupado || nombre.trim().length < 3}
                     onClick={cargar}
-                    className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+                    className={BOTON_LLENO}
                 >
+                    {ocupado ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Upload aria-hidden className="h-4 w-4" />}
                     {ocupado ? 'Un momento…' : 'Cargar listado'}
                 </button>
                 {alCerrar && (

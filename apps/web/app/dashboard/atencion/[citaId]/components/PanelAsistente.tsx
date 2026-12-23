@@ -8,6 +8,7 @@ import {
     Bot,
     BrainCircuit,
     Check,
+    ClipboardCheck,
     ClipboardList,
     HelpCircle,
     Lightbulb,
@@ -250,6 +251,7 @@ function Llenado({
     const n = item.llenados.length;
     const faltan = new Set(contenido.porRevisar);
     const mirados = item.llenados.filter((l) => !faltan.has(l.donde)).length;
+    const siguiente = item.llenados.find((l) => faltan.has(l.donde));
     return (
         <div className="space-y-3 rounded-2xl bg-violet-50 p-4 text-sm text-zinc-900 ring-1 ring-violet-200">
             {n > 0 && (
@@ -314,6 +316,15 @@ function Llenado({
                     </div>
                 </div>
             ))}
+            {siguiente && (
+                <button
+                    type="button"
+                    onClick={() => onIr(siguiente.donde)}
+                    className={`${ACCION} w-full justify-center bg-violet-700 py-2 text-sm text-white hover:bg-violet-800`}
+                >
+                    <ClipboardCheck aria-hidden className="h-4 w-4" /> {mirados === 0 ? 'Revisar lo que llené' : 'Seguir revisando'}
+                </button>
+            )}
             {n > 0 && (
                 <button type="button" disabled={quieto} onClick={onAnalizar} className={`${ACCION} w-full justify-center bg-white py-2 text-sm text-violet-900 ring-1 ring-violet-300 hover:bg-violet-100 disabled:opacity-50`}>
                     <BrainCircuit aria-hidden className="h-4 w-4" /> Pedir el análisis del caso

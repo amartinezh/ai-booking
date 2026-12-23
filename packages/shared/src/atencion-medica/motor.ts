@@ -20,6 +20,7 @@ import { PLANTILLAS_CNT, VERSION_PLANTILLAS_CNT } from './plantillas-cnt';
 import type {
   CampoPlantilla,
   ContenidoAtencion,
+  MedicamentoAtencion,
   PacienteAtencion,
   PlantillaAtencion,
   ProblemaAtencion,
@@ -295,6 +296,31 @@ function revisarDiagnosticos(contenido: ContenidoAtencion, mal: Anotar, ojo: Ano
     if (d.codigo && vistos.has(d.codigo)) mal('diagnosticos', `El diagnóstico ${d.codigo} está repetido.`);
     if (d.codigo) vistos.add(d.codigo);
   });
+}
+
+const NUMERO_ESCRITO: Record<string, number> = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, media: 0.5, medio: 0.5 };
+const CUANTAS = `\\d+(?:[.,]\\d+)?|${Object.keys(NUMERO_ESCRITO).join('|')}`;
+const DOSIS_ESCRITA = new RegExp(`(?<![\\d/.,])\\b(${CUANTAS})\\s+(?:tableta|capsula|comprimido|gragea|pastilla)s?\\b`, 'g');
+/** «1 en la mañana y 2 en la noche», «1 o 2»: la dosis cambia y no se puede multiplicar. */
+const DOSIS_VARIABLE = new RegExp(`\\b[yoa]\\s+(?:${CUANTAS})\\b`);
+/** Las horas de cada unidad de `UNIDADES_FRECUENCIA` que sirve para contar dosis. */
+const HORAS_DE: Record<string, number> = { '2': 1, '3': 24, '4': 24 * 7, '5': 24 * 30 };
+
+/**
+ * La cantidad total que sale de lo escrito: «1 tableta» cada 12 horas por 30 días
+ * son 60. Solo multiplica: sin una dosis en tabletas o con una que cambia da
+ * `null`, y la pone el médico.
+ */
+export function cantidadCalculada(
+  m: Pick<MedicamentoAtencion, 'indicacion' | 'cadaCuanto' | 'cadaUnidad' | 'duracionDias'>,
+): string | null {
+  const indicacion = normalizarBusqueda(m.indicacion);
+  const dosis = [...indicacion.matchAll(DOSIS_ESCRITA)];
+  if (dosis.length !== 1 || DOSIS_VARIABLE.test(indicacion)) return null;
+  const porDosis = NUMERO_ESCRITO[dosis[0][1]] ?? Number(dosis[0][1].replace(',', '.'));
+  const cadaHoras = Number(m.cadaCuanto) * (HORAS_DE[m.cadaUnidad] ?? 0);
+  const total = Math.ceil((porDosis * Number(m.duracionDias) * 24) / cadaHoras);
+  return entero(String(total), 1, 9999) ? String(total) : null;
 }
 
 function revisarOrdenes(contenido: ContenidoAtencion, mal: Anotar, ojo: Anotar): void {
