@@ -23,6 +23,7 @@ import { WhatsappConfigModule } from '../whatsapp-config/whatsapp-config.module'
 import { MedicosNuevosService } from './medicos-nuevos.service';
 import { MedicosNuevosController } from './medicos-nuevos.controller';
 import { ClinicalHistoryService } from './clinical-history.service';
+import { ClinicalHistoryCompactService } from './clinical-history-compact.service';
 import { ClinicalHistoryController } from './clinical-history.controller';
 import { ClinicalAttentionService } from './clinical-attention.service';
 import { ClinicalAttentionController } from './clinical-attention.controller';
@@ -90,6 +91,7 @@ import { SyncAlertsController } from './sync-alerts.controller';
     MirrorAttentionSummaryService,
     // 🩺 Historia clínica completa para el médico (docs/PLAN_ATENCION_MEDICA.md).
     ClinicalHistoryService,
+    ClinicalHistoryCompactService,
     ClinicalAttentionService,
     ClinicalCatalogService,
   ],

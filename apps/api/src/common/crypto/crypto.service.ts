@@ -1,9 +1,14 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as crypto from 'crypto';
+import { gunzipSync, gzipSync } from 'zlib';
 
 const ALGORITHM = 'aes-256-gcm';
 const KEY_LENGTH = 32;
 const IV_LENGTH = 16;
+const TAG_LENGTH = 16;
+
+/** Marca lo que guardó `encryptCompressed`; `iv:authTag:…` nunca empieza así. */
+export const PREFIJO_COMPRIMIDO = 'z1:';
 
 /**
  * Cifrado simétrico AES-256-GCM con autenticación.
@@ -74,6 +79,47 @@ export class CryptoService implements OnModuleInit {
       decipher.final(),
     ]);
     return decrypted.toString('utf8');
+  }
+
+  /**
+   * Comprime y DESPUÉS cifra (lo cifrado ya no se comprime). Para textos largos,
+   * como la historia del hospital: ocupa cerca de la quinta parte.
+   * Formato: `z1:` + base64(iv | authTag | gzip cifrado).
+   */
+  encryptCompressed(plaintext: string): string {
+    const iv = crypto.randomBytes(IV_LENGTH);
+    const cipher = crypto.createCipheriv(ALGORITHM, this.key, iv);
+    const cifrado = Buffer.concat([
+      cipher.update(gzipSync(plaintext)),
+      cipher.final(),
+    ]);
+    return (
+      PREFIJO_COMPRIMIDO +
+      Buffer.concat([iv, cipher.getAuthTag(), cifrado]).toString('base64')
+    );
+  }
+
+  /** Lee lo de `encryptCompressed` y también lo guardado con `encrypt`. */
+  decryptCompressed(ciphertext: string): string {
+    if (!ciphertext?.startsWith(PREFIJO_COMPRIMIDO))
+      return this.decrypt(ciphertext);
+    const datos = Buffer.from(
+      ciphertext.slice(PREFIJO_COMPRIMIDO.length),
+      'base64',
+    );
+    const decipher = crypto.createDecipheriv(
+      ALGORITHM,
+      this.key,
+      datos.subarray(0, IV_LENGTH),
+      { authTagLength: TAG_LENGTH },
+    );
+    decipher.setAuthTag(datos.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH));
+    return gunzipSync(
+      Buffer.concat([
+        decipher.update(datos.subarray(IV_LENGTH + TAG_LENGTH)),
+        decipher.final(),
+      ]),
+    ).toString('utf8');
   }
 
   /** Helper específico para JSON: cifra `JSON.stringify(obj)`. */

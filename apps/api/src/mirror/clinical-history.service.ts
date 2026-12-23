@@ -267,7 +267,7 @@ export class ClinicalHistoryService {
           organizationId,
           patientProfileId,
           hisKey,
-          content: this.crypto.encrypt(JSON.stringify(h)),
+          content: this.crypto.encryptCompressed(JSON.stringify(h)),
         },
       });
       return 'nuevas';
@@ -287,7 +287,7 @@ export class ClinicalHistoryService {
         where: { id: existente.id },
         data: {
           ...datos,
-          content: this.crypto.encrypt(JSON.stringify(h)),
+          content: this.crypto.encryptCompressed(JSON.stringify(h)),
           version: { increment: 1 },
         },
       }),
@@ -407,7 +407,7 @@ export class ClinicalHistoryService {
     });
     if (!fila) throw new NotFoundException('La historia no existe.');
     const historia = JSON.parse(
-      this.crypto.decrypt(fila.content),
+      this.crypto.decryptCompressed(fila.content),
     ) as HistoriaClinicaHis;
     await this.anotar(
       organizationId,

@@ -109,8 +109,10 @@ function armar(o: { encendida?: boolean; citas?: any[] } = {}) {
     $transaction: jest.fn(async (x: any[]) => Promise.all(x)),
   };
   const crypto: any = {
-    encrypt: (t: string) => `cifrado:${Buffer.from(t).toString('base64')}`,
-    decrypt: (t: string) => Buffer.from(t.slice(8), 'base64').toString(),
+    encryptCompressed: (t: string) =>
+      `cifrado:${Buffer.from(t).toString('base64')}`,
+    decryptCompressed: (t: string) =>
+      Buffer.from(t.slice(8), 'base64').toString(),
   };
   const bitacora = { event: jest.fn(async (..._a: any[]) => undefined) };
   const servicio = new ClinicalHistoryService(prisma, crypto, bitacora as any);

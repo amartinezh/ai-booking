@@ -32,6 +32,6 @@ Ambos imponen `timeZone: 'America/Bogota'` por defecto. Aceptan `opts.timeZone` 
 
 ## Tests y build
 
-- API: `pnpm --filter api test` (jest, 120+ tests), `pnpm --filter api build` (nest build).
-- WEB: `pnpm --filter web build` (next build). Para typecheck rápido: `npx tsc --noEmit`.
-- Antes de subir cambios al chatbot/web tocar fechas: correr `pnpm --filter <app> lint` para confirmar que la rule de fechas no detecte regresiones.
+- API: `pnpm --filter api test` (jest), `pnpm --filter api build` (nest build).
+- WEB: `pnpm --filter web build` (next build). Para typecheck rápido: `pnpm --filter web check-types`.
+- Si un cambio toca fechas: correr `node scripts/check-date-rule.mjs` (o con `api`, `web` o `mirror-agent` para una sola app). Solo revisa y es lo que bloquea el CI. `pnpm --filter api lint` lleva `--fix` y puede reformatear archivos ajenos al cambio.

@@ -129,6 +129,47 @@ describe('CryptoService', () => {
     });
   });
 
+  describe('comprimir y cifrar — la historia del hospital', () => {
+    let s: CryptoService;
+    beforeEach(() => {
+      s = conLlave('abcdefghijklmnopqrstuvwxyz123456');
+    });
+
+    it.each([
+      '',
+      'ñ 🔐',
+      JSON.stringify({ texto: 'niega dolor. '.repeat(5000) }),
+    ])('sobrevive el viaje (caso %#)', (texto) => {
+      const c = s.encryptCompressed(texto);
+      expect(c).toMatch(/^z1:[A-Za-z0-9+/=]+$/);
+      expect(s.decryptCompressed(c)).toBe(texto);
+    });
+
+    it('ocupa mucho menos que sin comprimir y no deja ver el texto', () => {
+      const texto = 'paciente refiere cefalea; '.repeat(400);
+      const c = s.encryptCompressed(texto);
+      expect(c.length).toBeLessThan(s.encrypt(texto).length / 5);
+      expect(Buffer.from(c.slice(3), 'base64').toString()).not.toContain(
+        'cefalea',
+      );
+    });
+
+    it('lee también lo guardado antes, sin comprimir', () => {
+      expect(s.decryptCompressed(s.encrypt('vieja'))).toBe('vieja');
+    });
+
+    it('🔒 manipulado, cortado o con otra llave no se lee', () => {
+      const c = s.encryptCompressed('secreto');
+      const datos = Buffer.from(c.slice(3), 'base64');
+      datos[datos.length - 1] ^= 1;
+      const alterado = `z1:${datos.toString('base64')}`;
+      expect(() => s.decryptCompressed(alterado)).toThrow();
+      expect(() => s.decryptCompressed(c.slice(0, 20))).toThrow();
+      const otra = conLlave('ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ');
+      expect(() => otra.decryptCompressed(c)).toThrow();
+    });
+  });
+
   describe('helpers de JSON — así viaja el driverConfig del espejo', () => {
     it('un objeto sobrevive el viaje completo', () => {
       const s = conLlave('abcdefghijklmnopqrstuvwxyz123456');
