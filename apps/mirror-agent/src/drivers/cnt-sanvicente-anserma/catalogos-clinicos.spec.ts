@@ -1,5 +1,5 @@
 import { CATALOGOS_CLINICOS, LIMITES_CATALOGO } from '@agenia/shared';
-import { leerCatalogoClinico } from './catalogos-clinicos';
+import { esFormulable, leerCatalogoClinico } from './catalogos-clinicos';
 
 function conFilas(recordset: unknown[]) {
   const consultas: string[] = [];
@@ -46,6 +46,47 @@ describe('leerCatalogoClinico', () => {
       { codigo: 'A1', nombre: 'LOSARTAN 50 MG TABLETA' },
       { codigo: 'A2', nombre: 'LOSARTAN · 100 MG · TABLETA' },
     ]);
+  });
+
+  it('de medicamentos no sube el almacén ni lo que no tiene nombre', async () => {
+    const filas = [
+      { codigo: 'N02BA001011', nombre: 'ACETAMINOFEN TABLETA 500 MG' },
+      { codigo: ' 115010062', nombre: 'LICUADORA' },
+      { codigo: '103010030', nombre: '0', concentracion: '500 MG/ML' },
+      { codigo: 'N01AK001701', nombre: '.', forma: 'Solución inyectable' },
+    ];
+    expect(
+      await leerCatalogoClinico(conFilas(filas).pool, 'MEDICAMENTO'),
+    ).toEqual([
+      { codigo: 'N02BA001011', nombre: 'ACETAMINOFEN TABLETA 500 MG' },
+    ]);
+    // Los demás catálogos no se filtran.
+    expect(
+      await leerCatalogoClinico(conFilas(filas).pool, 'SERVICIO'),
+    ).toHaveLength(4);
+  });
+
+  it.each([
+    'M0001881', // LOSARTAN 50 MG
+    '041002', // ATORVASTATINA 40 MG
+    '19959761', // ESOMEPRAZOL 20 MG
+    '103010043', // OXITOCINA: grupo de farmacia
+    '103020802', // CARBON ACTIVADO: excepción
+    '115030043', // LANCETAS: los médicos las formulan
+    '9916', // AGUJA PEN INSULINA
+    'CODIGO-NUEVO', // lo desconocido se muestra
+  ])('%s se puede formular', (codigo) => {
+    expect(esFormulable(codigo)).toBe(true);
+  });
+
+  it.each([
+    '101020005', // aceite de motor
+    '103020425', // aguja de sutura
+    '1030301165', // reactivo de laboratorio
+    '111030027', // MONDONGO
+    '11501011287', // KLERAT
+  ])('%s es del almacén', (codigo) => {
+    expect(esFormulable(codigo)).toBe(false);
   });
 
   it('una lectura enorme falla en vez de subirse a medias', async () => {

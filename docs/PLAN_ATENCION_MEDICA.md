@@ -147,7 +147,7 @@ El usuario aprobó M2-M8 tal como se recomendaron. La M6 (conservación) y la M4
 - **El formulario:** los 100 campos de la 870 y los 175 de la 844, en el orden de CNT, con sus obligatorios, opciones, límites y cálculos. Más medicamentos, exámenes, remisiones, interconsultas, incapacidad e indicaciones.
 - **No sale de AgenIA:** no escribe en CNT, no cambia la cita y no le avisa a nadie. La pantalla lo dice arriba siempre.
 - **Encendido por médico (M8):** Espejo → Resumen de la atención → «Atención médica en AgenIA (ensayo)». Nace vacío.
-- **Buscadores:** diagnósticos, servicios y especialidades con permisos ya concedidos. Para los medicamentos TI debe correr `sql/ATENCION_CATALOGOS_PERMISOS_ESEHSVP.sql` (tres columnas de `ARTICULO`, solo lectura, con reversa). Sin eso se escriben a mano.
+- **Buscadores:** diagnósticos, servicios y especialidades con permisos ya concedidos. Los medicamentos usan `sql/ATENCION_CATALOGOS_PERMISOS_ESEHSVP.sql` (tres columnas de `ARTICULO`, solo lectura, con reversa; corrido el 2026-12-22). El agente deja por fuera los artículos del almacén, que CNT guarda en la misma tabla (`MAPEO_HIS.md` §2.10).
 
 **Lo que NO tiene todavía:**
 
