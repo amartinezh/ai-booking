@@ -141,6 +141,25 @@ describe('AgendaMedico', () => {
         expect(screen.getByRole('button', { name: 'Continuar borrador en AgenIA' })).toBeInTheDocument();
     });
 
+    it('con el ensayo, una cita atendida no ofrece empezar la historia propia: la consulta se escribe en «Atender»', () => {
+        const atendida = { attendanceStatus: 'ATTENDED' };
+        const { unmount } = pintar([cita('1', '08:00', atendida), cita('2', '09:00', { ...atendida, origin: 'WHATSAPP' })]);
+        // La del hospital se queda sin nada que ofrecer en el menú: no hay menú.
+        const delHospital = within(renglon('Paciente 1'));
+        expect(delHospital.queryAllByRole('button')).toHaveLength(0);
+        expect(delHospital.getByRole('link', { name: 'Atender (ensayo)' })).toBeInTheDocument();
+        expect(delHospital.getByRole('link', { name: 'Historia del hospital' })).toBeInTheDocument();
+        // En la de AgenIA el menú sigue, por la asistencia.
+        fireEvent.click(screen.getByRole('button', { name: 'Más acciones para Paciente 2' }));
+        expect(screen.getByRole('button', { name: 'Marcar que no asistió' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /historia/i })).toBeNull();
+        unmount();
+        // Sin el ensayo no hay «Atender»: la historia propia sigue a la vista.
+        pintar([cita('1', '08:00', atendida)], { atencionEnsayo: false });
+        fireEvent.click(screen.getByRole('button', { name: 'Iniciar historia' }));
+        expect(f.onHistoriaPropia).toHaveBeenCalledTimes(1);
+    });
+
     it('«Hoy» y «Desde hoy» cambian las fechas y conservan la EPS', () => {
         consulta = 'eps=e1&startDate=2026-01-01';
         pintar([]);

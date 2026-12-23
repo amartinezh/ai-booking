@@ -205,7 +205,9 @@ export default function AgendaMedico({
         const estado = estadoDe(c);
         const { icono: IconoEstado, texto, color } = ESTADOS[estado];
         const vigente = c.status === 'SCHEDULED';
-        const propia = !vigente || estado !== 'ATENDIDA' ? null : !c.clinicalRecord ? 'Iniciar historia' : c.clinicalRecord.status === 'DRAFT' ? 'Continuar borrador' : 'Ver historia firmada';
+        // Con «Atender», la consulta se escribe ahí: la historia propia de antes no se empieza, solo se abre si ya existe.
+        const conPropia = vigente && estado === 'ATENDIDA' && (!atencionEnsayo || c.clinicalRecord);
+        const propia = !conPropia ? null : !c.clinicalRecord ? 'Iniciar historia' : c.clinicalRecord.status === 'DRAFT' ? 'Continuar borrador' : 'Ver historia firmada';
         const enviado = recordatorios[c.id] ?? c.reminderSentAt ?? null;
         const canal = canalDelRecordatorio(c.patient, c.origin);
         const enCurso = ocupada === c.id;
@@ -263,7 +265,7 @@ export default function AgendaMedico({
                                 </button>
                             )}
                             {historia(c, BOTON_ICONO)}
-                            {(estado !== 'ATENDIDA' || !delHospital || (propia && atencionEnsayo)) && (
+                            {estado !== 'ATENDIDA' || !delHospital || (propia && atencionEnsayo) ? (
                                 <MasAcciones nombre={nombreLegible(c.patient.fullName)}>
                                     {propia && atencionEnsayo && (
                                         <button type="button" onClick={() => onHistoriaPropia(c)} className={OPCION}>
@@ -306,6 +308,9 @@ export default function AgendaMedico({
                                         </>
                                     )}
                                 </MasAcciones>
+                            ) : (
+                                // El hueco del menú: los botones quedan en la misma columna que en las demás citas.
+                                <span aria-hidden className="w-10 shrink-0" />
                             )}
                             {enCurso && <Loader2 aria-label="Un momento" className="h-5 w-5 animate-spin text-zinc-600" />}
                         </>
