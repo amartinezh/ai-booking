@@ -34,6 +34,7 @@ import DashboardPage from './page';
 import DashboardClient from './components/DashboardClient';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/session';
+import { getTenantMirrorFlags } from '@/lib/mirror-flags';
 import { SELECT_CITA_INICIO, TOPE_CITAS_INICIO } from '@/lib/dashboard/citas-inicio';
 
 const findMany = prisma.appointment.findMany as jest.Mock;
@@ -116,6 +117,12 @@ describe('Visión General — la consulta de citas', () => {
 
         expect(scheduleSlot.doctorId).toBe('doc-7');
         expect(scheduleSlot.startTime.gte.toISOString()).toBe('2026-10-22T05:00:00.000Z');
+    });
+
+    it('la historia propia de AgenIA solo se ofrece en una clínica sin hospital conectado', async () => {
+        expect(propsDeLaTabla(await abrir())).toMatchObject({ historiaPropia: false });
+        (getTenantMirrorFlags as jest.Mock).mockResolvedValueOnce({ conEspejo: false, conAvisos: false, conAvisosDriver: false });
+        expect(propsDeLaTabla(await abrir())).toMatchObject({ historiaPropia: true });
     });
 
     it('una fecha que no se entiende no rompe la página', async () => {

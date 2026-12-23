@@ -133,6 +133,7 @@ export default async function DashboardPage({
                     tope={TOPE_CITAS_INICIO}
                     historiaDelHospital={historiaDelHospital}
                     atencionEnsayo={atencionEnsayo}
+                    historiaPropia={!conEspejo}
                 />
             </Suspense>
         </div>

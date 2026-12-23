@@ -129,4 +129,13 @@ describe('Historia del hospital en Mi Agenda (docs/PLAN_ATENCION_MEDICA.md, Fase
         pintar('DOCTOR', true);
         expect(screen.getByRole('link', { name: 'Atender (ensayo)' })).toHaveAttribute('href', '/dashboard/atencion/77');
     });
+
+    it('«Iniciar historia» (la propia de AgenIA) solo sale si se lo piden: en una clínica sin hospital', () => {
+        const pintar = (historiaPropia?: boolean) =>
+            render(<DashboardClient role="DOCTOR" epsList={[]} doctorsList={[]} appointments={[cita('77', 'WHATSAPP', 'ATTENDED')]} historiaPropia={historiaPropia} />);
+        pintar();
+        expect(screen.queryByRole('button', { name: 'Iniciar historia' })).toBeNull();
+        pintar(true);
+        expect(screen.getByRole('button', { name: 'Iniciar historia' })).toBeInTheDocument();
+    });
 });

@@ -126,6 +126,7 @@ export default function AgendaMedico({
     tope,
     historiaDelHospital,
     atencionEnsayo,
+    historiaPropia,
     ocupada,
     recordatorios,
     onAsistencia,
@@ -139,6 +140,8 @@ export default function AgendaMedico({
     tope?: number;
     historiaDelHospital: boolean;
     atencionEnsayo: boolean;
+    /** La historia se lleva en AgenIA. Con un hospital conectado no: se lleva allá, y la propia solo se abre si ya existe. */
+    historiaPropia: boolean;
     /** La cita con algo en curso. */
     ocupada: string | null;
     /** Recordatorios enviados desde esta ventana. */
@@ -205,8 +208,7 @@ export default function AgendaMedico({
         const estado = estadoDe(c);
         const { icono: IconoEstado, texto, color } = ESTADOS[estado];
         const vigente = c.status === 'SCHEDULED';
-        // Con «Atender», la consulta se escribe ahí: la historia propia de antes no se empieza, solo se abre si ya existe.
-        const conPropia = vigente && estado === 'ATENDIDA' && (!atencionEnsayo || c.clinicalRecord);
+        const conPropia = vigente && estado === 'ATENDIDA' && (historiaPropia || c.clinicalRecord);
         const propia = !conPropia ? null : !c.clinicalRecord ? 'Iniciar historia' : c.clinicalRecord.status === 'DRAFT' ? 'Continuar borrador' : 'Ver historia firmada';
         const enviado = recordatorios[c.id] ?? c.reminderSentAt ?? null;
         const canal = canalDelRecordatorio(c.patient, c.origin);
@@ -259,15 +261,15 @@ export default function AgendaMedico({
                     {vigente && (
                         <>
                             {atender(c, sigue ? BOTON_LLENO : BOTON_SUAVE)}
-                            {propia && !atencionEnsayo && (
+                            {propia && historiaPropia && (
                                 <button type="button" onClick={() => onHistoriaPropia(c)} className={BOTON_SUAVE}>
                                     <NotebookPen aria-hidden className="h-4 w-4" /> {propia}
                                 </button>
                             )}
                             {historia(c, BOTON_ICONO)}
-                            {estado !== 'ATENDIDA' || !delHospital || (propia && atencionEnsayo) ? (
+                            {estado !== 'ATENDIDA' || !delHospital || (propia && !historiaPropia) ? (
                                 <MasAcciones nombre={nombreLegible(c.patient.fullName)}>
-                                    {propia && atencionEnsayo && (
+                                    {propia && !historiaPropia && (
                                         <button type="button" onClick={() => onHistoriaPropia(c)} className={OPCION}>
                                             <NotebookPen aria-hidden className="h-4 w-4" /> {propia} en AgenIA
                                         </button>

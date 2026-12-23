@@ -41,6 +41,7 @@ const pintar = (citas: never[], extra: object = {}) =>
             hayMas={false}
             historiaDelHospital
             atencionEnsayo
+            historiaPropia={false}
             ocupada={null}
             recordatorios={{}}
             {...f}
@@ -129,34 +130,35 @@ describe('AgendaMedico', () => {
         expect(f.onAsistencia).toHaveBeenCalledWith('2', 'ATTENDED');
     });
 
-    it('sin el ensayo, la historia propia queda a la vista; con él, en el menú', () => {
-        const c = cita('1', '08:00', { attendanceStatus: 'ATTENDED', clinicalRecord: { id: 'r', status: 'DRAFT' } });
-        const { unmount } = pintar([c], { atencionEnsayo: false });
-        fireEvent.click(screen.getByRole('button', { name: 'Continuar borrador' }));
-        expect(f.onHistoriaPropia).toHaveBeenCalledTimes(1);
-        unmount();
-        pintar([c]);
-        expect(screen.queryByRole('button', { name: /borrador/ })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: /Más acciones/ }));
-        expect(screen.getByRole('button', { name: 'Continuar borrador en AgenIA' })).toBeInTheDocument();
+    it('sin hospital, la historia propia queda a la vista: empezarla o seguirla', () => {
+        const atendida = { origin: 'WHATSAPP', attendanceStatus: 'ATTENDED' };
+        pintar([cita('1', '08:00', atendida), cita('2', '09:00', { ...atendida, clinicalRecord: { id: 'r', status: 'DRAFT' } })], {
+            atencionEnsayo: false,
+            historiaPropia: true,
+        });
+        fireEvent.click(within(renglon('Paciente 1')).getByRole('button', { name: 'Iniciar historia' }));
+        fireEvent.click(within(renglon('Paciente 2')).getByRole('button', { name: 'Continuar borrador' }));
+        expect(f.onHistoriaPropia).toHaveBeenCalledTimes(2);
     });
 
-    it('con el ensayo, una cita atendida no ofrece empezar la historia propia: la consulta se escribe en «Atender»', () => {
+    it.each([true, false])('con hospital no se empieza una historia propia (en el ensayo: %s)', (atencionEnsayo) => {
         const atendida = { attendanceStatus: 'ATTENDED' };
-        const { unmount } = pintar([cita('1', '08:00', atendida), cita('2', '09:00', { ...atendida, origin: 'WHATSAPP' })]);
+        pintar([cita('1', '08:00', atendida), cita('2', '09:00', { ...atendida, origin: 'WHATSAPP' })], { atencionEnsayo });
         // La del hospital se queda sin nada que ofrecer en el menú: no hay menú.
         const delHospital = within(renglon('Paciente 1'));
         expect(delHospital.queryAllByRole('button')).toHaveLength(0);
-        expect(delHospital.getByRole('link', { name: 'Atender (ensayo)' })).toBeInTheDocument();
         expect(delHospital.getByRole('link', { name: 'Historia del hospital' })).toBeInTheDocument();
         // En la de AgenIA el menú sigue, por la asistencia.
         fireEvent.click(screen.getByRole('button', { name: 'Más acciones para Paciente 2' }));
         expect(screen.getByRole('button', { name: 'Marcar que no asistió' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /historia/i })).toBeNull();
-        unmount();
-        // Sin el ensayo no hay «Atender»: la historia propia sigue a la vista.
-        pintar([cita('1', '08:00', atendida)], { atencionEnsayo: false });
-        fireEvent.click(screen.getByRole('button', { name: 'Iniciar historia' }));
+    });
+
+    it('con hospital, una historia propia que ya exista se abre desde el menú', () => {
+        pintar([cita('1', '08:00', { attendanceStatus: 'ATTENDED', clinicalRecord: { id: 'r', status: 'DRAFT' } })]);
+        expect(screen.queryByRole('button', { name: /borrador/ })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Más acciones/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Continuar borrador en AgenIA' }));
         expect(f.onHistoriaPropia).toHaveBeenCalledTimes(1);
     });
 

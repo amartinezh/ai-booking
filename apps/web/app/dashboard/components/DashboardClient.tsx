@@ -56,6 +56,7 @@ export default function DashboardClient({
     tope,
     historiaDelHospital = false,
     atencionEnsayo = false,
+    historiaPropia = false,
 }: {
     appointments: DashboardAppointment[],
     epsList: { id: string; name: string }[],
@@ -70,6 +71,8 @@ export default function DashboardClient({
     historiaDelHospital?: boolean,
     /** El médico está en el ensayo de la atención en AgenIA (Fase 2 del mismo plan). */
     atencionEnsayo?: boolean,
+    /** La clínica no está conectada a un hospital: el médico lleva la historia en AgenIA. */
+    historiaPropia?: boolean,
 }) {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -154,6 +157,7 @@ export default function DashboardClient({
                     tope={tope}
                     historiaDelHospital={historiaDelHospital}
                     atencionEnsayo={atencionEnsayo}
+                    historiaPropia={historiaPropia}
                     ocupada={loadingId ?? reminderLoadingId}
                     recordatorios={localReminderSentAt}
                     onAsistencia={handleAttendance}
