@@ -111,6 +111,9 @@ AGENIA_SYNC_PASSWORD='...' \
 # Catálogos para la atención médica (Fase 2)
 AGENIA_SYNC_PASSWORD='...' \
   pnpm --filter @agenia/database exec tsx ../../apps/mirror-agent/local-his-mock/probar-catalogos.ts
+# Seguimiento de crónicos (docs/PLAN_CRONICOS.md)
+AGENIA_SYNC_PASSWORD='...' \
+  pnpm --filter @agenia/database exec tsx ../../apps/mirror-agent/local-his-mock/probar-cronicos.ts
 ```
 
 Termina en «Todo bien.» o dice qué revisión falló.

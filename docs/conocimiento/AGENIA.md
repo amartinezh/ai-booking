@@ -4,7 +4,7 @@
 >
 > **Regla obligatoria.** Todo ajuste o mejora del sistema actualiza este archivo **en el mismo commit**: lo que cambió en la pantalla o en el comportamiento, y una línea en la [bitácora](#parte-3--bitácora-de-cambios). Lo vigilan el gancho `commit-msg` del repositorio y el CI. Cómo editarlo y el formato de la Parte 1: [README.md](README.md) de esta carpeta.
 
-**Última actualización:** 2026-12-22
+**Última actualización:** 2026-12-23
 
 ## Contenido
 
@@ -778,6 +778,82 @@ La pantalla dice la causa (en cola, en reintento, rendida). Revisa la Bandeja de
 ##### La búsqueda por nombre no encuentra a nadie.
 
 Escribe al menos nombre y apellido. Las tildes y mayúsculas no importan.
+
+### 🫀 Seguimiento de crónicos {#cronicos}
+
+- **Ruta:** `/dashboard/cronicos`
+- **Resumen:** Quién lleva más de 3 meses sin control de crónicos y a quién le faltan exámenes de los últimos 6 meses.
+- **Disponibilidad:** Solo aparece en clínicas conectadas al hospital de Anserma, y solo para el administrador.
+- **Relacionados:** [Padrón EPS](#padron), [Rastreo de paciente](#rastreo), [Espejo con el HIS](#espejo)
+- **Palabras clave:** hipertensión, diabetes, enfermedad renal, HTA, Anexo 5, Nueva EPS, laboratorio, glicosilada, creatinina, riesgo cardiovascular, pacientes atrasados, control vencido
+
+#### Para qué sirve
+
+Las EPS piden que cada paciente con hipertensión, diabetes o enfermedad renal tenga un control cada 3 meses y exámenes cada 6. Esta pantalla toma el listado de la EPS, lo compara con lo que hay en el sistema del hospital y arma la lista de las personas que hay que llamar. Solo consulta: no le escribe a ningún paciente, no agenda y no cambia nada en el hospital.
+
+#### Paso a paso
+
+##### Cargar el listado de la EPS
+
+1. Pulsa «Cargar un listado».
+2. Escribe el nombre del listado, por ejemplo Nueva EPS.
+3. Elige el archivo en Excel o CSV. Un PDF no sirve: pídelo en Excel.
+4. Revisa cuántas personas entran, cuántas quedan por fuera y qué columnas no se encontraron.
+5. Pulsa «Cargar listado».
+
+> 💡 Si usas el nombre de un listado que ya existe, lo reemplaza completo. Se conservan los exámenes elegidos y lo que el hospital ya había respondido.
+
+##### Sacar la lista para llamar
+
+1. Recarga la página hasta que desaparezca el aviso de personas por consultar en el hospital. Empieza en unos 10 minutos y tarda según el tamaño del listado.
+2. Elige un filtro, por ejemplo «Sin control en 3 meses».
+3. Marca «Solo sin cita próxima» para no llamar a quien ya tiene una cita en AgenIA.
+4. Pulsa «Descargar en Excel».
+
+##### Elegir los exámenes que se exigen
+
+1. Abre «Exámenes que se exigen cada 6 meses».
+2. Marca o desmarca cada examen. Se guarda al momento y debe quedar al menos uno.
+
+#### Qué ves en la pantalla
+
+- **Sin control en 3 meses:** Personas con el control vencido o sin ningún control registrado.
+- **Con exámenes pendientes:** Les falta al menos uno de los exámenes elegidos.
+- **Ordenados y sin hacer:** El médico pidió el examen en los últimos 6 meses y no figura hecho.
+- **Revisar primero:** El listado trae un valor preocupante: presión de 180/110 o más, glicosilada de 9 o más en diabéticos, o filtración renal menor de 60 sin enfermedad renal. No es un diagnóstico; lo confirma un médico.
+- **Según el hospital o según el listado:** De dónde salió la fecha del último control. Se usa la más reciente.
+
+#### Preguntas frecuentes
+
+##### ¿Qué cuenta como control?
+
+Una atención que el médico escribió en el hospital con el formato de control de crónicos. Una consulta de medicina general no cuenta. También vale la fecha de control que trae el listado de la EPS, si es más reciente.
+
+##### ¿Cuándo se da un examen por hecho?
+
+Cuando el laboratorio del hospital lo validó, o cuando el listado de la EPS trae su fecha. Si el paciente se lo hizo en otro laboratorio, o el resultado no pasó al sistema del hospital, sale como no hecho: confírmalo antes de decirle que le falta.
+
+##### ¿Cada cuánto se actualiza?
+
+Una vez al día se vuelve a preguntar por cada persona en el hospital. Los 3 y los 6 meses se cuentan siempre hasta hoy.
+
+##### ¿Quién puede ver esta información?
+
+Solo el administrador. Cada vez que alguien la abre, la descarga, la carga o la borra queda en la Actividad de usuarios.
+
+#### Si algo no sale bien
+
+##### Dice que faltan personas por consultar y el número no baja.
+
+El agente del hospital consulta 40 personas cada medio minuto. Si pasan 20 minutos sin cambios, revisa el semáforo del agente en Espejo con el HIS.
+
+##### Dice que falta el permiso del hospital para leer el laboratorio.
+
+El equipo de sistemas del hospital debe correr un script que entrega AgenIA. Mientras tanto, los exámenes hechos salen solo del listado de la EPS y puede haber personas que ya se los hicieron.
+
+##### No se encuentra la columna del documento.
+
+Revisa que el archivo tenga una fila de encabezados y una columna llamada Documento, Cédula o Número de identificación.
 
 ## Categoría: Comunicación con pacientes {#comunicacion}
 
@@ -2787,7 +2863,7 @@ La zona horaria de referencia es `America/Bogota` (cada clínica puede tener la 
 
 | Rol | Quién es | Qué ve en el panel |
 |---|---|---|
-| `ORG_ADMIN` · Administrador del Hospital | Administra la clínica | Todo el menú de la Parte 1, en los cinco grupos. Con espejo: también Espejo con el HIS y Bandeja de sincronización; con el driver de avisos: Avisos masivos; con el resumen de la atención: Envíos de documentos. Es el único que ve el Centro de ayuda. |
+| `ORG_ADMIN` · Administrador del Hospital | Administra la clínica | Todo el menú de la Parte 1, en los cinco grupos. Con espejo: también Espejo con el HIS y Bandeja de sincronización; con el driver de avisos: Avisos masivos y Seguimiento de crónicos (§5.11); con el resumen de la atención: Envíos de documentos. Es el único que ve el Centro de ayuda. |
 | `BOOKING_AGENT` · Agente de Reservas | Agenda en ventanilla o por teléfono | Visión General, Agendamiento, Solicitudes de más citas, Caja Negra, Rastreo de paciente y Soporte y ayuda (el Límite de citas es solo del administrador); con espejo, la Bandeja; con el driver de avisos, Avisos masivos; con el resumen de la atención, Envíos de documentos. Puede estar acotado a una EPS o a un médico (`AgentProfile`). |
 | `DOCTOR` · Médico | Atiende | Mi Agenda (sus citas; con la historia del hospital encendida, el botón «Historia del hospital» en cada una, §5.9; si está en el ensayo, también «Atender (ensayo)», §5.10), Rastreo de paciente (solo pacientes con cita suya) y Soporte y ayuda. |
 | `PATIENT` · Paciente | Persona con cuenta en el panel | Mis Citas Programadas y Soporte y ayuda. |
@@ -3171,6 +3247,19 @@ Fase 2 de `docs/PLAN_ATENCION_MEDICA.md`. El médico llena en AgenIA la consulta
 - **Borrado**: un paciente o una cita con atención no se puede borrar. Borrar la clínica entera la incluye.
 - **Orden de despliegue**: migración `20261222180000_atencion_medica_ensayo` → API → agente → web.
 
+### 5.11 Seguimiento de crónicos (2026-12-23)
+
+Etapa 1 de `docs/PLAN_CRONICOS.md`: la lista de quién se quedó sin control o sin exámenes. **Solo lee**: no escribe en el HIS ni le escribe al paciente.
+
+- **Encendido**: no tiene interruptor. Sin listados cargados el agente no consulta nada; borrar el último apaga la lectura.
+- **Quién**: solo el administrador de una clínica con el espejo de Anserma encendido (`/dashboard/cronicos`, API `/chronic-followup/lists`).
+- **Datos**: `ChronicList` (nombre y exámenes exigidos) y `ChronicPatient` (lo del listado y lo del hospital, cifrados; el documento en claro, para buscar). El archivo de la EPS se lee en el navegador y no se guarda. Los listados no se purgan solos: se borran en la pantalla.
+- **Agente** (`syncChronicFollowup`, `cronicos.ts` del driver): tandas de 40 personas cada 30 s mientras falte alguien; al día, una pregunta cada 10 min. Cada persona se repasa a las 20 horas. Mira 24 meses atrás y trae solo fechas: último control (plantilla 844), cuándo se ordenó cada examen y cuándo lo validó el laboratorio.
+- **Permiso**: los exámenes hechos necesitan `sql/CRONICOS_LABORATORIO_PERMISOS_ESEHSVP.sql` (4 columnas de `LABO_ADMINEXAMEN`, sin resultados). Sin él, lo demás se lee igual y la pantalla lo avisa.
+- **Reglas** (`packages/shared/src/cronicos.ts`): control 3 meses, exámenes 6; gana la fecha más nueva entre hospital y listado; una fecha futura no cuenta. Ordena por valores preocupantes y luego por tiempo sin control.
+- **Actividad de usuarios**: ver, cargar, descargar, cambiar exámenes y borrar (`CHRONIC_LIST_*`), con el nombre del listado y cuántas personas, sin documentos.
+- **Orden de despliegue**: migración `20261223120000_seguimiento_cronicos` → API → web → agente.
+
 ## 6. Otras pantallas y páginas públicas
 
 - **Agendamiento** (`/dashboard/agendamiento`, Agente de Reservas): agendar a mano para un paciente, con las mismas barreras de EPS y régimen que el asistente pero sin límite de citas. Respeta el alcance del agente (EPS o médico asignado). Agendar, cambiar la fecha o el médico (aviso), corregir la EPS o el nombre y escribirle al paciente desde aquí queda en la Actividad de usuarios con quién lo hizo y qué cita fue (del mensaje solo el canal y su largo, no el texto: la bitácora no se purga y las conversaciones sí).
@@ -3202,6 +3291,7 @@ Fase 2 de `docs/PLAN_ATENCION_MEDICA.md`. El médico llena en AgenIA la consulta
 | Agente del hospital | Servidor del hospital | cada vuelta (minutos) | Eventos en las dos direcciones, latido, barrido de agenda; reconciliación diaria. |
 | Lectura del resumen de la atención | Servidor del hospital (agente) | 5 min | Solo con «Leer del hospital» encendido: lee las historias terminadas de los servicios marcados (§5.8). |
 | Envío del resumen de la atención | API | 2 min | Solo con «Enviar» encendido (en modo prueba; a los pacientes, solo con el piloto aprobado y sin números del equipo) y de 7 a 20 h: aviso por Telegram (si el paciente lo usa) o WhatsApp con el botón «Recibir mis documentos», y el correo con el PDF protegido si el paciente tiene uno propio (§5.8). |
+| Seguimiento de crónicos | Servidor del hospital (agente) | 30 s mientras falte alguien; si no, 10 min | Solo con un listado cargado: último control y fechas de exámenes de cada persona, una vez al día (§5.11). |
 | Vigía del servidor | Servidor (cron del sistema) | 1 min | §8. |
 
 ## 8. Monitoreo y alertas técnicas
@@ -3317,6 +3407,7 @@ Configuración (`/dashboard/configuracion`, solo el administrador) tiene un Resu
 | `docs/PLAN_TELEGRAM.md` · `docs/ENCENDIDO_TELEGRAM.md` | Canal de Telegram. |
 | `docs/PLAN_AGENDA_HUECOS.md` | Agenda armada con los huecos del HIS. |
 | `docs/PLAN_ATENCION_MEDICA.md` | Que el médico registre en AgenIA la atención completa (plantilla, medicamentos, exámenes, remisión, incapacidad) en espejo con CNT. Construidas la Fase 1 (ver la historia del hospital, §5.9) y la Fase 2 en ensayo (el formulario, §5.10); escribir en CNT depende de la captura en `PRUEBAS` y de los scripts de solo lectura de la Fase 0 (`docs/drivers/cnt-sanvicente-anserma/sql/ATENCION_CNT_*`) |
+| `docs/PLAN_CRONICOS.md` | Seguimiento de pacientes crónicos: reglas del hospital, etapas, permiso de TI y lo que falta decidir. |
 | `docs/PLAN_RESUMEN_ATENCION.md` | Resumen de la atención y sus documentos (fórmula, órdenes de exámenes, remisión, incapacidad) en PDF e imagen para imprimir, por WhatsApp, Telegram y correo, cuando el médico termina la historia clínica en el HIS. Fase 0 con las consultas de solo lectura del driver. Fase 1 (lectura en sombra y revisión contra el HIS), Fase 2 (documentos en PDF e imagen y página del paciente con enlaces de prueba) Fase 3 (correo) y Fase 4 (WhatsApp y Telegram, con la baja escrita), todas en modo prueba y construidas el 2026-11-01 (§5.8); faltan la prueba real, los rebotes del correo y el piloto. |
 | `docs/PLAN_ALERTAS_TECNICAS.md` · `docs/ALERTAS_TECNICAS.md` | Alertas técnicas por Telegram y vigía del servidor. |
 | `docs/PLAN_BOT_SOPORTE.md` · `docs/ASISTENTE_SOPORTE.md` | Asistente de soporte por Telegram para el personal de las clínicas: el plan y su operación (paso a producción, piloto, apagarlo). |
@@ -3363,6 +3454,7 @@ Comunicados de la clínica por WhatsApp (`/dashboard/mensajes-masivos`, solo ORG
 
 Una línea por ajuste o mejora, la más reciente arriba: fecha, qué cambió para quien usa el sistema y el commit si lo hay.
 
+- **2026-12-23** — Nueva pantalla «Seguimiento de crónicos» para el administrador: carga el listado de la EPS, lo compara con el hospital y dice quién lleva más de 3 meses sin control y a quién le faltan exámenes de los últimos 6, con descarga en Excel para llamar. No le escribe a nadie. Para saber qué exámenes ya se hicieron, el hospital debe correr un script de permisos.
 - **2026-12-22** — Atención médica: el médico ve arriba las alergias y los resultados de exámenes que ya están escritos en la historia del hospital, y al formular sale un aviso si el medicamento puede chocar con una alergia. Solo avisa. Los informes del laboratorio todavía no se traen: falta que el hospital diga dónde están.
 - **2026-12-22** — Historia del hospital para el médico: se guarda comprimida, además de cifrada. El día que se encendió, las copias de seguridad pasaron de 56 a 470 MB. Las ya guardadas se comprimen solas en segundo plano. El médico la ve igual.
 - **2026-12-22** — Atención médica en AgenIA (ensayo): el buscador de medicamentos ya no muestra los artículos del almacén del hospital (repuestos, alimentos, papelería), que CNT guarda en la misma lista. Siguen saliendo las tiras, lancetas y demás insumos que los médicos formulan.

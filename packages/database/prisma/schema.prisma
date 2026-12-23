@@ -56,6 +56,8 @@ model Organization {
   attentionSummaryOptOuts AttentionSummaryOptOut[]
   clinicalHistoryRecords  ClinicalHistoryRecord[]
   clinicalHistorySyncs    ClinicalHistorySync[]
+  chronicLists            ChronicList[]
+  chronicPatients         ChronicPatient[]
   clinicalAttentions      ClinicalAttention[]
   clinicalCatalogItems    ClinicalCatalogItem[]
   clinicalCatalogSyncs    ClinicalCatalogSync[]
@@ -1475,6 +1477,43 @@ model ClinicalHistorySync {
   syncedAt         DateTime
 
   @@index([organizationId])
+}
+
+// 🫀 Seguimiento de pacientes crónicos (docs/PLAN_CRONICOS.md): el listado que
+// manda una EPS. Uno por nombre: cargar otro con el mismo nombre lo reemplaza.
+model ChronicList {
+  id              String       @id @default(uuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String
+  // Exámenes que se exigen cada 6 meses; null = todos (`leerExamenesExigidos`).
+  requiredExams   Json?
+  createdByUserId String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  patients ChronicPatient[]
+
+  @@unique([organizationId, name])
+}
+
+// Una persona del listado. Solo el documento va en claro (para consultarla en el
+// HIS); nombre, celular, diagnósticos y exámenes van cifrados en `listData`, y lo
+// que respondió el HIS en `hisData`.
+model ChronicPatient {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  listId         String
+  list           ChronicList  @relation(fields: [listId], references: [id], onDelete: Cascade)
+  document       String
+  listData       String       @db.Text
+  hisData        String?      @db.Text
+  hisSyncedAt    DateTime?
+
+  @@unique([listId, document])
+  @@index([organizationId, document])
+  @@index([organizationId, hisSyncedAt])
 }
 
 // 🩺 Una atención que el médico escribe en AgenIA (docs/PLAN_ATENCION_MEDICA.md,

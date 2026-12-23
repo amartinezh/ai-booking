@@ -23,6 +23,7 @@ import {
   isAppointmentImportCapable,
   isAttentionSummaryCapable,
   isClinicalCatalogCapable,
+  isChronicFollowupCapable,
   isPatientHistoryCapable,
   isNoticeRosterCapable,
   isPatientLookupCapable,
@@ -551,6 +552,30 @@ export class MirrorEngine {
       }
     }
     return r;
+  }
+
+  /**
+   * Una vuelta del seguimiento de crónicos (docs/PLAN_CRONICOS.md). El servidor
+   * dice por quiénes preguntar; sin listados cargados, por nadie y no se toca el
+   * HIS.
+   */
+  async syncChronicFollowup(): Promise<{
+    consultados: number;
+    laboratorioLeido: boolean;
+  }> {
+    const nada = { consultados: 0, laboratorioLeido: true };
+    if (!isChronicFollowupCapable(this.driver)) return nada;
+    const estado = await this.api.getChronicFollowupState();
+    if (!estado.leer || estado.documentos.length === 0) return nada;
+    const leido = await this.driver.fetchChronicFollowup({
+      documentos: estado.documentos,
+      desde: estado.desde,
+    });
+    await this.api.pushChronicFollowup(leido);
+    return {
+      consultados: leido.pacientes.length,
+      laboratorioLeido: leido.laboratorioLeido,
+    };
   }
 
   /**

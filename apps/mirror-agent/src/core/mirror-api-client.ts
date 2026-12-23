@@ -21,6 +21,8 @@ import type {
   HisLookupResultOutput,
   CatalogoClinicoInput,
   EstadoCatalogosAgente,
+  CronicosInput,
+  EstadoCronicosAgente,
   EstadoHistoriaAgente,
   EstadoResumenesAgente,
   HistoriaClinicaInput,
@@ -71,6 +73,11 @@ export interface MirrorApiClient {
   pushClinicalHistory(
     input: HistoriaClinicaInput,
   ): Promise<HistoriaClinicaResult>;
+  /** Seguimiento de crónicos (docs/PLAN_CRONICOS.md). Sin listados, a nadie. */
+  getChronicFollowupState(): Promise<EstadoCronicosAgente>;
+  pushChronicFollowup(
+    input: CronicosInput,
+  ): Promise<{ guardados: number; rechazados: number }>;
   /** Catálogos para la atención médica (docs/PLAN_ATENCION_MEDICA.md, Fase 2). */
   getClinicalCatalogsState(): Promise<EstadoCatalogosAgente>;
   pushClinicalCatalog(
@@ -291,6 +298,16 @@ export class HttpMirrorApiClient implements MirrorApiClient {
     input: HistoriaClinicaInput,
   ): Promise<HistoriaClinicaResult> {
     return this.request('POST', '/mirror/clinical-history', input);
+  }
+
+  getChronicFollowupState(): Promise<EstadoCronicosAgente> {
+    return this.request('GET', '/mirror/chronic-followup/state');
+  }
+
+  pushChronicFollowup(
+    input: CronicosInput,
+  ): Promise<{ guardados: number; rechazados: number }> {
+    return this.request('POST', '/mirror/chronic-followup', input);
   }
 
   getClinicalCatalogsState(): Promise<EstadoCatalogosAgente> {

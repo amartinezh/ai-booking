@@ -27,6 +27,8 @@ import { ClinicalHistoryCompactService } from './clinical-history-compact.servic
 import { ClinicalHistoryController } from './clinical-history.controller';
 import { ClinicalAttentionService } from './clinical-attention.service';
 import { ClinicalAttentionController } from './clinical-attention.controller';
+import { ChronicFollowupController } from './chronic-followup.controller';
+import { ChronicFollowupService } from './chronic-followup.service';
 import { ClinicalCatalogService } from './clinical-catalog.service';
 import { AttentionSummaryReviewController } from './attention-summary-review.controller';
 import { SyncAlertsController } from './sync-alerts.controller';
@@ -52,6 +54,7 @@ import { SyncAlertsController } from './sync-alerts.controller';
     AttentionSummaryReviewController,
     ClinicalHistoryController,
     ClinicalAttentionController,
+    ChronicFollowupController,
     SyncAlertsController,
   ],
   providers: [
@@ -94,6 +97,8 @@ import { SyncAlertsController } from './sync-alerts.controller';
     ClinicalHistoryCompactService,
     ClinicalAttentionService,
     ClinicalCatalogService,
+    // 🫀 Seguimiento de crónicos (docs/PLAN_CRONICOS.md): solo lee del HIS.
+    ChronicFollowupService,
   ],
   exports: [
     MirrorApplyService,

@@ -124,8 +124,8 @@ describe('getMenusForRole', () => {
     for (const href of antes) {
       expect(menus.some((m) => m.href === href)).toBe(true);
     }
-    // Espejo, Bandeja de sincronización y Avisos.
-    expect(menus).toHaveLength(antes.length + 3);
+    // Espejo, Bandeja de sincronización, Avisos y Seguimiento de crónicos.
+    expect(menus).toHaveLength(antes.length + 4);
   });
 
   it('no duplica Avisos si getMenusForRole se llama varias veces con conAvisos=true', () => {
@@ -491,6 +491,19 @@ describe('Mensajes masivos (docs/PLAN_MENSAJES_MASIVOS.md)', () => {
   });
 });
 
+describe('Seguimiento de crónicos (docs/PLAN_CRONICOS.md)', () => {
+  const tiene = (rol: UserRole, o = {}) =>
+    getMenusForRole(rol, o).some((m) => m.href === '/dashboard/cronicos');
+
+  it('solo el administrador, y solo con el driver de Anserma', () => {
+    expect(tiene('ORG_ADMIN', { conAvisosDriver: true })).toBe(true);
+    expect(tiene('ORG_ADMIN')).toBe(false);
+    expect(tiene('ORG_ADMIN', { conEspejo: true })).toBe(false);
+    for (const rol of ['BOOKING_AGENT', 'DOCTOR', 'PATIENT', 'GENERAL_OBSERVER'] as const)
+      expect(tiene(rol, { conEspejo: true, conAvisosDriver: true })).toBe(false);
+  });
+});
+
 describe('Grupos del menú (docs/PLAN_NAVEGACION.md §4)', () => {
   const ROLES: UserRole[] = [
     'PATIENT',
@@ -515,6 +528,7 @@ describe('Grupos del menú (docs/PLAN_NAVEGACION.md §4)', () => {
       '/dashboard/solicitudes-alta',
       '/dashboard/auditoria',
       '/dashboard/rastreo',
+      '/dashboard/cronicos',
       '/dashboard/mensajes-masivos',
       '/dashboard/espejo/avisos',
       '/dashboard/espejo/resumen-atencion/envios',
@@ -663,6 +677,7 @@ describe('Accesos rápidos de la Visión General (N10)', () => {
       'Solicitudes de alta',
       'Caja Negra (Auditoría)',
       'Rastreo de paciente',
+      'Seguimiento de crónicos',
     ]);
     expect(items[0].badge).toBe(4);
   });

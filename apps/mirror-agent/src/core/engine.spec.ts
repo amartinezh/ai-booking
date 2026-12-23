@@ -96,6 +96,8 @@ describe('MirrorEngine', () => {
       pushClinicalHistory: jest.fn(),
       getClinicalCatalogsState: jest.fn(),
       pushClinicalCatalog: jest.fn(),
+      getChronicFollowupState: jest.fn(),
+      pushChronicFollowup: jest.fn(),
       getRuralZoneState: jest.fn(),
       pushRuralZoneBatch: jest.fn(),
     };
@@ -1271,6 +1273,8 @@ describe('MirrorEngine — arranque, detección de cambios y latido', () => {
       pushClinicalHistory: jest.fn(),
       getClinicalCatalogsState: jest.fn(),
       pushClinicalCatalog: jest.fn(),
+      getChronicFollowupState: jest.fn(),
+      pushChronicFollowup: jest.fn(),
       getRuralZoneState: jest.fn(),
       pushRuralZoneBatch: jest.fn(),
     };
@@ -1702,6 +1706,63 @@ describe('MirrorEngine — arranque, detección de cambios y latido', () => {
         rechazadas: 1,
         primerProblema: 'historia 1: tipo de historia inválido',
       });
+    });
+  });
+
+  // `syncChronicFollowup` — seguimiento de crónicos (docs/PLAN_CRONICOS.md).
+  describe('syncChronicFollowup', () => {
+    const leido = {
+      laboratorioLeido: false,
+      pacientes: [{ documento: '1', ultimoControl: null, examenes: {} }],
+    };
+    let leer: jest.Mock;
+    beforeEach(() => {
+      leer = jest.fn(async () => leido);
+      (driver as unknown as Record<string, unknown>).fetchChronicFollowup =
+        leer;
+    });
+
+    it('sin nadie por consultar no toca el HIS; un driver sin la capacidad ni pregunta', async () => {
+      api.getChronicFollowupState.mockResolvedValue({
+        leer: false,
+        documentos: [],
+        desde: '2024-12-23',
+      });
+      await engine.syncChronicFollowup();
+      expect(leer).not.toHaveBeenCalled();
+      api.getChronicFollowupState.mockClear();
+      delete (driver as unknown as Record<string, unknown>)
+        .fetchChronicFollowup;
+      await engine.syncChronicFollowup();
+      expect(api.getChronicFollowupState).not.toHaveBeenCalled();
+    });
+
+    it('lee lo que le piden y lo entrega tal cual', async () => {
+      api.getChronicFollowupState.mockResolvedValue({
+        leer: true,
+        documentos: ['1'],
+        desde: '2024-12-23',
+      });
+      await expect(engine.syncChronicFollowup()).resolves.toEqual({
+        consultados: 1,
+        laboratorioLeido: false,
+      });
+      expect(leer).toHaveBeenCalledWith({
+        documentos: ['1'],
+        desde: '2024-12-23',
+      });
+      expect(api.pushChronicFollowup).toHaveBeenCalledWith(leido);
+    });
+
+    it('si el HIS falla no se entrega nada: se reintenta en la siguiente vuelta', async () => {
+      api.getChronicFollowupState.mockResolvedValue({
+        leer: true,
+        documentos: ['1'],
+        desde: '2024-12-23',
+      });
+      leer.mockRejectedValue(new Error('timeout'));
+      await expect(engine.syncChronicFollowup()).rejects.toThrow('timeout');
+      expect(api.pushChronicFollowup).not.toHaveBeenCalled();
     });
   });
 

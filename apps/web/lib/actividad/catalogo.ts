@@ -181,6 +181,13 @@ export const ACCIONES_DE_LA_BITACORA: Record<string, AccionDeLaBitacora> = {
     CLINICAL_RECORD_ADDENDUM: { categoria: 'HISTORIA', titulo: 'Agregó una nota aclaratoria a una historia clínica' },
     // La historia del hospital (docs/PLAN_ATENCION_MEDICA.md): la anota la API.
     CLINICAL_HISTORY_VIEWED: { categoria: 'HISTORIA', titulo: 'Consultó la historia del hospital de un paciente', mensaje: true },
+    // Seguimiento de crónicos (docs/PLAN_CRONICOS.md): la anota la API. `aviso` en lo
+    // que saca datos de salud del sistema o los borra.
+    CHRONIC_LIST_UPLOADED: { categoria: 'HISTORIA', titulo: 'Cargó un listado de pacientes crónicos', mensaje: true, aviso: true },
+    CHRONIC_LIST_VIEWED: { categoria: 'HISTORIA', titulo: 'Consultó el seguimiento de crónicos', mensaje: true },
+    CHRONIC_LIST_EXPORTED: { categoria: 'HISTORIA', titulo: 'Descargó a Excel el seguimiento de crónicos', mensaje: true, aviso: true },
+    CHRONIC_LIST_CONFIG_CHANGED: { categoria: 'HISTORIA', titulo: 'Cambió los exámenes exigidos a los crónicos', mensaje: true },
+    CHRONIC_LIST_DELETED: { categoria: 'HISTORIA', titulo: 'Borró un listado de pacientes crónicos', mensaje: true, aviso: true },
     // La atención escrita en AgenIA, en ensayo (Fase 2 del mismo plan): también la anota la API.
     CLINICAL_ATTENTION_STARTED: { categoria: 'HISTORIA', titulo: 'Empezó una atención de ensayo', mensaje: true },
     CLINICAL_ATTENTION_OPENED: { categoria: 'HISTORIA', titulo: 'Abrió una atención de ensayo', mensaje: true },

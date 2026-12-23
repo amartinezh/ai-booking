@@ -18,12 +18,14 @@ import {
   detectarAtencionesTerminadas,
   leerResumenesDeAtencion,
 } from './resumen-atencion';
+import { leerCronicos } from './cronicos';
 import { leerHistoriaDelPaciente } from './historia-clinica';
 import { leerCatalogoClinico } from './catalogos-clinicos';
 import type {
   CatalogoClinico,
   RenglonCatalogo,
   CampoPlantillaResumen,
+  CronicosInput,
   HistoriaClinicaHis,
   ResumenAtencionHis,
 } from '@agenia/shared';
@@ -1451,6 +1453,14 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
     limite: number;
   }): Promise<HistoriaClinicaHis[]> {
     return leerHistoriaDelPaciente(this.requirePool(), this.timeZone, p);
+  }
+
+  /** Seguimiento de crónicos (docs/PLAN_CRONICOS.md): solo fechas. */
+  async fetchChronicFollowup(p: {
+    documentos: string[];
+    desde: string;
+  }): Promise<CronicosInput> {
+    return leerCronicos(this.requirePool(), p);
   }
 
   /** Catálogos para la atención médica (docs/PLAN_ATENCION_MEDICA.md, Fase 2). */

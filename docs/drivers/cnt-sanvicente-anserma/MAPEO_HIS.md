@@ -1134,3 +1134,16 @@ Datos limpios: [`plantillas-reglas-real.tsv`](plantillas-reglas-real.tsv), 50 pl
 
 - **Preguntas para un médico del hospital:** qué trae CNT de la consulta anterior, y qué pasa si un valor se sale del rango.
 - **El orden exacto de lo que escribe CNT:** los 9 casos de la captura en `PRUEBAS`. Nadie los ha hecho: las corridas que hay solo tienen la foto inicial, y quien corre los scripts no tiene CNT instalado; hace falta alguien del hospital. El cargo de admisión debe estar hecho **antes** de la foto.
+
+## §2.11 · Laboratorio y control de crónicos (2026-12-23)
+
+Para [`docs/PLAN_CRONICOS.md`](../../PLAN_CRONICOS.md). Fuente: `ResultadoHI-R7.rpt` (script `sql/LABORATORIO_RESULTADOS_SOLO_LECTURA.sql`).
+
+- **`LABO_ADMINEXAMEN`**: una fila por examen. `NU_HIST_PAC_LADEX` (documento), `CD_CODI_SER_LADEX` (código), `FE_FECHA_LADEX`, `FE_VALI_LADEX` (validación; `NULL` o 1900 = sin validar). 102.121 en 2026, 63.773 validados.
+- **`LABO_DATOS_RESU`**: los valores, por `NU_AUTO_LADEX_LADR`. Sin permiso y sin pedir.
+- **Un mismo examen tiene varios códigos**: el CUPS solo, con prefijo `I` y con sufijos `AD` (atención del adulto) o `HD` (programa HTA-DM), más los propios `S…`. La lista está en `cronicos.ts` del driver.
+- **Control de crónicos** = `HISTORIACLINICA` con la plantilla 844. Comprobado en producción con las atenciones del servicio `S39141-1`.
+
+**Permiso por pedir a TI:** `sql/CRONICOS_LABORATORIO_PERMISOS_ESEHSVP.sql` (4 columnas de `LABO_ADMINEXAMEN`); reversa: `sql/CRONICOS_LABORATORIO_PERMISOS_REVERSA.sql`.
+
+❓ Qué significa cada `TX_ESTA_LADEX` y por qué más de un tercio de los exámenes de 2026 no figura validado: lo contestan los conteos C-1 y C-2 del script.

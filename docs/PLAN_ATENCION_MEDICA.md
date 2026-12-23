@@ -167,11 +167,13 @@ El usuario aprobó M2-M8 tal como se recomendaron. La M6 (conservación) y la M4
 
 **Construido, sin permisos nuevos ni cambios en el agente:** salen de la historia que ya se trae. El médico ve lo escrito sobre alergias y los exámenes que copiaron en consultas anteriores, y un aviso al formular algo que choque. Detalle: `AGENIA.md` §5.10.
 
-**Lo que falta, y de qué depende:** el informe del laboratorio. En CNT casi no hay resultados (`RESULTADOS1`, 4.762 filas al 2026-10-28); el laboratorio usa otro sistema. Lo que sí hay es la interpretación del médico sobre cada examen (`HIST_PROCINTER`, 164.000 filas), sin permiso de lectura.
+**Lo que falta, y de qué depende:** el informe del laboratorio. **Corrección del 2026-12-23:** aquí decía que en CNT casi no había resultados. Sí los hay; la tabla que se había mirado (`RESULTADOS1`) es la vieja. `ResultadoHI-R7.rpt` mostró:
 
-`sql/LABORATORIO_RESULTADOS_SOLO_LECTURA.sql` (`ESEHSVP`) dice, sin mostrar pacientes ni resultados: qué tablas de resultados se usan todavía, sus columnas, si hay una estructura de alergias y qué procedimientos las leen. Con eso se decide el permiso.
+- `LABO_ADMINEXAMEN`: cada examen del laboratorio, con paciente, fecha y validación. 102.121 en 2026, 63.773 validados.
+- `LABO_DATOS_RESU`: los valores, unos 6 millones. No tiene fecha propia: hay que unirla con la anterior por `NU_AUTO_LADEX_LADR`.
+- `HIST_PROCINTER`: la interpretación del médico sobre cada examen, sin permiso de lectura.
 
-**Hay que preguntarle al hospital:** qué programa usa el laboratorio, cómo ve hoy el médico el resultado (pantalla, PDF o papel) y si ese programa puede entregarlos.
+El permiso de las **fechas** ya está escrito para el seguimiento de crónicos (`PLAN_CRONICOS.md` §3). Mostrarle al médico los **valores** necesita otro sobre `LABO_DATOS_RESU` y los nombres de los analitos (`LABO_ANALITO`); no se ha pedido.
 
 ## 8. Riesgos
 

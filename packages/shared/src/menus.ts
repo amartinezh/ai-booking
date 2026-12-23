@@ -163,6 +163,21 @@ const RASTREO: MenuItem = {
   grupo: 'operacion',
 };
 
+/**
+ * 🫀 Seguimiento de crónicos (docs/PLAN_CRONICOS.md): a quién se le pasó el
+ * control y a quién le faltan exámenes. EXCLUSIVO del driver
+ * cnt-sanvicente-anserma, como `AVISOS`. Solo ORG_ADMIN: la lista dice qué
+ * enfermedad tiene cada persona.
+ */
+const CRONICOS: MenuItem = {
+  label: 'Seguimiento de crónicos',
+  href: '/dashboard/cronicos',
+  icon: '🫀',
+  description: 'Pacientes crónicos sin control o sin exámenes',
+  accent: 'rose',
+  grupo: 'operacion',
+};
+
 // ── Comunicación con pacientes ───────────────────────────────
 
 /**
@@ -368,6 +383,7 @@ const ADMIN_MENUS: MenuItem[] = [
   SOLICITUDES_ALTA,
   AUDITORIA,
   RASTREO,
+  CRONICOS,
   MENSAJES_MASIVOS,
   AVISOS,
   ENVIOS_RESUMEN,
@@ -430,12 +446,14 @@ export interface OpcionesDelMenu {
 /**
  * Las opciones que no tienen todas las clínicas. Qué rol las ve lo deciden las
  * listas de arriba: el Espejo solo está en la del administrador; la Bandeja, los
- * Avisos y los Envíos, en la del administrador y la del agendador.
+ * Avisos y los Envíos, en la del administrador y la del agendador; el Seguimiento
+ * de crónicos, solo en la del administrador.
  */
 const CONDICIONES: Record<string, (o: OpcionesDelMenu) => boolean> = {
   [ESPEJO.href]: (o) => !!o.conEspejo,
   [BANDEJA.href]: (o) => !!o.conEspejo,
   [AVISOS.href]: (o) => !!(o.conAvisos || o.conAvisosDriver),
+  [CRONICOS.href]: (o) => !!(o.conAvisos || o.conAvisosDriver),
   [ENVIOS_RESUMEN.href]: (o) => !!o.conResumen,
 };
 

@@ -40,8 +40,9 @@ describe('AyudaClient', () => {
 
     it('marca las opciones que no están en el menú de la clínica', () => {
         abrir({ rutasDisponibles: SIN_ESPEJO });
-        // Espejo, Bandeja, Avisos masivos, Envíos de documentos y Configuración › Hospital (espejo).
-        expect(screen.getAllByText('No está en el menú de tu clínica')).toHaveLength(5);
+        // Espejo, Bandeja, Avisos masivos, Envíos de documentos, Seguimiento de crónicos y
+        // Configuración › Hospital (espejo).
+        expect(screen.getAllByText('No está en el menú de tu clínica')).toHaveLength(6);
     });
 
     it('buscar muestra resultados y abrir uno lleva a su guía paso a paso', async () => {

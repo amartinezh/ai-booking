@@ -21,10 +21,13 @@ import { MirrorLookupService } from './mirror-lookup.service';
 import { MirrorAttentionSummaryService } from './mirror-attention-summary.service';
 import { ClinicalHistoryService } from './clinical-history.service';
 import { ClinicalCatalogService } from './clinical-catalog.service';
+import { ChronicFollowupService } from './chronic-followup.service';
 import { MirrorRuralZoneService } from './mirror-rural-zone.service';
 import type {
   CatalogoClinicoInput,
+  CronicosInput,
   EstadoCatalogosAgente,
+  EstadoCronicosAgente,
   EstadoHistoriaAgente,
   EstadoResumenesAgente,
   HistoriaClinicaInput,
@@ -76,6 +79,7 @@ export class MirrorController {
     private readonly lookup: MirrorLookupService,
     private readonly resumenes: MirrorAttentionSummaryService,
     private readonly historias: ClinicalHistoryService,
+    private readonly cronicos: ChronicFollowupService,
     private readonly catalogosClinicos: ClinicalCatalogService,
     private readonly zonaRural: MirrorRuralZoneService,
   ) {}
@@ -331,6 +335,26 @@ export class MirrorController {
     @Body() body: HistoriaClinicaInput,
   ): Promise<HistoriaClinicaResult> {
     return this.historias.recibir(req.mirrorConfig.organizationId, body);
+  }
+
+  /**
+   * GET /mirror/chronic-followup/state — seguimiento de crónicos
+   * (docs/PLAN_CRONICOS.md). A quiénes consultar; sin listados, a nadie.
+   */
+  @Get('chronic-followup/state')
+  getChronicFollowupState(
+    @Req() req: AgentRequest,
+  ): Promise<EstadoCronicosAgente> {
+    return this.cronicos.estadoParaElAgente(req.mirrorConfig.organizationId);
+  }
+
+  /** POST /mirror/chronic-followup */
+  @Post('chronic-followup')
+  receiveChronicFollowup(
+    @Req() req: AgentRequest,
+    @Body() body: CronicosInput,
+  ): Promise<{ guardados: number; rechazados: number }> {
+    return this.cronicos.recibir(req.mirrorConfig.organizationId, body);
   }
 
   /**

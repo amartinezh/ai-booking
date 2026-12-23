@@ -404,6 +404,35 @@ async function main() {
     }
   };
 
+  // Seguimiento de crónicos (docs/PLAN_CRONICOS.md). Mientras haya a quién
+  // consultar, un grupo cada 30 segundos; al día, una pregunta cada 10 minutos.
+  const bucleCronicos = async () => {
+    let avisado = false;
+    for (;;) {
+      let consultados = 0;
+      try {
+        const r = await engine.syncChronicFollowup();
+        consultados = r.consultados;
+        if (consultados > 0)
+          console.log(
+            `[mirror-agent] crónicos: ${consultados} persona(s) consultada(s).`,
+          );
+        // Falta un permiso de TI: se dice una vez, no es una falla que se repita.
+        if (!r.laboratorioLeido && !avisado) {
+          avisado = true;
+          console.warn(
+            '[mirror-agent] crónicos: sin permiso sobre LABO_ADMINEXAMEN; no se sabe qué exámenes se hicieron (CRONICOS_LABORATORIO_PERMISOS_ESEHSVP.sql).',
+          );
+        }
+        if (r.laboratorioLeido) avisado = false;
+        reporter.reset('seguimiento de crónicos');
+      } catch (error) {
+        reporter.report('seguimiento de crónicos', mensajeDeError(error));
+      }
+      await dormir(consultados > 0 ? 30_000 : 10 * 60_000);
+    }
+  };
+
   // Catálogos para la atención médica (docs/PLAN_ATENCION_MEDICA.md, Fase 2).
   // Sin médicos en ensayo, cada vuelta es una pregunta a AgenIA y nada más.
   const bucleCatalogosClinicos = async () => {
@@ -521,6 +550,7 @@ async function main() {
     bucleConsultas(),
     bucleResumenes(),
     bucleHistorias(),
+    bucleCronicos(),
     bucleCatalogosClinicos(),
   ]);
 }

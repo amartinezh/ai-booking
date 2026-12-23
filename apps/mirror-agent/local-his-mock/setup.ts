@@ -81,6 +81,11 @@ const CATALOGOS_SCRIPT_PATH = path.resolve(
   '../../../docs/drivers/cnt-sanvicente-anserma/sql/ATENCION_CATALOGOS_PERMISOS_ESEHSVP.sql',
 );
 
+const LABORATORIO_SCRIPT_PATH = path.resolve(
+  __dirname,
+  '../../../docs/drivers/cnt-sanvicente-anserma/sql/CRONICOS_LABORATORIO_PERMISOS_ESEHSVP.sql',
+);
+
 function splitBatches(scriptSql: string): string[] {
   return scriptSql
     .split(/^\s*GO\s*$/im)
@@ -178,6 +183,14 @@ async function main() {
     const catalogosSql = fs.readFileSync(CATALOGOS_SCRIPT_PATH, 'utf8').replace(/\bESEHSVP\b/g, 'PRUEBAS');
     await runBatches(masterPool, splitBatches(catalogosSql));
     console.log('[local-his-mock] agenia_sync lee el nombre de los medicamentos (ATENCION_CATALOGOS_PERMISOS).');
+  }
+
+  // El permiso de las fechas del laboratorio (seguimiento de crónicos): el script real, en PRUEBAS.
+  // SIN_PERMISO_LABORATORIO=1 deja el mock como el hospital antes de que TI lo corra.
+  if (process.env.SIN_PERMISO_LABORATORIO !== '1') {
+    const laboratorioSql = fs.readFileSync(LABORATORIO_SCRIPT_PATH, 'utf8').replace(/\bESEHSVP\b/g, 'PRUEBAS');
+    await runBatches(masterPool, splitBatches(laboratorioSql));
+    console.log('[local-his-mock] agenia_sync lee las fechas del laboratorio (CRONICOS_LABORATORIO_PERMISOS).');
   }
 
   await masterPool.close();

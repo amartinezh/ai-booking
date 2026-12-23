@@ -1085,3 +1085,6 @@ export type {
 
 // 🩺 Atención médica escrita en AgenIA, en modo ensayo (docs/PLAN_ATENCION_MEDICA.md, Fase 2).
 export * from './src/atencion-medica';
+
+// 🫀 Seguimiento de pacientes crónicos (docs/PLAN_CRONICOS.md).
+export * from './src/cronicos';

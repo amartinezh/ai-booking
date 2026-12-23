@@ -9,6 +9,7 @@ import type {
   HisLookupAppointment,
   HisLookupRequestDto,
   HisNoticeCandidate,
+  CronicosInput,
   HistoriaClinicaHis,
   ResumenAtencionHis,
 } from '@agenia/shared';
@@ -335,6 +336,27 @@ export function isPatientHistoryCapable(
   return (
     typeof (driver as Partial<PatientHistoryCapableDriver>)
       .fetchPatientHistory === 'function'
+  );
+}
+
+/**
+ * 🫀 Seguimiento de crónicos (docs/PLAN_CRONICOS.md) — capacidad OPT-IN. De cada
+ * documento, la fecha del último control y de los exámenes ordenados y hechos.
+ * Responde por TODOS los documentos pedidos. Lanza si no puede leer.
+ */
+export interface ChronicFollowupCapableDriver {
+  fetchChronicFollowup(p: {
+    documentos: string[];
+    desde: string;
+  }): Promise<CronicosInput>;
+}
+
+export function isChronicFollowupCapable(
+  driver: HisDriver,
+): driver is HisDriver & ChronicFollowupCapableDriver {
+  return (
+    typeof (driver as Partial<ChronicFollowupCapableDriver>)
+      .fetchChronicFollowup === 'function'
   );
 }
 
