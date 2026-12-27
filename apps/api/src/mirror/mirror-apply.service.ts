@@ -15,7 +15,13 @@ import {
   claveExcepcion,
   enmascararDocumento,
 } from '@agenia/shared';
-import { SYNC_AUDIT_DIRECTION, NOTA_SIN_APPOINTMENT } from '@agenia/shared';
+import {
+  SYNC_AUDIT_DIRECTION,
+  NOTA_SIN_APPOINTMENT,
+  documentoSinCerosIniciales,
+  esDocumentoValido,
+  normalizeDocumento,
+} from '@agenia/shared';
 import { getErrorMessage } from '../common/error-message.util';
 
 /**
@@ -914,6 +920,10 @@ export class MirrorApplyService {
     let { agenIAAppointmentId } = event.payload;
     // Sin el id de AgenIA en el evento, la cancelación la hizo el hospital.
     const delHospital = !agenIAAppointmentId;
+    // 🔄 El hospital le dio esa hora a otro paciente (2026-12-27): la hora sigue
+    // ocupada allá y el alta de la cita nueva viene detrás en el mismo lote.
+    const otroPaciente =
+      delHospital && event.payload.otroPacienteEnLaHora === true;
 
     // 🏥 Cancelación hecha en el HIS: llega identificada por médico y hora.
     // Se resuelve al cupo y de ahí a la cita, si es que AgenIA tenía una.
@@ -971,6 +981,31 @@ export class MirrorApplyService {
         },
       });
 
+      if (!cita && otroPaciente) {
+        // AgenIA no tenía cita viva en esa hora (era del hospital sin paciente
+        // en AgenIA, o ya estaba cancelada aquí). La hora no quedó libre en el
+        // hospital: el cupo no se toca y el alta que sigue lo resuelve.
+        traza.nota =
+          'el hospital dio esa hora a otro paciente; AgenIA no tenía cita viva allí: el cupo sigue ocupado';
+        return 'SKIPPED';
+      }
+
+      if (
+        cita &&
+        otroPaciente &&
+        !(await this.esDelPaciente(
+          cita.patientId,
+          event.payload.patientDocument,
+        ))
+      ) {
+        // La cita viva de AgenIA en esa hora no es la del paciente que salió:
+        // cancelarla sería quitarle la cita a otra persona.
+        traza.entityId = cita.id;
+        traza.nota =
+          'el hospital dio esa hora a otro paciente, pero la cita de AgenIA en esa hora es de un tercero: no se cancela';
+        return 'SKIPPED';
+      }
+
       if (!cita) {
         // O el hospital canceló una cita suya, que AgenIA nunca tuvo, o es la
         // re-entrega de una cancelación ya aplicada. En ambos casos lo único
@@ -1003,7 +1038,9 @@ export class MirrorApplyService {
 
       agenIAAppointmentId = cita.id;
       traza.entityId = cita.id;
-      traza.nota = 'cancelación aplicada a la cita de AgenIA';
+      traza.nota = otroPaciente
+        ? 'el hospital dio esa hora a otro paciente: se canceló la cita de AgenIA del paciente que la tenía'
+        : 'cancelación aplicada a la cita de AgenIA';
     }
 
     const cupoLiberadoId = await this.prisma.$transaction(async (tx) => {
@@ -1028,9 +1065,15 @@ export class MirrorApplyService {
             reason: cancelReason ?? null,
             observations: cancelObservations ?? null,
             eventId: event.eventId,
+            ...(otroPaciente ? { otroPacienteEnLaHora: true } : {}),
           },
         },
       });
+
+      // 🔄 La hora pasó a otro paciente: sigue ocupada en el hospital. No se
+      // libera ni se ofrece a la lista de espera; el alta que viene detrás monta
+      // la cita nueva sobre este cupo.
+      if (otroPaciente) return null;
 
       const cupoDeLaCita = await tx.scheduleSlot.findUnique({
         where: { id: appointment.scheduleSlotId },
@@ -1049,7 +1092,9 @@ export class MirrorApplyService {
       return appointment.scheduleSlotId;
     });
 
-    await this.avisarListaDeEspera(organizationId, cupoLiberadoId);
+    if (cupoLiberadoId) {
+      await this.avisarListaDeEspera(organizationId, cupoLiberadoId);
+    }
 
     // 🏥 Si el paciente la había agendado con el asistente, se le avisa y queda el
     // caso en la Bandeja. Después de aplicar, como la lista de espera: no puede
@@ -1062,6 +1107,30 @@ export class MirrorApplyService {
     }
 
     return 'APPLIED';
+  }
+
+  /**
+   * ¿La cita es del paciente con ese documento del HIS? Con la misma regla del
+   * agente al cancelar en el hospital (`mismoDocumento`): solo dígitos y sin
+   * ceros a la izquierda, y los dos tienen que ser documentos de verdad. Si
+   * alguno no lo es, no se puede afirmar que sea suya: no.
+   */
+  private async esDelPaciente(
+    patientId: string,
+    documentoDelHis: string | undefined,
+  ): Promise<boolean> {
+    const delHis = normalizeDocumento(documentoDelHis);
+    if (!esDocumentoValido(delHis)) return false;
+    const paciente = await this.prisma.patientProfile.findUnique({
+      where: { id: patientId },
+      select: { cedula: true },
+    });
+    const deAgenia = normalizeDocumento(paciente?.cedula);
+    return (
+      esDocumentoValido(deAgenia) &&
+      documentoSinCerosIniciales(deAgenia) ===
+        documentoSinCerosIniciales(delHis)
+    );
   }
 
   /**
@@ -1202,6 +1271,22 @@ export class MirrorApplyService {
         );
         traza.nota =
           'cita de ventanilla: AgenIA no la tiene, no hay asistencia que actualizar';
+        return 'SKIPPED';
+      }
+
+      // 🔄 En esa hora el hospital cambió de paciente (2026-12-27): el desenlace
+      // es de quien dice el evento. Si la cita de AgenIA es de otra persona, no
+      // se le anota una asistencia ajena.
+      if (
+        event.payload.otroPacienteEnLaHora === true &&
+        !(await this.esDelPaciente(
+          cita.patientId,
+          event.payload.patientDocument,
+        ))
+      ) {
+        traza.entityId = cita.id;
+        traza.nota =
+          'el desenlace es de otro paciente que el de la cita de AgenIA en esa hora: no se anota';
         return 'SKIPPED';
       }
 

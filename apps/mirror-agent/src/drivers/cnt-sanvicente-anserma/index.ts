@@ -203,6 +203,21 @@ interface FilaPacienteHis {
 /** Documentos por consulta al pedir los datos de los pacientes de las citas nuevas. */
 const LOTE_PACIENTES = 200;
 
+/**
+ * 🔄 Una hora que pasó de un paciente a otro entre dos vueltas: la cancelación
+ * de la cita vieja, el alta de la nueva y, si ya la trae, su asistencia. Espera
+ * a que se compare el nombre de los dos documentos
+ * (`descartarCorreccionesDeDocumento`).
+ */
+interface ReemplazoDePaciente {
+  clave: string;
+  /** `NU_HIST_PAC_CIT` de la cita que tenía la hora. */
+  anterior: string;
+  /** `NU_HIST_PAC_CIT` de la que la tiene ahora. */
+  nuevo: string;
+  eventos: CanonicalChangeEvent[];
+}
+
 interface SnapshotRow {
   /** NU_ESTA_CIT */
   e: number;
@@ -680,6 +695,16 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
       else porClave.set(clave, [f]);
     }
 
+    const aFilaDeLaFoto = (f: FilaCita): SnapshotRow => ({
+      e: f.estado,
+      s: f.servicio,
+      h: f.hist,
+      d: f.dura,
+      f: f.fecha,
+      el: f.elaborada,
+      propia: esMarcaPropia(mapping, f.descripcion),
+    });
+
     const actual: SnapshotCursor = { ventana, filas: {} };
     for (const [clave, filasDeLaClave] of porClave) {
       let elegida = filasDeLaClave[0];
@@ -693,15 +718,7 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
             `de estado ${elegida.estado}.`,
         );
       }
-      actual.filas[clave] = {
-        e: elegida.estado,
-        s: elegida.servicio,
-        h: elegida.hist,
-        d: elegida.dura,
-        f: elegida.fecha,
-        el: elegida.elaborada,
-        propia: esMarcaPropia(mapping, elegida.descripcion),
-      };
+      actual.filas[clave] = aFilaDeLaFoto(elegida);
     }
 
     if (!anterior) {
@@ -757,6 +774,28 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
         (antes) => antes.clave !== clave && antes.h === fila.h,
       );
 
+    // 🔄 ¿Otro documento tiene ahora la hora que tenía una cita viva? (ver la
+    // nota grande de `reportarElReemplazo`, más abajo).
+    const otroPacienteEnLaHora = (previo: SnapshotRow, fila: SnapshotRow) =>
+      previo.e === 0 &&
+      documentoComparable(previo.h) &&
+      documentoComparable(fila.h) &&
+      documentoParaComparar(previo.h) !== documentoParaComparar(fila.h);
+    /** La fila de esta foto, en esa clave, del paciente que la tenía antes. */
+    const filaDelMismoPaciente = (clave: string, previo: SnapshotRow) =>
+      (porClave.get(clave) ?? []).find((f) =>
+        mismoDocumento(f.hist, previo.h ?? ''),
+      );
+    /** La cita de la foto anterior ya no está en su hora: se borró o se la dieron a otro. */
+    const seFueDeSuHora = (clave: string, previo: SnapshotRow): boolean => {
+      const ahoraAlli = actual.filas[clave];
+      if (!ahoraAlli) return true;
+      return (
+        otroPacienteEnLaHora(previo, ahoraAlli) &&
+        !filaDelMismoPaciente(clave, previo)
+      );
+    };
+
     // 🔀 Citas NUESTRAS que el hospital TRASLADÓ a otro médico u otra hora
     // (2026-10-29). La aplicación del hospital no siempre cancela y crea: su
     // «traslado» es un UPDATE en sitio que cambia médico y hora, conserva la
@@ -771,10 +810,15 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
     // Un reagendamiento hecho por AgenIA deja la misma firma (cancela la vieja y
     // crea la nueva). Reportarlo no hace daño: el servidor encuentra el cupo con
     // su cita vigente y no crea nada («el cupo ya estaba ocupado»).
+    //
+    // También se fue de su hora la que el hospital trasladó y cuya hora le dio,
+    // en la misma vuelta, a otro paciente (2026-12-27): la clave sigue en la
+    // foto, con otro documento.
     const nuestrasQueSeFueron = new Map<string, string[]>();
     if (anterior.ventana) {
       for (const [clave, previo] of Object.entries(anterior.filas)) {
-        if (!previo.propia || !previo.h || actual.filas[clave]) continue;
+        if (!previo.propia || !previo.h || !seFueDeSuHora(clave, previo))
+          continue;
         if (!dentro(previo)) continue;
         const lista = nuestrasQueSeFueron.get(previo.h);
         if (lista) lista.push(clave);
@@ -784,6 +828,90 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
     const esNuestraTrasladada = (clave: string, fila: SnapshotRow): boolean =>
       !!fila.h &&
       (nuestrasQueSeFueron.get(fila.h) ?? []).some((antes) => antes !== clave);
+
+    // 🔄 El hospital le dio la hora a OTRO paciente (2026-12-27). La clave de la
+    // foto es médico|hora, y entre una vuelta y la siguiente el hospital cambió
+    // quién tiene esa hora: la cita viva de la foto anterior ya no está y en su
+    // lugar hay otra de otro documento. Como la clave seguía en las dos fotos con
+    // el mismo estado, no salía ningún evento: AgenIA seguía con la cita vieja
+    // viva, le mandaba el recordatorio a su paciente y, si este la cancelaba, el
+    // HIS no borraba nada («esa hora es de otro paciente»). El 23-dic pasó con dos
+    // citas del asistente del Dr. Cárdenas (RU70), y el 17-dic con una de la
+    // agenda 77. Ahora sale la cancelación de la vieja y el alta de la nueva, en
+    // ese orden (la cancelación deja la hora sin cita en AgenIA para que el alta
+    // pueda entrar), en su propia lista, después de las altas: si la vieja se
+    // movió a otra hora, su alta allá llega primero y el aviso dice el cambio.
+    // Solo con dos documentos que se pueden comparar: el HIS tiene historias de
+    // relleno («0», «0000»), y con ellas no se sabe de quién es la cita.
+    const reemplazos: CanonicalChangeEvent[] = [];
+    const pares: ReemplazoDePaciente[] = [];
+    // Marca que el servidor usa para cancelar o anotar la asistencia solo si la
+    // cita de AgenIA en esa hora es del paciente de este evento.
+    const conMarca = (ev: CanonicalChangeEvent | null) => {
+      if (ev) ev.payload.otroPacienteEnLaHora = true;
+      return ev;
+    };
+    const reportarElReemplazo = (
+      clave: string,
+      previo: SnapshotRow,
+      fila: SnapshotRow,
+    ) => {
+      const delAnterior = filaDelMismoPaciente(clave, previo);
+      if (delAnterior) {
+        // El paciente anterior sigue en esa hora, ya atendido o como no asistió
+        // (la llave del HIS libera la hora con el desenlace), y hay una cita
+        // nueva encima. Se reporta su desenlace, que antes se perdía. La nueva
+        // no: AgenIA guarda una sola cita vigente por cupo y la atendida lo
+        // ocupa, como hasta hoy.
+        if (desenlaceDeAtencion(delAnterior.estado)) {
+          const ev = conMarca(
+            this.eventoDeCita(
+              'ATTENDANCE',
+              clave,
+              aFilaDeLaFoto(delAnterior),
+              ahora,
+            ),
+          );
+          if (ev) reemplazos.push(ev);
+          else horasIlegibles++;
+        }
+        return;
+      }
+      // La nueva la escribió este agente: AgenIA ya sabía que la vieja no estaba
+      // (solo agenda en una hora libre). Nada que reportar, como hasta hoy.
+      if (
+        fila.propia &&
+        !esNuestraMovida(clave, fila) &&
+        !esNuestraTrasladada(clave, fila)
+      ) {
+        return;
+      }
+      const cancelacion = conMarca(
+        this.eventoDeCita('CANCEL', clave, previo, ahora),
+      );
+      const alta = this.eventoDeCita('INSERT', clave, fila, ahora);
+      if (!cancelacion || !alta) {
+        horasIlegibles++;
+        return;
+      }
+      cancelacion.payload.cancelReason =
+        'El hospital dio esa hora a otro paciente';
+      const eventos = [cancelacion, alta];
+      // Si la nueva ya trae su desenlace (el agente estuvo detenido un rato),
+      // también se reporta, después del alta.
+      if (fila.e !== 0 && desenlaceDeAtencion(fila.e)) {
+        const atencion = conMarca(
+          this.eventoDeCita('ATTENDANCE', clave, fila, ahora),
+        );
+        if (atencion) eventos.push(atencion);
+      }
+      pares.push({
+        clave,
+        anterior: previo.h ?? '',
+        nuevo: fila.h ?? '',
+        eventos,
+      });
+    };
 
     for (const [clave, fila] of Object.entries(actual.filas)) {
       const previo = anterior.filas[clave];
@@ -804,6 +932,8 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
           continue;
         }
         empujar(this.eventoDeCita('INSERT', clave, fila, ahora));
+      } else if (dentro(fila) && otroPacienteEnLaHora(previo, fila)) {
+        reportarElReemplazo(clave, previo, fila);
       } else if (previo.e !== fila.e && dentro(fila)) {
         // Solo se reporta el desenlace que sabemos traducir al vocabulario de
         // AgenIA: 1 = ATTENDED y 2 = NO_SHOW (ambos confirmados contra
@@ -815,7 +945,19 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
         // que el fabricante añada— y ahí sigue valiendo la regla vieja:
         // inventarle una asistencia a un paciente es peor que no escribirla.
         if (desenlaceDeAtencion(fila.e)) {
-          empujar(this.eventoDeCita('ATTENDANCE', clave, fila, ahora));
+          const ev = this.eventoDeCita('ATTENDANCE', clave, fila, ahora);
+          // 🔄 Otro documento que el de la foto anterior (la anterior ya
+          // estaba atendida): el servidor confirma de quién es la cita antes de
+          // anotarle el desenlace (2026-12-27).
+          if (
+            ev &&
+            documentoComparable(previo.h) &&
+            documentoComparable(fila.h) &&
+            documentoParaComparar(previo.h) !== documentoParaComparar(fila.h)
+          ) {
+            ev.payload.otroPacienteEnLaHora = true;
+          }
+          empujar(ev);
         } else {
           console.warn(
             `[driver cnt-sanvicente-anserma] ${clave}: NU_ESTA_CIT pasó de ` +
@@ -825,6 +967,13 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
         }
       }
     }
+
+    // Después de las altas: la de una cita movida a otra hora llega antes que la
+    // cancelación de la hora que se le dio a otro paciente.
+    events.push(
+      ...reemplazos,
+      ...(await this.descartarCorreccionesDeDocumento(pool, pares)),
+    );
 
     for (const [clave, previo] of Object.entries(anterior.filas)) {
       if (actual.filas[clave]) continue;
@@ -944,6 +1093,86 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
           `${error instanceof Error ? error.message : String(error)}. Salen sin la marca.`,
       );
     }
+  }
+
+  /**
+   * 🔄 De las horas que pasaron a otro documento, quita las que siguen siendo de
+   * la MISMA persona: el hospital le corrigió el documento a la cita (quien la
+   * pidió dio mal la cédula). Si el nombre del documento nuevo contiene todas las
+   * palabras del otro (al menos dos), es una corrección y no se reporta nada,
+   * como hasta hoy: avisarle «el hospital canceló su cita» a quien la sigue
+   * teniendo es peor que no avisar. Lo demás sale. Si no se pueden leer los
+   * nombres, también sale: la cancelación la confirma el servidor contra el
+   * paciente de la cita.
+   *
+   * Solo se pregunta por los documentos de estas horas, en una consulta (casi
+   * siempre ninguna).
+   */
+  private async descartarCorreccionesDeDocumento(
+    pool: sql.ConnectionPool,
+    pares: ReemplazoDePaciente[],
+  ): Promise<CanonicalChangeEvent[]> {
+    if (pares.length === 0) return [];
+    const documentos = [
+      ...new Set(pares.flatMap((p) => [p.anterior.trim(), p.nuevo.trim()])),
+    ];
+    const nombres = new Map<string, string[]>();
+    try {
+      for (let i = 0; i < documentos.length; i += LOTE_PACIENTES) {
+        const lote = documentos.slice(i, i + LOTE_PACIENTES);
+        const req = pool.request();
+        const marcadores = lote.map((doc, n) => {
+          req.input(`h${n}`, sql.VarChar(20), doc);
+          return `@h${n}`;
+        });
+        const filas = await req.query<
+          Pick<
+            FilaPacienteHis,
+            'hist' | 'nombre' | 'segNombre' | 'apellido' | 'segApellido'
+          >
+        >(`
+          SELECT NU_HIST_PAC hist,
+                 NO_NOMB_PAC nombre, NO_SGNO_PAC segNombre,
+                 DE_PRAP_PAC apellido, DE_SGAP_PAC segApellido
+            FROM dbo.PACIENTES
+           WHERE NU_HIST_PAC IN (${marcadores.join(', ')})`);
+        for (const f of filas.recordset) {
+          if (!f.hist) continue;
+          nombres.set(
+            String(f.hist).trim(),
+            palabrasDelNombre([
+              f.nombre,
+              f.segNombre,
+              f.apellido,
+              f.segApellido,
+            ]),
+          );
+        }
+      }
+    } catch (error: unknown) {
+      console.warn(
+        `[driver cnt-sanvicente-anserma] no se pudo comparar el nombre de ` +
+          `${pares.length} hora(s) que pasaron a otro paciente: ` +
+          `${error instanceof Error ? error.message : String(error)}. ` +
+          `Se reportan como cambio de paciente.`,
+      );
+    }
+
+    const salen: CanonicalChangeEvent[] = [];
+    for (const p of pares) {
+      const antes = nombres.get(p.anterior.trim());
+      const ahora = nombres.get(p.nuevo.trim());
+      if (antes && ahora && pareceLaMismaPersona(antes, ahora)) {
+        console.warn(
+          `[driver cnt-sanvicente-anserma] ${p.clave}: la cita cambió de ` +
+            `documento pero el nombre es el mismo. Se toma por una corrección ` +
+            `del documento y no se reporta.`,
+        );
+        continue;
+      }
+      salen.push(...p.eventos);
+    }
+    return salen;
   }
 
   /**
@@ -2466,6 +2695,36 @@ function documentoParaComparar(raw: string | null | undefined): string {
 /** Un documento con el que se puede decidir de quién es una cita. */
 function documentoComparable(raw: string | null | undefined): boolean {
   return esDocumentoValido(normalizeDocumento(raw));
+}
+
+/** Las palabras de un nombre, sin tildes ni signos, en mayúsculas. */
+function palabrasDelNombre(partes: (string | null | undefined)[]): string[] {
+  return partes
+    .map((p) => p ?? '')
+    .join(' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z]+/g, ' ')
+    .split(' ')
+    .filter(Boolean);
+}
+
+/**
+ * ¿Dos nombres del HIS son de la misma persona? Todas las palabras del más
+ * corto (al menos dos) están en el otro: «DYLAN QUIROZ» y «DYLAN ANDRES QUIROZ
+ * SERNA», sí; dos hermanos, que comparten apellidos pero no el nombre, no.
+ */
+function pareceLaMismaPersona(a: string[], b: string[]): boolean {
+  const [corto, largo] = a.length <= b.length ? [a, b] : [b, a];
+  if (corto.length < 2) return false;
+  const quedan = [...largo];
+  return corto.every((palabra) => {
+    const i = quedan.indexOf(palabra);
+    if (i < 0) return false;
+    quedan.splice(i, 1);
+    return true;
+  });
 }
 
 /** ¿La cita del HIS (`NU_HIST_PAC_CIT`) es del paciente con ese documento? */

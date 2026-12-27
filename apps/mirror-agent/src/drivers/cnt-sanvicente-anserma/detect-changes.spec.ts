@@ -175,18 +175,10 @@ describe('detectChanges — eventId no colisiona entre instancias distintas', ()
     expect(reintento.events[0].eventId).toBe(primerIntento.events[0].eventId);
   });
 
-  it('🔵 hallazgo adyacente, NO corregido aquí: cancelar y reagendar el mismo cupo DENTRO de una sola vuelta de detectChanges no emite nada', async () => {
-    // Deliberadamente fuera de alcance de este fix. El diff solo compara
-    // `previo.e !== fila.e`: si la clave médico|hora sigue presente en las
-    // dos fotos con el MISMO estado (0), lo trata como "sin cambios" aunque
-    // el paciente (`hist`) y la fila real (`el`) hayan cambiado por debajo.
-    // Requeriría comparar también `el` para detectarlo como
-    // CANCEL+INSERT encadenados, un cambio más grande a la lógica del diff
-    // que el que se pidió (evitar la colisión de eventId). Se deja anotado
-    // porque la campaña de certificación ya produjo el patrón "cancelada +
-    // viva sobre el mismo cupo" de forma orgánica (tres casos) — la ventana
-    // de riesgo es real, aunque angosta (tiene que ocurrir dentro de un
-    // mismo ciclo de sondeo).
+  it('cancelar y reagendar el mismo cupo con OTRO paciente DENTRO de una sola vuelta: cancelación de la vieja y alta de la nueva (2026-12-27)', async () => {
+    // Antes no emitía nada: la clave médico|hora seguía en las dos fotos con el
+    // mismo estado (0). En producción el hospital le dio así a otros pacientes
+    // dos horas de citas del asistente (23-dic): AgenIA siguió con ellas vivas.
     const driver = conDriver([]);
     const base = await driver.detectChanges(null);
     const rondaA = await conDriver([
@@ -197,7 +189,12 @@ describe('detectChanges — eventId no colisiona entre instancias distintas', ()
       filaCita({ hist: '900010999', elaborada: '2026-09-18 09:00:00.000' }),
     ]).detectChanges(rondaA.nextCursor);
 
-    expect(rondaB.events).toHaveLength(0);
+    expect(rondaB.events.map((e) => [e.op, e.payload.patientDocument])).toEqual(
+      [
+        ['CANCEL', '900010244'],
+        ['INSERT', '900010999'],
+      ],
+    );
   });
 
   it('un cursor persistido por una versión anterior (sin `el`) no revienta', async () => {
@@ -456,6 +453,280 @@ describe('detectChanges — anti-eco con las marcas de cada canal', () => {
 // (`NU_DURA_CIT`). Con ella el servidor le crea a la cita un cupo a la medida
 // cuando no cae en la rejilla de AgenIA.
 // ══════════════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════
+// 🔄 El hospital le dio la hora a OTRO paciente (2026-12-27). El 23-dic dos
+// citas del asistente del Dr. Cárdenas pasaron a otras personas entre dos
+// vueltas: la clave médico|hora seguía igual, no salía nada, AgenIA les mandó
+// el recordatorio y al cancelar el HIS dijo «esa hora es de otro paciente».
+// ══════════════════════════════════════════════════════════════════════════
+describe('detectChanges — otro paciente en la misma hora', () => {
+  /** Como `conDriver`, pero `PACIENTES` responde con los nombres que se le den. */
+  function conPacientes(
+    citas: unknown[],
+    pacientes: unknown[] = [],
+    opts: { fallaPacientes?: boolean } = {},
+  ) {
+    const consultas: string[] = [];
+    const makeReq = () => {
+      const req: any = {
+        input() {
+          return req;
+        },
+        async query(sqlText: string) {
+          consultas.push(sqlText);
+          if (/FROM dbo\.TURNOS_MEDICOS/.test(sqlText))
+            return { recordset: [] };
+          if (/FROM dbo\.PACIENTES/.test(sqlText)) {
+            if (opts.fallaPacientes) throw new Error('timeout');
+            return { recordset: pacientes };
+          }
+          return { recordset: citas };
+        },
+      };
+      return req;
+    };
+    const driver = new CntSanVicenteAnsermaDriver();
+    driver.useConnection({ request: makeReq } as never, MAPPING);
+    return { driver, consultas };
+  }
+  const paciente = (hist: string, nombre: string, apellido: string) => ({
+    hist,
+    nombre,
+    segNombre: null,
+    apellido,
+    segApellido: null,
+  });
+
+  const DEL_CHAT = {
+    hora: '2026/10/10 11:10',
+    hist: '1054928310',
+    descripcion: 'ASIGNADA POR WHATSAPP',
+    elaborada: '2026-10-05 14:19:11.000',
+  };
+  const DE_VENTANILLA = {
+    hora: '2026/10/10 11:10',
+    hist: '24387319',
+    descripcion: 'ASIGNADA EN VENTANILLA',
+    elaborada: '2026-10-09 07:30:00.000',
+  };
+
+  async function dosVueltas(
+    antes: unknown[],
+    despues: unknown[],
+    pacientes: unknown[] = [],
+    opts = {},
+  ) {
+    const base = await conPacientes(
+      antes,
+      pacientes,
+      opts,
+    ).driver.detectChanges(null);
+    return conPacientes(despues, pacientes, opts).driver.detectChanges(
+      base.nextCursor,
+    );
+  }
+
+  it('la cita del asistente pasa a otra persona: se cancela (con la marca) y entra la nueva, en ese orden', async () => {
+    const r = await dosVueltas(
+      [filaCita(DEL_CHAT)],
+      [filaCita(DE_VENTANILLA)],
+      [
+        paciente('1054928310', 'DYLAN', 'QUIROZ'),
+        paciente('24387319', 'MARIA', 'LOPEZ'),
+      ],
+    );
+    expect(r.events.map((e) => e.op)).toEqual(['CANCEL', 'INSERT']);
+    const [cancelacion, alta] = r.events;
+    expect(cancelacion.payload).toMatchObject({
+      patientDocument: '1054928310',
+      otroPacienteEnLaHora: true,
+      cancelReason: 'El hospital dio esa hora a otro paciente',
+      startTimeIso: '2026-10-10T16:10:00.000Z',
+    });
+    expect(alta.payload.patientDocument).toBe('24387319');
+    expect(alta.payload.otroPacienteEnLaHora).toBeUndefined();
+    // El alta va completa, como cualquier otra del hospital.
+    expect(alta.payload.patientFullName).toBe('MARIA LOPEZ');
+  });
+
+  it('también entre dos citas del hospital (la «temporal» que se cambia por el paciente real)', async () => {
+    const r = await dosVueltas(
+      [filaCita({ ...DE_VENTANILLA, hist: '71000111' })],
+      [filaCita(DE_VENTANILLA)],
+    );
+    expect(r.events.map((e) => e.op)).toEqual(['CANCEL', 'INSERT']);
+  });
+
+  it('si la nueva ya llega atendida (el agente estuvo detenido), también sale su asistencia, con la marca', async () => {
+    const r = await dosVueltas(
+      [filaCita(DEL_CHAT)],
+      [filaCita({ ...DE_VENTANILLA, estado: 1 })],
+    );
+    expect(r.events.map((e) => e.op)).toEqual([
+      'CANCEL',
+      'INSERT',
+      'ATTENDANCE',
+    ]);
+    expect(r.events[2].payload).toMatchObject({
+      patientDocument: '24387319',
+      attendanceStatus: 'ATTENDED',
+      otroPacienteEnLaHora: true,
+    });
+  });
+
+  it('la nueva la escribió el agente: AgenIA ya sabía que la vieja no estaba, no sale nada', async () => {
+    const r = await dosVueltas(
+      [filaCita(DE_VENTANILLA)],
+      [filaCita({ ...DEL_CHAT, elaborada: '2026-10-09 07:31:00.000' })],
+    );
+    expect(r.events).toHaveLength(0);
+  });
+
+  it('el paciente anterior sigue en la hora ya atendido, con otra cita encima: solo su asistencia, que antes se perdía', async () => {
+    const r = await dosVueltas(
+      [filaCita(DEL_CHAT)],
+      [filaCita({ ...DEL_CHAT, estado: 1 }), filaCita({ ...DE_VENTANILLA })],
+    );
+    expect(r.events.map((e) => e.op)).toEqual(['ATTENDANCE']);
+    expect(r.events[0].payload).toMatchObject({
+      patientDocument: '1054928310',
+      attendanceStatus: 'ATTENDED',
+      otroPacienteEnLaHora: true,
+    });
+  });
+
+  it('el mismo documento escrito con ceros a la izquierda no es otro paciente', async () => {
+    const r = await dosVueltas(
+      [filaCita(DE_VENTANILLA)],
+      [filaCita({ ...DE_VENTANILLA, hist: '0024387319' })],
+    );
+    expect(r.events).toHaveLength(0);
+  });
+
+  it.each([['0'], ['0000'], [null]])(
+    'con una historia de relleno (%p) no se sabe de quién es: no sale nada, como antes',
+    async (hist) => {
+      const r = await dosVueltas(
+        [filaCita({ ...DE_VENTANILLA, hist })],
+        [filaCita(DE_VENTANILLA)],
+      );
+      expect(r.events).toHaveLength(0);
+    },
+  );
+
+  it('el hospital le corrigió el documento (mismo nombre): no se cancela nada', async () => {
+    const espia = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    const r = await dosVueltas(
+      [filaCita(DEL_CHAT)],
+      [filaCita({ ...DE_VENTANILLA })],
+      [
+        paciente('1054928310', 'Dylan', 'Quiroz'),
+        {
+          hist: '24387319',
+          nombre: 'DYLAN',
+          segNombre: 'ANDRÉS',
+          apellido: 'QUIROZ',
+          segApellido: 'SERNA',
+        },
+      ],
+    );
+    expect(r.events).toHaveLength(0);
+    espia.mockRestore();
+  });
+
+  it('dos hermanos (mismos apellidos, otro nombre) sí son otro paciente', async () => {
+    const r = await dosVueltas(
+      [filaCita(DEL_CHAT)],
+      [filaCita(DE_VENTANILLA)],
+      [
+        {
+          hist: '1054928310',
+          nombre: 'DYLAN',
+          segNombre: null,
+          apellido: 'QUIROZ',
+          segApellido: 'SERNA',
+        },
+        {
+          hist: '24387319',
+          nombre: 'SARA',
+          segNombre: null,
+          apellido: 'QUIROZ',
+          segApellido: 'SERNA',
+        },
+      ],
+    );
+    expect(r.events.map((e) => e.op)).toEqual(['CANCEL', 'INSERT']);
+  });
+
+  it('si no se pueden leer los nombres, sale igual (el servidor confirma de quién es la cita)', async () => {
+    const espia = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    const r = await dosVueltas(
+      [filaCita(DEL_CHAT)],
+      [filaCita(DE_VENTANILLA)],
+      [],
+      {
+        fallaPacientes: true,
+      },
+    );
+    expect(r.events.map((e) => e.op)).toEqual(['CANCEL', 'INSERT']);
+    espia.mockRestore();
+  });
+
+  it('sin cambios de paciente no pregunta nombres', async () => {
+    const base = await conPacientes([filaCita(DEL_CHAT)]).driver.detectChanges(
+      null,
+    );
+    const t = conPacientes([filaCita(DEL_CHAT)]);
+    const r = await t.driver.detectChanges(base.nextCursor);
+    expect(r.events).toHaveLength(0);
+    expect(t.consultas.some((q) => /FROM dbo\.PACIENTES/.test(q))).toBe(false);
+  });
+
+  it('la del asistente se trasladó a otra hora y la suya se le dio a otro: alta en la nueva hora primero, luego cancelación y alta de la otra', async () => {
+    // Traslado (UPDATE en sitio con elaboración nueva) + la hora vieja, ocupada
+    // por otra persona en la misma vuelta: antes el traslado no se reconocía
+    // porque la clave vieja seguía en la foto.
+    const r = await dosVueltas(
+      [filaCita(DEL_CHAT)],
+      [
+        filaCita(DE_VENTANILLA),
+        filaCita({
+          ...DEL_CHAT,
+          hora: '2026/10/10 14:00',
+          elaborada: '2026-10-09 07:29:00.000',
+        }),
+      ],
+    );
+    expect(
+      r.events.map((e) => [
+        e.op,
+        e.payload.patientDocument,
+        e.payload.startTimeIso,
+      ]),
+    ).toEqual([
+      ['INSERT', '1054928310', '2026-10-10T19:00:00.000Z'],
+      ['CANCEL', '1054928310', '2026-10-10T16:10:00.000Z'],
+      ['INSERT', '24387319', '2026-10-10T16:10:00.000Z'],
+    ]);
+  });
+
+  it('una asistencia anotada con otro documento que el de la foto anterior lleva la marca', async () => {
+    const r = await dosVueltas(
+      [filaCita({ ...DEL_CHAT, estado: 1 })],
+      [filaCita({ ...DE_VENTANILLA, estado: 2 })],
+    );
+    expect(r.events.map((e) => e.op)).toEqual(['ATTENDANCE']);
+    expect(r.events[0].payload).toMatchObject({
+      patientDocument: '24387319',
+      otroPacienteEnLaHora: true,
+    });
+  });
+});
+
 describe('detectChanges — la cita viaja con su duración real', () => {
   const altaCon = async (dura: unknown) => {
     const base = await conDriver([]).detectChanges(null);

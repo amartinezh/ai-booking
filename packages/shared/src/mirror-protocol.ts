@@ -283,6 +283,15 @@ export interface CanonicalChangeEvent {
      * como siempre.
      */
     dentroDelTurno?: boolean;
+    /**
+     * 🔄 Solo en la cancelación y la asistencia que salen porque el hospital le
+     * dio la misma hora del médico a OTRO paciente (2026-12-27). El servidor
+     * cancela o anota la asistencia solo si la cita de AgenIA en esa hora es del
+     * paciente de `patientDocument`, y en la cancelación no libera el cupo: la
+     * hora sigue ocupada en el hospital y el alta de la nueva cita llega después.
+     * Ausente (agente anterior, o cualquier otro cambio) = como siempre.
+     */
+    otroPacienteEnLaHora?: boolean;
   };
 }
 

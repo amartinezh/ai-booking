@@ -1269,6 +1269,206 @@ describe('MirrorApplyService — la cita la agendó el hospital', () => {
   // la medida reutilizado) con el cupo de 08:00 libre durante horas, porque el
   // barrido de 5 min solo cubre 7 días.
   // ════════════════════════════════════════════════════════════════════════
+  // ═══════════════════════════════════════════════════════════════════════
+  // 🔄 El hospital le dio la hora a OTRO paciente (2026-12-27). El agente manda
+  // la cancelación de la cita vieja con `otroPacienteEnLaHora` y detrás el alta
+  // de la nueva. El 23-dic dos citas del asistente quedaron vivas en AgenIA
+  // aunque esa hora ya era de otras personas en el hospital.
+  // ═══════════════════════════════════════════════════════════════════════
+  describe('🔄 la hora pasó a otro paciente en el hospital', () => {
+    const cancelacion = (payload: Record<string, unknown> = {}) =>
+      evento({
+        eventId: 'evt-otro-paciente',
+        op: 'CANCEL',
+        payload: {
+          doctorExternalKey: '76',
+          startTimeIso: '2026-09-10T12:00:00.000Z',
+          patientDocument: '1054928310',
+          cancelReason: 'El hospital dio esa hora a otro paciente',
+          otroPacienteEnLaHora: true,
+          ...payload,
+        },
+      });
+    const citaViva = {
+      id: 'apt-chat',
+      scheduleSlotId: 'slot-1',
+      patientId: 'pac-chat',
+    };
+    const detalle = () =>
+      (prisma.syncAudit.create.mock.calls[0] as [{ data: any }])[0].data;
+
+    beforeEach(() => {
+      prisma.patientProfile = {
+        // Con puntos y un cero delante: es el mismo documento.
+        findUnique: jest.fn(async () => ({ cedula: '0.1054.928.310' })),
+      };
+    });
+
+    it('la cita de AgenIA es de ese paciente: se cancela, el cupo sigue ocupado, no va a la lista y se le avisa', async () => {
+      prisma.appointment.findFirst.mockResolvedValue(citaViva);
+      tx.appointment.findFirst.mockResolvedValue(citaViva);
+
+      const r = await aplicar(cancelacion());
+
+      expect(r.applied).toBe(1);
+      expect(prisma.patientProfile.findUnique).toHaveBeenCalledWith({
+        where: { id: 'pac-chat' },
+        select: { cedula: true },
+      });
+      expect(tx.appointment.update).toHaveBeenCalledWith({
+        where: { id: 'apt-chat' },
+        data: {
+          status: 'CANCELLED',
+          metaLog: {
+            cancelledBy: 'MIRROR',
+            reason: 'El hospital dio esa hora a otro paciente',
+            observations: null,
+            eventId: 'evt-otro-paciente',
+            otroPacienteEnLaHora: true,
+          },
+        },
+      });
+      expect(tx.scheduleSlot.update).not.toHaveBeenCalled();
+      expect(waitlist.cupoLiberadoPorElHospital).not.toHaveBeenCalled();
+      expect(avisoCambio.alCancelarElHospital).toHaveBeenCalledWith(
+        ORG,
+        'apt-chat',
+      );
+      expect(detalle()).toMatchObject({ outcome: 'OK', entityId: 'apt-chat' });
+      expect(detalle().detail).toContain('se canceló la cita de AgenIA');
+    });
+
+    it('la cita de AgenIA en esa hora es de un tercero: no se toca', async () => {
+      prisma.appointment.findFirst.mockResolvedValue(citaViva);
+      prisma.patientProfile.findUnique.mockResolvedValue({
+        cedula: '24387319',
+      });
+
+      const r = await aplicar(cancelacion());
+
+      expect(r.skipped).toBe(1);
+      expect(tx.appointment.update).not.toHaveBeenCalled();
+      expect(tx.scheduleSlot.update).not.toHaveBeenCalled();
+      expect(avisoCambio.alCancelarElHospital).not.toHaveBeenCalled();
+      expect(detalle().detail).toContain('es de un tercero');
+    });
+
+    it.each([[undefined], ['0'], ['abc']])(
+      'sin un documento de verdad en el evento (%p) no se puede afirmar que sea suya: no se toca',
+      async (patientDocument) => {
+        prisma.appointment.findFirst.mockResolvedValue(citaViva);
+
+        const r = await aplicar(cancelacion({ patientDocument }));
+
+        expect(r.skipped).toBe(1);
+        expect(tx.appointment.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('AgenIA no tenía cita viva en esa hora: el cupo NO se libera (sigue ocupado en el hospital)', async () => {
+      prisma.appointment.findFirst.mockResolvedValue(null);
+      prisma.scheduleSlot.findFirst.mockResolvedValue({
+        ...CUPO,
+        isAvailable: false,
+      });
+
+      const r = await aplicar(cancelacion());
+
+      expect(r.skipped).toBe(1);
+      expect(r.errors).toBe(0);
+      expect(tx.scheduleSlot.update).not.toHaveBeenCalled();
+      expect(waitlist.cupoLiberadoPorElHospital).not.toHaveBeenCalled();
+    });
+
+    it('en el mismo lote, el alta que sigue monta la cita nueva sobre el cupo que quedó cerrado', async () => {
+      prisma.appointment.findFirst
+        .mockResolvedValueOnce(citaViva) // la cancelación encuentra la del chat
+        .mockResolvedValueOnce(null); // el alta: ya no hay cita vigente
+      tx.appointment.findFirst.mockResolvedValue(citaViva);
+      prisma.scheduleSlot.findFirst
+        .mockResolvedValueOnce(CUPO) // cancelación
+        .mockResolvedValueOnce({ ...CUPO, isAvailable: false }); // alta
+      pacientes.resolverOCrear.mockResolvedValueOnce({
+        pacienteId: 'pac-ventanilla',
+        creado: true,
+        nota: 'paciente creado con los datos del HIS',
+      });
+
+      const r = await service.applyBatch(ORG, [
+        cancelacion(),
+        evento({
+          eventId: 'evt-alta-nueva',
+          payload: {
+            doctorExternalKey: '76',
+            startTimeIso: '2026-09-10T12:00:00.000Z',
+            patientDocument: '24387319',
+          },
+        }),
+      ]);
+
+      expect(r).toMatchObject({ applied: 2, errors: 0 });
+      expect(appointments.bookAppointment).toHaveBeenCalledWith(
+        'pac-ventanilla',
+        'slot-1',
+        null,
+        'MIRROR',
+        ORG,
+        { cupoCerradoPorElHis: true },
+      );
+    });
+
+    it('una cancelación SIN la marca sigue como siempre: no pregunta de quién es y libera el cupo', async () => {
+      prisma.appointment.findFirst.mockResolvedValue(citaViva);
+      tx.appointment.findFirst.mockResolvedValue(citaViva);
+
+      await aplicar(cancelacion({ otroPacienteEnLaHora: undefined }));
+
+      expect(prisma.patientProfile.findUnique).not.toHaveBeenCalled();
+      expect(tx.scheduleSlot.update).toHaveBeenCalledWith({
+        where: { id: 'slot-1' },
+        data: { isAvailable: true, serviceId: 'srv-1' },
+      });
+    });
+
+    describe('asistencia con la marca', () => {
+      const asistencia = (patientDocument: string) =>
+        evento({
+          eventId: 'evt-asistencia-otro',
+          op: 'ATTENDANCE',
+          payload: {
+            doctorExternalKey: '76',
+            startTimeIso: '2026-09-10T12:00:00.000Z',
+            attendanceStatus: 'ATTENDED',
+            patientDocument,
+            otroPacienteEnLaHora: true,
+          },
+        });
+
+      it('de otra persona que la de la cita de AgenIA: no se le anota', async () => {
+        prisma.appointment.findFirst.mockResolvedValue(citaViva);
+
+        const r = await aplicar(asistencia('24387319'));
+
+        expect(r.skipped).toBe(1);
+        expect(appointments.updateAttendance).not.toHaveBeenCalled();
+      });
+
+      it('del mismo paciente: se anota', async () => {
+        prisma.appointment.findFirst.mockResolvedValue(citaViva);
+
+        const r = await aplicar(asistencia('1054928310'));
+
+        expect(r.applied).toBe(1);
+        expect(appointments.updateAttendance).toHaveBeenCalledWith(
+          'apt-chat',
+          'ATTENDED',
+          ORG,
+          { origen: 'MIRROR' },
+        );
+      });
+    });
+  });
+
   describe('cita del hospital en un cupo que ya existía', () => {
     const CUPO_740 = {
       ...CUPO,
