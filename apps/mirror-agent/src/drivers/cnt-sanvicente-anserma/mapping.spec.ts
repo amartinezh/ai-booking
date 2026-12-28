@@ -20,6 +20,8 @@ import {
   duracionDeServicio,
   partirNombre,
   partirNombreDado,
+  TIPO_DOCUMENTO_HIS,
+  tipoDocumentoPorEdad,
 } from './mapping';
 
 const MAPPING: AnsermaMapping = {
@@ -229,6 +231,51 @@ describe('mapSexo', () => {
   it('sin sexo NO inventa un valor: PACIENTES lo exige NOT NULL', () => {
     expect(() => mapSexo(MAPPING, undefined)).toThrow(MappingIncompletoError);
     expect(() => mapSexo(MAPPING, 'Other')).toThrow(MappingIncompletoError);
+  });
+});
+
+// 🪪 Iba cédula fija para todos (2026-12-27): un niño quedaba con CC en el HIS,
+// y ese dato va a los RIPS y a la factura.
+describe('tipoDocumentoPorEdad', () => {
+  const HOY = '2026-12-27';
+  const RC = TIPO_DOCUMENTO_HIS.RC;
+  const TI = TIPO_DOCUMENTO_HIS.TI;
+  const CC = TIPO_DOCUMENTO_HIS.CC;
+
+  it('usa los códigos del catálogo TIPO_DOCUMENTO del HIS', () => {
+    expect(TIPO_DOCUMENTO_HIS).toEqual({ CC: 0, TI: 1, RC: 2 });
+  });
+
+  it('registro civil hasta los 6 años, tarjeta de 7 a 17, cédula desde 18', () => {
+    expect(tipoDocumentoPorEdad('2026-11-01T00:00:00.000Z', HOY)).toBe(RC);
+    expect(tipoDocumentoPorEdad('2020-06-15T00:00:00.000Z', HOY)).toBe(RC);
+    expect(tipoDocumentoPorEdad('2015-03-01T00:00:00.000Z', HOY)).toBe(TI);
+    expect(tipoDocumentoPorEdad('1985-03-15T00:00:00.000Z', HOY)).toBe(CC);
+  });
+
+  it('el cambio de documento es el día del cumpleaños, no antes', () => {
+    // 7 años: el 27-dic los cumple, el 28 todavía no.
+    expect(tipoDocumentoPorEdad('2019-12-27T00:00:00.000Z', HOY)).toBe(TI);
+    expect(tipoDocumentoPorEdad('2019-12-28T00:00:00.000Z', HOY)).toBe(RC);
+    // 18 años, lo mismo.
+    expect(tipoDocumentoPorEdad('2008-12-27T00:00:00.000Z', HOY)).toBe(CC);
+    expect(tipoDocumentoPorEdad('2008-12-28T00:00:00.000Z', HOY)).toBe(TI);
+  });
+
+  it('quien nació un 29 de febrero cumple el 1 de marzo en año no bisiesto', () => {
+    expect(tipoDocumentoPorEdad('2008-02-29', '2026-02-28')).toBe(TI);
+    expect(tipoDocumentoPorEdad('2008-02-29', '2026-03-01')).toBe(CC);
+  });
+
+  it('mira solo el día: la hora del nacimiento no cambia el resultado', () => {
+    // Medianoche en Bogotá son las 05:00 UTC del mismo día.
+    expect(tipoDocumentoPorEdad('2008-12-28T05:00:00.000Z', HOY)).toBe(TI);
+    expect(tipoDocumentoPorEdad('2008-12-28', HOY)).toBe(TI);
+  });
+
+  it('con un nacimiento ilegible no adivina el documento', () => {
+    expect(tipoDocumentoPorEdad('', HOY)).toBeNull();
+    expect(tipoDocumentoPorEdad('15/03/1985', HOY)).toBeNull();
   });
 });
 

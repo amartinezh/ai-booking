@@ -550,6 +550,44 @@ export function sexoDesdeHis(
 }
 
 /**
+ * Los códigos de `TIPO_DOCUMENTO` que AgenIA escribe en `NU_TIPD_PAC`. El
+ * catálogo del HIS está completo y no cambia (MAPEO_HIS.md §2.3): 0 = CC,
+ * 1 = TI, 2 = RC, 3 = CE, 4 = PA… Solo estos tres se pueden deducir.
+ */
+export const TIPO_DOCUMENTO_HIS = { CC: 0, TI: 1, RC: 2 } as const;
+
+/**
+ * `NU_TIPD_PAC` del paciente que AgenIA da de alta, según su edad el día del
+ * alta en hora del hospital: registro civil hasta los 6 años, tarjeta de
+ * identidad de los 7 a los 17 y cédula desde los 18, las edades con que la
+ * Registraduría expide cada documento.
+ *
+ * Iba `0` (cédula) fijo, así que un niño quedaba en el HIS con cédula, y ese
+ * dato va a los RIPS y a la factura. En el hospital, el 25,3 % de los
+ * pacientes no tiene cédula: TI 10.981 y RC 5.374 de 78.791 (ESTADO.md). El
+ * chat no pregunta el tipo, de modo que un adulto extranjero (CE, PPT,
+ * pasaporte) sigue quedando con cédula y recepción lo corrige al admitir.
+ *
+ * Solo se mira el día (`AAAA-MM-DD` al comienzo): el nacimiento viaja como
+ * medianoche UTC, y `FE_NACI_PAC` guarda ese mismo día. Devuelve `null` si
+ * alguna de las dos fechas es ilegible: no se adivina el documento de nadie.
+ */
+export function tipoDocumentoPorEdad(
+  nacimientoIso: string,
+  hoyLocal: string,
+): number | null {
+  const nac = /^(\d{4})-(\d{2})-(\d{2})/.exec(nacimientoIso);
+  const hoy = /^(\d{4})-(\d{2})-(\d{2})/.exec(hoyLocal);
+  if (!nac || !hoy) return null;
+  let edad = Number(hoy[1]) - Number(nac[1]);
+  // «MMDD» compara bien como texto: aún no cumple si su día va después de hoy.
+  if (`${hoy[2]}${hoy[3]}` < `${nac[2]}${nac[3]}`) edad--;
+  if (edad < 7) return TIPO_DOCUMENTO_HIS.RC;
+  if (edad < 18) return TIPO_DOCUMENTO_HIS.TI;
+  return TIPO_DOCUMENTO_HIS.CC;
+}
+
+/**
  * `CD_CODI_ESP_CIT`. Correlaciona con el SERVICIO, no con el médico.
  *
  * Lanza si el servicio no está mapeado y el hospital no declaró un default.

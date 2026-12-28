@@ -496,6 +496,58 @@ describe('createAppointment — alta de paciente', () => {
     expect((alta.params.prap as string).length).toBe(30); // DE_PRAP_PAC
   });
 
+  // 🪪 Iba `NU_TIPD_PAC = 0` fijo en el SQL: todo paciente nuevo quedaba con
+  // cédula, también los niños (2026-12-27).
+  describe('tipo de documento según la edad del día del alta', () => {
+    afterEach(() => jest.useRealTimers());
+
+    const tipoDelAlta = async (nacimiento: string) => {
+      // 20:00 del 27-dic en Bogotá son las 01:00 UTC del 28: cuenta el día del
+      // hospital, no el de UTC.
+      jest.useFakeTimers({ now: new Date('2026-12-28T01:00:00.000Z') });
+      const { driver, requests } = conDriver({ pacienteExiste: false });
+      const r = await driver.createAppointment(
+        evento({ patientBirthDateIso: nacimiento }),
+      );
+      const alta = requests.find((q) =>
+        /INSERT INTO dbo\.PACIENTES/.test(q.sql),
+      );
+      return { r, alta };
+    };
+
+    it('el valor va por parámetro, no fijo en el SQL', async () => {
+      const { alta } = await tipoDelAlta('1985-03-15T00:00:00.000Z');
+      expect(alta!.sql).toMatch(/VALUES \(@hist, @docu, @tipd,/);
+      expect(alta!.params.tipd).toBe(0); // CC
+    });
+
+    it('un niño de 4 años queda con registro civil', async () => {
+      const { alta } = await tipoDelAlta('2022-05-10T00:00:00.000Z');
+      expect(alta!.params.tipd).toBe(2); // RC
+    });
+
+    it('un joven de 15 años queda con tarjeta de identidad', async () => {
+      const { alta } = await tipoDelAlta('2011-08-20T00:00:00.000Z');
+      expect(alta!.params.tipd).toBe(1); // TI
+    });
+
+    it('cumple 18 el 28-dic: a las 20:00 del 27 en Bogotá todavía es TI', async () => {
+      const { alta } = await tipoDelAlta('2008-12-28T00:00:00.000Z');
+      expect(alta!.params.tipd).toBe(1);
+    });
+
+    it('con un nacimiento ilegible no crea el paciente ni la cita', async () => {
+      const { r, alta } = await tipoDelAlta('no-es-fecha');
+      expect(r.success).toBe(false);
+      // El texto que la API reconoce como rechazo definitivo: el chat le
+      // vuelve a pedir el dato (apps/api/src/mirror/rechazo-del-his.ts).
+      expect(r.message).toMatch(
+        /no existe en el HIS y faltan datos para darlo de alta/,
+      );
+      expect(alta).toBeUndefined();
+    });
+  });
+
   it('escribe las cuatro columnas de nombre, no solo una', async () => {
     const { driver, requests } = conDriver({ pacienteExiste: false });
     await driver.createAppointment(evento());

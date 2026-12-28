@@ -51,6 +51,7 @@ import {
   marcaDeOrigen,
   esMarcaPropia,
   nombreDelCanal,
+  tipoDocumentoPorEdad,
 } from './mapping';
 import type {
   CanonicalSlot,
@@ -2138,7 +2139,18 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
       .query('SELECT 1 AS x FROM dbo.PACIENTES WHERE NU_HIST_PAC = @hist');
     if (existe.recordset.length > 0) return;
 
-    if (!p.patientBirthDateIso || !p.patientGender) {
+    // El tipo de documento sale de la edad de hoy en el hospital: el chat no
+    // lo pregunta, y un niño no puede quedar con cédula (ver la función). Un
+    // nacimiento ilegible cuenta como faltante: es el mismo rechazo
+    // definitivo, y el chat le vuelve a pedir el dato al paciente.
+    const tipoDocumento = p.patientBirthDateIso
+      ? tipoDocumentoPorEdad(
+          p.patientBirthDateIso,
+          fechaCitaLocal(new Date().toISOString(), this.timeZone),
+        )
+      : null;
+
+    if (!p.patientBirthDateIso || tipoDocumento === null || !p.patientGender) {
       throw new MappingIncompletoError(
         `El paciente ${p.patientDocument} no existe en el HIS y faltan datos ` +
           `para darlo de alta (nacimiento y/o sexo). PACIENTES los exige NOT NULL.`,
@@ -2156,6 +2168,7 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
       .request()
       .input('hist', sql.VarChar(20), p.patientDocument)
       .input('docu', sql.VarChar(20), p.patientDocument)
+      .input('tipd', sql.TinyInt, tipoDocumento)
       // El HIS parte el nombre en cuatro columnas, y `NO_NOMB_PAC` es solo el
       // PRIMER NOMBRE, varchar(20). Meter ahí el nombre completo reventaba el
       // INSERT en producción con el error 8152 — ver partirNombre().
@@ -2169,7 +2182,7 @@ export class CntSanVicenteAnsermaDriver implements HisDriver {
           NU_HIST_PAC, NU_DOCU_PAC, NU_TIPD_PAC,
           NO_NOMB_PAC, NO_SGNO_PAC, DE_PRAP_PAC, DE_SGAP_PAC,
           FE_NACI_PAC, NU_SEXO_PAC, FE_HIST_PAC, NU_EXTR_PAC
-        ) VALUES (@hist, @docu, 0, @nomb, @sgno, @prap, @sgap,
+        ) VALUES (@hist, @docu, @tipd, @nomb, @sgno, @prap, @sgap,
                   @naci, @sexo, GETDATE(), 0)`);
 
     await this.auditarEnHIS(ej, {
