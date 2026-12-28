@@ -123,6 +123,23 @@ const COLUMNAS = [
 /** Un aviso de WhatsApp sin confirmación de entrega después de esto ya no se espera. */
 export const HORAS_SIN_CONFIRMAR = 24;
 
+/** El motivo que guarda la API cuando el HIS no trae ningún celular: es el mismo estado dicho otra vez. */
+const MOTIVO_SIN_CELULAR = 'Sin un celular utilizable';
+
+/**
+ * El motivo de la atención que dice algo más que su estado, o `null`. Sin
+ * ningún celular, la API guarda «Sin un celular utilizable» junto al estado
+ * SIN_CONTACTO, y mostrar los dos repetía lo mismo («Sin celular utilizable —
+ * Sin un celular utilizable»); un motivo propio («El celular del HIS es de otro
+ * paciente en AgenIA») sí se muestra.
+ */
+export function motivoDeLaAtencion(a: Pick<AtencionConEnvios, 'estado' | 'motivo'>): string | null {
+    const motivo = a.motivo?.trim();
+    if (!motivo) return null;
+    if (a.estado === 'SIN_CONTACTO' && motivo.toLowerCase() === MOTIVO_SIN_CELULAR.toLowerCase()) return null;
+    return motivo;
+}
+
 /**
  * Por qué al paciente NO le llegó el aviso, para el plan de actualización de
  * celulares del hospital (docs/PLAN_RESUMEN_ATENCION.md §8.11); `null` si le
@@ -137,7 +154,10 @@ export const HORAS_SIN_CONFIRMAR = 24;
  */
 export function porQueNoLlego(a: AtencionConEnvios, ahora: Date = new Date()): string | null {
     if (a.estado === 'EXCLUIDO') return null;
-    if (a.estado === 'SIN_CONTACTO') return `Sin un celular utilizable${a.motivo ? `: ${a.motivo}` : ''}`;
+    if (a.estado === 'SIN_CONTACTO') {
+        const motivo = motivoDeLaAtencion(a);
+        return motivo ? `${MOTIVO_SIN_CELULAR}: ${motivo}` : MOTIVO_SIN_CELULAR;
+    }
     const delPaciente = a.envios.filter((e) => e.proposito !== 'PRUEBA' && e.canal !== 'EMAIL');
     if (delPaciente.length === 0) return null;
     const llego = delPaciente.some((e) => {
@@ -189,7 +209,7 @@ export function filasDelRegistro(atenciones: AtencionConEnvios[], ahora: Date = 
             a.paciente?.nombre ?? '',
             a.paciente?.documento ?? '',
             ESTADO_DE_LA_ATENCION[a.estado] ?? a.estado,
-            a.motivo ?? '',
+            motivoDeLaAtencion(a) ?? '',
         ];
         if (!a.envios.length) {
             filas.push([...base, ...Array(COLUMNAS.length - base.length - 2).fill(''), a.pagina.veces, noLlego]);

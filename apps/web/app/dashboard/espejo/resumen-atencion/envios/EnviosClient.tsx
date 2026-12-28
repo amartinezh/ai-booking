@@ -15,6 +15,7 @@ import {
     filasDelRegistro,
     lineaDeLaPagina,
     lineasDelEnvio,
+    motivoDeLaAtencion,
     nombreDelRegistro,
 } from '@/lib/resumen/registro-envios';
 import { hoyLocal } from '@/lib/encuestas/etiquetas';
@@ -209,7 +210,7 @@ export default function EnviosClient({ iniciales }: { iniciales: AtencionConEnvi
                                 </p>
                                 <span className="text-xs text-zinc-600 dark:text-zinc-400">
                                     {ESTADO_ATENCION[a.estado] ?? a.estado}
-                                    {a.motivo ? ` — ${a.motivo}` : ''}
+                                    {motivoDeLaAtencion(a) ? ` — ${motivoDeLaAtencion(a)}` : ''}
                                 </span>
                             </div>
                             {a.paciente && (

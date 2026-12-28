@@ -1,4 +1,4 @@
-import { filasDelRegistro, nombreDelRegistro, porQueNoLlego } from './registro-envios';
+import { filasDelRegistro, motivoDeLaAtencion, nombreDelRegistro, porQueNoLlego } from './registro-envios';
 import type { AtencionConEnvios, EnvioDeLaAtencion } from '@/app/actions/resumen-envios';
 
 const vacia = { enviados: 0, entregados: 0, leidos: 0, fallidos: 0 };
@@ -114,7 +114,22 @@ describe('el registro de envíos (Excel)', () => {
         expect(cabecera[cabecera.length - 1]).toBe('Por qué no le llegó');
         expect(sinContacto).toHaveLength(cabecera.length);
         expect(sinContacto[cabecera.indexOf('Veces que abrió la página')]).toBe(0);
-        expect(sinContacto[cabecera.length - 1]).toContain('Sin un celular utilizable');
+        expect(sinContacto[cabecera.length - 1]).toBe('Sin un celular utilizable');
+        // El motivo que solo repite el estado no va en la columna «Motivo».
+        expect(sinContacto[cabecera.indexOf('Estado de la atención')]).toBe('Sin celular utilizable');
+        expect(sinContacto[cabecera.indexOf('Motivo')]).toBe('');
+    });
+
+    it('el motivo que solo repite «sin celular» no se muestra; uno propio sí', () => {
+        expect(motivoDeLaAtencion({ estado: 'SIN_CONTACTO', motivo: 'Sin un celular utilizable' })).toBeNull();
+        expect(motivoDeLaAtencion({ estado: 'SIN_CONTACTO', motivo: ' sin un celular utilizable ' })).toBeNull();
+        expect(motivoDeLaAtencion({ estado: 'SIN_CONTACTO', motivo: 'El celular del HIS es de otro paciente en AgenIA' })).toBe(
+            'El celular del HIS es de otro paciente en AgenIA',
+        );
+        expect(motivoDeLaAtencion({ estado: 'EXCLUIDO', motivo: 'El paciente se dio de baja de los resúmenes' })).toBe(
+            'El paciente se dio de baja de los resúmenes',
+        );
+        expect(motivoDeLaAtencion({ estado: 'ENVIADO', motivo: null })).toBeNull();
     });
 });
 
@@ -151,6 +166,8 @@ describe('a quién no le llegó el aviso (plan de celulares del hospital)', () =
         expect(porQueNoLlego(atencion({ estado: 'SIN_CONTACTO', motivo: 'El celular del HIS es de otro paciente en AgenIA' }), ahora)).toBe(
             'Sin un celular utilizable: El celular del HIS es de otro paciente en AgenIA',
         );
+        expect(porQueNoLlego(atencion({ estado: 'SIN_CONTACTO', motivo: 'Sin un celular utilizable' }), ahora)).toBe('Sin un celular utilizable');
+        expect(porQueNoLlego(atencion({ estado: 'SIN_CONTACTO', motivo: null }), ahora)).toBe('Sin un celular utilizable');
         expect(porQueNoLlego(con({ estado: 'FAILED', error: '131026 Message undeliverable' }), ahora)).toBe(
             'WhatsApp no lo entregó: 131026 Message undeliverable',
         );

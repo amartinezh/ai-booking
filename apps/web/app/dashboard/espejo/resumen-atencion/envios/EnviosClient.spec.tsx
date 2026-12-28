@@ -177,6 +177,28 @@ describe('EnviosClient', () => {
         await waitFor(() => expect(exportarEnviosAction).toHaveBeenCalledWith(expect.any(String), expect.any(String), true));
     });
 
+    it('sin celular, el estado no repite el motivo; un motivo propio sí va', () => {
+        render(
+            <EnviosClient
+                iniciales={[
+                    atencion({ estado: 'SIN_CONTACTO', motivo: 'Sin un celular utilizable', envios: [], noLlego: 'Sin un celular utilizable' }),
+                    atencion({
+                        id: '7f9619ff-8b86-d011-b42d-00cf4fc964ff',
+                        historia: '2441059',
+                        estado: 'SIN_CONTACTO',
+                        motivo: 'El celular del HIS es de otro paciente en AgenIA',
+                        envios: [],
+                    }),
+                ]}
+            />,
+        );
+        const [sola, conMotivo] = screen.getAllByTestId('atencion');
+        expect(sola).toHaveTextContent('Sin celular utilizable');
+        expect(sola.textContent).not.toContain('Sin celular utilizable — Sin un celular utilizable');
+        expect(screen.getByTestId('no-llego')).toHaveTextContent(/^⚠ No le llegó: Sin un celular utilizable$/);
+        expect(conMotivo).toHaveTextContent('Sin celular utilizable — El celular del HIS es de otro paciente en AgenIA');
+    });
+
     it('«Reenviar» no sale sin marcar la identidad verificada; con ella, reenvía y lo dice', async () => {
         listarEnviosAction.mockResolvedValueOnce({ success: true, atenciones: [atencion()] });
         render(<EnviosClient iniciales={[atencion()]} />);
